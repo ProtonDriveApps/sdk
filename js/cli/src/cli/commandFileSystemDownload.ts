@@ -8,7 +8,7 @@ export class CommandFileSystemDownload implements Command {
     group = 'filesystem';
     name = 'download';
     // FIXME: support download of multiple files
-    args = ['path', 'localPath'];
+    args = ['path', 'localParentPath'];
     options: ParseArgsConfig['options'] = {
         name: {
             type: 'string',
