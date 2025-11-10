@@ -13,6 +13,11 @@ export class CommandDiagnosticTree implements Command {
             short: 'c',
             default: false,
         },
+        'content-peak': {
+            type: 'boolean',
+            short: 'p',
+            default: false,
+        },
         thumbnails: {
             type: 'boolean',
             short: 't',
@@ -29,7 +34,7 @@ export class CommandDiagnosticTree implements Command {
         sdkDiagnostic,
         paths,
         args: [pathString],
-        options: { json, content, thumbnails, 'local-structure': localStructure },
+        options: { json, content, 'content-peak': contentPeak, thumbnails, 'local-structure': localStructure },
     }: ActionArgs) {
         const nodePath = paths.getPath(pathString);
         const node = await nodePath.getNode();
@@ -37,7 +42,7 @@ export class CommandDiagnosticTree implements Command {
         const expectedStructure = localStructure ? JSON.parse(await Bun.file(localStructure).text()) : undefined;
 
         const options = {
-            verifyContent: content,
+            verifyContent: contentPeak ? 'peakOnly' : content,
             verifyThumbnails: thumbnails,
             expectedStructure,
         };
