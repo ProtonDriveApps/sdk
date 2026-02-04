@@ -1,13 +1,13 @@
 package me.proton.drive.sdk.entity
 
 data class FolderNode(
-    var uid: String,
-    var parentUid: String?,
-    var treeEventScopeId: String,
-    var name: String,
-    var creationTime: Long,
-    var trashTime: Long?,
-    var nameAuthor: AuthorResult,
-    var author: AuthorResult,
-)
+    override val uid: String,
+    override val parentUid: String?,
+    override val treeEventScopeId: String,
+    override val name: String,
+    override val creationTime: Long,
+    override val trashTime: Long?,
+    override val nameAuthor: Result<Author>,
+    override val author: Result<Author>,
+) : Node
 
