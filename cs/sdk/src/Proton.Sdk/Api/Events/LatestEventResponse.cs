@@ -6,5 +6,5 @@ namespace Proton.Sdk.Api.Events;
 internal sealed class LatestEventResponse : ApiResponse
 {
     [JsonPropertyName("EventID")]
-    public required EventId EventId { get; init; }
+    public required DriveEventId EventId { get; init; }
 }
