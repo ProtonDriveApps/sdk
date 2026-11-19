@@ -147,7 +147,26 @@ internal sealed partial class RevisionReader
             }
             finally
             {
-                _client.DownloadQueue.DequeueBlocks(downloadTasks.Count);
+                try
+                {
+                    foreach (var downloadTask in downloadTasks.Where(task => task.IsCompletedSuccessfully))
+                    {
+                        var (stream, _) = await downloadTask.ConfigureAwait(false);
+
+                        try
+                        {
+                            await stream.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            // Ignore so that the remaining buffers are disposed and the original exception is re-thrown
+                        }
+                    }
+                }
+                finally
+                {
+                    _client.DownloadQueue.DequeueBlocks(downloadTasks.Count);
+                }
             }
 
             throw;
@@ -238,17 +257,25 @@ internal sealed partial class RevisionReader
     {
         var blockOutputStream = TransferBufferStreamProvider.GetBufferStream();
 
-        var hashDigest = await _client.BlockDownloader.DownloadAsync(
-            _state.Uid,
-            block.Index,
-            block.BareUrl,
-            block.Token,
-            _state.ContentKey,
-            blockOutputStream,
-            ct => GetBlockTransferTargetAsync(block.Index, ct),
-            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var hashDigest = await _client.BlockDownloader.DownloadAsync(
+                _state.Uid,
+                block.Index,
+                block.BareUrl,
+                block.Token,
+                _state.ContentKey,
+                blockOutputStream,
+                ct => GetBlockTransferTargetAsync(block.Index, ct),
+                cancellationToken).ConfigureAwait(false);
 
-        return new BlockDownloadResult(blockOutputStream, hashDigest);
+            return new BlockDownloadResult(blockOutputStream, hashDigest);
+        }
+        catch
+        {
+            await blockOutputStream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     private async ValueTask<(string BareUrl, string Token)?> GetBlockTransferTargetAsync(int index, CancellationToken cancellationToken)
