@@ -1,5 +1,18 @@
 # Changelog
 
+## js/v0.24.0 (2026-11-19)
+
+### Features
+- Verify and expose membership acceptedBy on nodes
+
+### Bug Fixes
+- Report no content author error for revisions without extended attributes
+- Avoid logging block tokens
+- Stop polling scopes removed while their events are fetched
+- Yield all invitations before throwing
+- Close file handles when upload stops early
+
+
 ## js/v0.23.0 (2026-10-19)
 
 ### Features
