@@ -35,7 +35,9 @@ class JniFileDownloader internal constructor() : JniBaseProtonDriveSdk() {
                 name = method("downloadToStream"),
                 response = continuation.toLongResponse().asClientResponseCallback(),
                 write = onWrite,
-                seek = onSeek,
+                // Converted explicitly: Kotlin 2.3.21 compiles the implicit conversion of a nullable
+                // function to a nullable suspend function into bytecode that the JVM and D8 reject.
+                seek = if (onSeek == null) null else { offset: Long, origin: Int -> onSeek(offset, origin) },
                 dispose = onDispose,
                 progress = onProgress,
                 logger = internalLogger,

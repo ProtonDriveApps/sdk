@@ -18,6 +18,7 @@ plugins {
     alias(libs.plugins.proton.detekt)
     alias(libs.plugins.maven.publish) apply false
     alias(libs.plugins.android.library) apply false
+    // Not applied (AGP 9 has built-in Kotlin): pins the Kotlin Gradle plugin version AGP compiles with.
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.hilt.android) apply false
@@ -61,7 +62,7 @@ allprojects {
 subprojects {
     plugins.withId("com.android.library") {
         extensions.configure<LibraryExtension> {
-            compileSdk = 35
+            compileSdk = 36
             defaultConfig {
                 minSdk = 29
                 compileOptions {
@@ -79,7 +80,9 @@ subprojects {
             }
         }
     }
-    plugins.withId("org.jetbrains.kotlin.android") {
+    // AGP 9 compiles Kotlin itself (built-in Kotlin): the org.jetbrains.kotlin.android plugin is no
+    // longer applied, so the Kotlin options are set once the Android library plugin is.
+    plugins.withId("com.android.library") {
         extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension> {
             compilerOptions {
                 jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
