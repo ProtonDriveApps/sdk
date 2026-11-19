@@ -14,6 +14,7 @@ import { isProtonDocument, isProtonSheet } from '@protontech/drive-sdk/internal/
 import type { CliMetrics } from '../../telemetry';
 import { getSha1 } from './digest';
 import { assertDownloadDestination, assertValidPathSegment } from './downloadPathValidation';
+import type { TimestampPreserver } from './preserveTimestamps';
 import {
     ConflictChoice,
     ConflictTargetKind,
@@ -29,6 +30,8 @@ export type DownloadContext = {
     downloadRoot: string;
     metrics?: CliMetrics;
     getFileRevisionDownloader: (revisionUid: string) => Promise<FileDownloader>;
+    /** Set only when the user asked to preserve timestamps. */
+    timestampPreserver?: TimestampPreserver;
 };
 
 /**
@@ -134,6 +137,7 @@ export async function downloadRemoteFile(
 
         const downloader = await ctx.getFileRevisionDownloader(revision.uid);
         const fileSize = await downloadToPath(ctx, item, downloader, targetPath, verification);
+        await ctx.timestampPreserver?.applyToFile(targetPath, revision);
         return fileSize;
     }
 }

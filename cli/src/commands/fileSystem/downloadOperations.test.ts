@@ -20,6 +20,7 @@ import {
     downloadRemoteFile,
     ensureDirectory,
 } from './downloadOperations';
+import type { TimestampPreserver } from './preserveTimestamps';
 import {
     ConflictChoice,
     ConflictTargetKind,
@@ -114,6 +115,12 @@ function mockMetrics(): CliMetrics {
         reportUploadVerifierAttempt: jest.fn(),
         reportDownloadVerifierAttempt: jest.fn(),
     };
+}
+
+function mockTimestampPreserver(): jest.Mocked<TimestampPreserver> {
+    return {
+        applyToFile: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<TimestampPreserver>;
 }
 
 function createConflictResolver(
@@ -408,6 +415,38 @@ describe('downloadRemoteFile', () => {
             fileSize: 256,
             checksumVerified: false,
         });
+    });
+
+    it('preserves timestamps of the downloaded revision at the final local path', async () => {
+        mockCaseInsensitiveEntries(['report.txt']);
+        const timestampPreserver = mockTimestampPreserver();
+        const item = fileItem('report.txt');
+
+        await expect(
+            downloadRemoteFile(
+                downloadContext({
+                    conflictResolver: createConflictResolver({ forcedFileStrategy: ConflictChoice.Rename }),
+                    timestampPreserver,
+                }),
+                item,
+            ),
+        ).resolves.toBe(512);
+
+        expect(timestampPreserver.applyToFile).toHaveBeenCalledWith(
+            path.join(downloadRoot, 'report (1).txt'),
+            item.remoteNode.activeRevision,
+        );
+    });
+
+    it('does not preserve timestamps when the download fails verification', async () => {
+        getSha1Mock.mockResolvedValue('different-sha1');
+        const timestampPreserver = mockTimestampPreserver();
+
+        await expect(
+            downloadRemoteFile(downloadContext({ timestampPreserver }), fileItem('report.txt')),
+        ).rejects.toBeInstanceOf(IntegrityError);
+
+        expect(timestampPreserver.applyToFile).not.toHaveBeenCalled();
     });
 
     it('replaces an existing file before downloading', async () => {

@@ -13,6 +13,7 @@ import {
 } from '../fileSystem/downloadOperations';
 import { assertValidDownloadRoot, sanitizePathSegmentForLocalFilesystem } from '../fileSystem/downloadPathValidation';
 import { resolveLocalPaths } from '../fileSystem/localPath';
+import { PRESERVE_OPTION, shouldPreserveTimestamps, TimestampPreserver } from '../fileSystem/preserveTimestamps';
 import {
     ConflictChoice,
     getConflictChoicesHelp,
@@ -39,6 +40,7 @@ export class CommandPhotoDownload implements Command {
             allowedValues: getConflictChoicesHelp(FILE_CONFLICT_STRATEGIES),
             help: `Conflict strategy applied to all photos. Note, there can be multiple images with the same name in the photos timeline. If selecting replace or skip as strategy, only one of the images will be kept.`,
         },
+        preserve: PRESERVE_OPTION,
     };
 
     async action({
@@ -47,7 +49,7 @@ export class CommandPhotoDownload implements Command {
         paths,
         metrics,
         args,
-        options: { json, 'conflict-strategy': conflictStrategy },
+        options: { json, 'conflict-strategy': conflictStrategy, preserve },
     }: ActionArgs) {
         const remotePathStrings = args.slice(0, -1);
         const localFolder = args[args.length - 1]!;
@@ -55,6 +57,8 @@ export class CommandPhotoDownload implements Command {
         if (remotePathStrings.length === 0) {
             throw new ValidationError('At least one remote path and a local folder are required');
         }
+
+        const preserveTimestamps = shouldPreserveTimestamps(preserve);
 
         const resolvedLocalPaths = await resolveLocalPaths(localFolder);
         if (resolvedLocalPaths.length !== 1) {
@@ -88,6 +92,7 @@ export class CommandPhotoDownload implements Command {
                 const nodeUid = makeNodeUidFromRevisionUid(revisionUid);
                 return photosSdk.getFileDownloader(nodeUid);
             },
+            timestampPreserver: preserveTimestamps ? new TimestampPreserver(logger) : undefined,
         };
 
         const downloadQueue = new PhotosDownloadQueue(logger, summary, photosSdk, {

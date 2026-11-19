@@ -85,6 +85,20 @@ After a successful login, the CLI stores the session in the **OS secret store** 
 
 On upload, the CLI generates WebP thumbnails for common image types (JPEG, PNG, GIF, BMP, TIFF, WebP) using [Bun's built-in image API](https://bun.com/docs/runtime/image) (requires Bun 1.3.14+). Use **`--skip-thumbnails`** (**`-t`**) on `filesystem upload` when you do not need previews or your system doesn't support Bun's image API.
 
+## Timestamps
+
+On upload, the CLI stores each file's local modification time, encrypted, with the file. Folder modification times are not stored.
+
+On download, files get the current time by default. Pass **`--preserve=timestamps`** to `filesystem download` or `photo download` to restore the stored modification time:
+
+- Files get the stored modification time, or the time the downloaded revision was uploaded if none was stored.
+- Folders are not restored, as their modification time is not stored.
+- Access time is set to the same value, as it is not stored.
+
+```bash
+./release/proton-drive filesystem download --preserve=timestamps /my-files/photos ./restore
+```
+
 ## Environment variables
 
 | Variable | Purpose | Default |

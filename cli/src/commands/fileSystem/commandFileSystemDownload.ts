@@ -4,6 +4,7 @@ import { type ActionArgs, type Command, Options, PathType } from '../../cli';
 import { createLocalFolder, type DownloadContext, downloadRemoteFile, ensureDirectory } from './downloadOperations';
 import { assertValidDownloadRoot } from './downloadPathValidation';
 import { resolveLocalPaths } from './localPath';
+import { PRESERVE_OPTION, shouldPreserveTimestamps, TimestampPreserver } from './preserveTimestamps';
 import { ConflictChoice, getConflictChoicesHelp, TransferConflictResolver } from './transferConflictResolver';
 import { createTransferProgress } from './transferProgress';
 import { DownloadQueue } from './transferQueue';
@@ -40,6 +41,7 @@ export class CommandFileSystemDownload implements Command {
             allowedValues: getConflictChoicesHelp(FOLDER_CONFLICT_STRATEGIES),
             help: 'Conflict strategy applied to folders.',
         },
+        preserve: PRESERVE_OPTION,
     };
 
     async action({
@@ -52,6 +54,7 @@ export class CommandFileSystemDownload implements Command {
             json,
             'file-conflict-strategy': fileConflictStrategy,
             'folder-conflict-strategy': folderConflictStrategy,
+            preserve,
         },
     }: ActionArgs) {
         const remotePathStrings = args.slice(0, -1);
@@ -60,6 +63,8 @@ export class CommandFileSystemDownload implements Command {
         if (remotePathStrings.length === 0) {
             throw new ValidationError('At least one remote path and a local folder are required');
         }
+
+        const preserveTimestamps = shouldPreserveTimestamps(preserve);
 
         const resolvedLocalPaths = await resolveLocalPaths(localFolder);
         if (resolvedLocalPaths.length !== 1) {
@@ -88,6 +93,7 @@ export class CommandFileSystemDownload implements Command {
             downloadRoot,
             metrics,
             getFileRevisionDownloader: (revisionUid) => sdk.getFileRevisionDownloader(revisionUid),
+            timestampPreserver: preserveTimestamps ? new TimestampPreserver(logger) : undefined,
         };
 
         const downloadQueue = new DownloadQueue(logger, summary, sdk, {
