@@ -101,9 +101,9 @@ subprojects {
             if (pluginManager.hasPlugin("com.android.library")) {
                 configure(
                     com.vanniktech.maven.publish.AndroidSingleVariantLibrary(
+                        javadocJar = com.vanniktech.maven.publish.JavadocJar.Javadoc(),
+                        sourcesJar = com.vanniktech.maven.publish.SourcesJar.Sources(),
                         variant = "${cryptoVariant}Release",
-                        sourcesJar = true,
-                        publishJavadocJar = true,
                     )
                 )
             }

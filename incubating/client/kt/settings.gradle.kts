@@ -25,14 +25,14 @@ pluginManagement {
 
 plugins {
     id("me.proton.core.gradle-plugins.include-core-build") version "1.3.1"
-    id("com.gradle.enterprise") version "3.13.4"
+    id("com.gradle.develocity") version "3.19.2"
 }
 
-gradleEnterprise {
+develocity {
     buildScan {
-        publishAlwaysIf(!System.getenv("BUILD_SCAN_PUBLISH").isNullOrEmpty())
-        termsOfServiceUrl = "https://gradle.com/terms-of-service"
-        termsOfServiceAgree = "yes"
+        publishing.onlyIf { !System.getenv("BUILD_SCAN_PUBLISH").isNullOrEmpty() }
+        termsOfUseUrl = "https://gradle.com/help/legal-terms-of-use"
+        termsOfUseAgree = "yes"
     }
 }
 
