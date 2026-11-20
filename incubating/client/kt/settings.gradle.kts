@@ -24,8 +24,8 @@ pluginManagement {
 }
 
 plugins {
-    id("me.proton.core.gradle-plugins.include-core-build") version "1.3.0"
-    id("com.gradle.enterprise") version "3.13.1"
+    id("me.proton.core.gradle-plugins.include-core-build") version "1.3.1"
+    id("com.gradle.enterprise") version "3.13.4"
 }
 
 gradleEnterprise {
