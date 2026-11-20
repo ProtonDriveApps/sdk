@@ -62,6 +62,10 @@ dotnet_diagnostic.SA1009.severity = suggestion
 # https://github.com/DotNetAnalyzers/StyleCopAnalyzers/blob/master/documentation/ReadabilityRules.md
 
 dotnet_diagnostic.SA1101.severity = none
+# SA1143 (new in StyleCop 1.3) requires the ? and : lines of a wrapped conditional to be equally
+# indented. dotnet format puts a : that follows a block lambda's closing brace back at the statement's
+# indentation (RevisionWriter's onBlockProgress), so the two conflict. Disabled until they agree.
+dotnet_diagnostic.SA1143.severity = none
 dotnet_diagnostic.SA1516.severity = none
 
 # StyleCop - Naming

@@ -25,11 +25,6 @@ public readonly record struct RevisionUid : ICompositeUid<RevisionUid>
     internal NodeUid NodeUid { get; }
     internal RevisionId RevisionId { get; }
 
-    public override string ToString()
-    {
-        return $"{NodeUid}~{RevisionId}";
-    }
-
     public static bool TryParse(string s, [NotNullWhen(true)] out RevisionUid? result)
     {
         return ICompositeUid<RevisionUid>.TryParse(s, out result);
@@ -52,6 +47,11 @@ public readonly record struct RevisionUid : ICompositeUid<RevisionUid>
 
         uid = new RevisionUid(nodeUid.Value, new RevisionId(relativeIdString));
         return true;
+    }
+
+    public override string ToString()
+    {
+        return $"{NodeUid}~{RevisionId}";
     }
 
     internal void Deconstruct(out NodeUid nodeUid, out RevisionId revisionId)

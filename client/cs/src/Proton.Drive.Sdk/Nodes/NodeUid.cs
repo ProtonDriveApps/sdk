@@ -18,11 +18,6 @@ public readonly record struct NodeUid : ICompositeUid<NodeUid>
     internal VolumeId VolumeId { get; }
     internal LinkId LinkId { get; }
 
-    public override string ToString()
-    {
-        return $"{VolumeId}~{LinkId}";
-    }
-
     public static bool TryParse(string s, [NotNullWhen(true)] out NodeUid? result)
     {
         return ICompositeUid<NodeUid>.TryParse(s, out result);
@@ -39,6 +34,11 @@ public readonly record struct NodeUid : ICompositeUid<NodeUid>
     {
         uid = new NodeUid(new VolumeId(baseUidString), new LinkId(relativeIdString));
         return true;
+    }
+
+    public override string ToString()
+    {
+        return $"{VolumeId}~{LinkId}";
     }
 
     internal void Deconstruct(out VolumeId volumeId, out LinkId linkId)
