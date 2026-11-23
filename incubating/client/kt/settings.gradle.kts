@@ -25,7 +25,7 @@ pluginManagement {
 
 plugins {
     id("me.proton.core.gradle-plugins.include-core-build") version "1.3.1"
-    id("com.gradle.develocity") version "3.19.2"
+    id("com.gradle.develocity") version "4.6.1"
 }
 
 develocity {
