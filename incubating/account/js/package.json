@@ -14,22 +14,22 @@
         "test:watch": "node node_modules/jest/bin/jest.js src --watch --coverage=false --passWithNoTests"
     },
     "dependencies": {
-        "ky": "^1.14.3"
+        "ky": "^2.0.0"
     },
     "devDependencies": {
         "@protontech/crypto": "2.2.0",
         "@protontech/global-types": "^1.0.0",
         "@swc/core": "^1.12.3",
         "@swc/jest": "^0.2.38",
-        "@types/jest": "^29.5.14",
+        "@types/jest": "^30.0.0",
         "@types/bun": "^1.4.2",
-        "@types/node": "^22.15.21",
+        "@types/node": "^26.0.0",
         "@typescript-eslint/eslint-plugin": "^8.58.1",
         "@typescript-eslint/parser": "^8.58.1",
         "eslint": "^10.0.0",
         "eslint-plugin-simple-import-sort": "^14.0.0",
         "eslint-plugin-tsdoc": "^0.5.0",
-        "jest": "^29.7.0",
+        "jest": "^30.0.0",
         "openapi-typescript": "^7.4.1",
         "prettier": "^3.6.2",
         "typescript": "^5.9.3"

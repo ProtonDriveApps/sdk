@@ -30,12 +30,14 @@ type ApiErrorDetails = {
     Code?: unknown;
 } & object;
 
-async function makeAccountApiError(error: unknown): Promise<AccountApiError> {
+function makeAccountApiError(error: unknown): AccountApiError {
     if (error instanceof AccountApiError) {
         return error;
     }
     if (error instanceof HTTPError) {
-        const details = await parseErrorDetails(error.response);
+        // ky reads and parses the error response's body itself into `data`: the body is already used.
+        const details =
+            error.data !== null && typeof error.data === 'object' ? (error.data as ApiErrorDetails) : undefined;
         const code = typeof details?.Code === 'number' ? details.Code : 0;
         if (code === ADDRESS_MISSING_CODE || code === DOMAIN_EXTERNAL_CODE) {
             return new AddressNotFoundError(error.message, {
@@ -54,18 +56,6 @@ async function makeAccountApiError(error: unknown): Promise<AccountApiError> {
     }
     const message = error instanceof Error ? error.message : String(error);
     return new AccountApiError(message, { cause: error });
-}
-
-async function parseErrorDetails(response: Response): Promise<ApiErrorDetails | undefined> {
-    try {
-        const parsed = await response.json();
-        if (parsed !== null && typeof parsed === 'object') {
-            return parsed as ApiErrorDetails;
-        }
-    } catch {
-        // Ignore parsing errors and fall back to generic error details.
-    }
-    return undefined;
 }
 
 export class AccountApiError extends Error {
@@ -101,7 +91,7 @@ export class AccountApi {
                 .get(`${this.apiClient.baseUrlWithProtocol}/auth/v4/sessions/forks`)
                 .json<SessionForkInitResponse>();
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -111,7 +101,7 @@ export class AccountApi {
                 .get(`${this.apiClient.baseUrlWithProtocol}/auth/v4/sessions/forks/${encodeURIComponent(selector)}`)
                 .json<SessionForkStatusResponse>();
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -128,7 +118,7 @@ export class AccountApi {
             });
             return response.json();
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -153,7 +143,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -175,7 +165,7 @@ export class AccountApi {
             }
             throw new AccountApiError('Invalid auth response', { debug: response });
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -190,7 +180,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -205,7 +195,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -226,7 +216,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -241,7 +231,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -262,7 +252,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 
@@ -277,7 +267,7 @@ export class AccountApi {
                 .json();
             return response;
         } catch (error: unknown) {
-            throw await makeAccountApiError(error);
+            throw makeAccountApiError(error);
         }
     }
 }

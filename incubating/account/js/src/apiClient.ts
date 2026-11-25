@@ -80,7 +80,7 @@ export class ApiClient {
     }
 
     private createRefreshSessionAfterResponseHook(): AfterResponseHook {
-        return async (request, options, response) => {
+        return async ({ request, options, response }) => {
             if (response.status !== 401 || shouldSkipAuthRefreshForUrl(request.url)) {
                 return;
             }

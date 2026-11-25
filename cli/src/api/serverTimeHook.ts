@@ -10,7 +10,7 @@ import { updateServerTime } from '@protontech/crypto';
  * rejects as invalid.
  */
 export function createServerTimeAfterResponseHook(): AfterResponseHook {
-    return (_request, _options, response) => {
+    return ({ response }) => {
         const serverTime = getDateHeader(response.headers);
         if (serverTime) {
             updateServerTime(serverTime);

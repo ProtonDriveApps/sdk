@@ -10,7 +10,7 @@ async function callHook(headers: Record<string, string>) {
     const hook = createServerTimeAfterResponseHook();
     const response = new Response(null, { headers });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await hook(new Request('https://example.com'), {} as any, response, {} as any);
+    await hook({ request: new Request('https://example.com'), options: {} as any, response, retryCount: 0 });
 }
 
 describe('createServerTimeAfterResponseHook', () => {

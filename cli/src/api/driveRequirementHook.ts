@@ -9,7 +9,7 @@ import { MessageEmitter } from './messageEmitter';
 export function createDriveRequirementAfterResponseHook(config: Config, logger: Logger): AfterResponseHook {
     const driveRequirementNoticeOnce = new MessageEmitter();
 
-    return (_request, _options, response) => {
+    return ({ response }) => {
         processDriveRequirementHeaders(response.headers, {
             clientSdkVersion: config.sdkVersion ?? '',
             supportedRequirementMasksByScope: SUPPORTED_REQUIREMENT_MASK_BY_SCOPE,

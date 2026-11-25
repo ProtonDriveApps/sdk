@@ -17,9 +17,10 @@ const transform = {
     '^.+\\.mjs$': ['@swc/jest', swcOptions],
 };
 
-// Allow transforming ESM packages that Jest's Node environment can't resolve directly.
+// Allow transforming ESM packages that Jest's Node environment can't resolve directly
+// (@noble/hashes is ESM-only from 2.0, ky is ESM-only).
 const transformIgnorePatterns = [
-    'node_modules/(?!(@openpgp|@protontech|openpgp|jsmimeparser)/)',
+    'node_modules/(?!(@noble|@openpgp|@protontech|openpgp|jsmimeparser|ky)/)',
 ];
 
 const moduleNameMapper = {

@@ -1,4 +1,4 @@
-import { sha1 } from '@noble/hashes/legacy';
+import { sha1 } from '@noble/hashes/legacy.js';
 
 /**
  * A WritableStream that computes SHA1 hash on the fly.

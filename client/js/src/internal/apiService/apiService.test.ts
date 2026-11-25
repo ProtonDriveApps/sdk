@@ -174,7 +174,7 @@ describe('DriveAPIService', () => {
             httpClient.fetchJson = jest.fn(() =>
                 Promise.resolve(new Response('Not found', { status: 404, statusText: 'Not found' })),
             );
-            await expect(api.get('test')).rejects.toThrow(new Error('Not found'));
+            await expect(api.get('test')).rejects.toThrow(/^Not found$/);
             expectSDKEvents();
             expect(telemetry.recordMetric).not.toHaveBeenCalled();
         });

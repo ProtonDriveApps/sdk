@@ -20,7 +20,20 @@ export function initSentry(options: { dsn?: string; appVersion: string; sdkVersi
         dsn: dsn.trim(),
         release: `${options.appVersion} (sdk: ${options.sdkVersion ?? 'unknown'})`,
         includeServerName: false,
-        sendDefaultPii: false,
+        // Sentry 11 removed sendDefaultPii; every dataCollection category defaults to on, so turn them all off.
+        dataCollection: {
+            userInfo: false,
+            cookies: false,
+            httpHeaders: false,
+            httpBodies: [],
+            urlQueryParams: false,
+            graphQL: { document: false, variables: false },
+            genAI: { inputs: false, outputs: false },
+            mcp: { inputs: false, outputs: false },
+            databaseQueryData: false,
+            queues: false,
+            stackFrameVariables: false,
+        },
         beforeSend(event) {
             return scrubErrorEventForLocalPii(event);
         },
