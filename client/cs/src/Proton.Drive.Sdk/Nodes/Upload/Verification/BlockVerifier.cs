@@ -1,27 +1,15 @@
-using Proton.Cryptography.Pgp;
-using Proton.Drive.Sdk.Api.BlockVerification;
+using Proton.Drive.Sdk.Cryptography;
 
 namespace Proton.Drive.Sdk.Nodes.Upload.Verification;
 
-internal sealed class BlockVerifier : BlockVerifierBase
+/// <summary>
+/// Verifies the blocks of a revision draft: holds the secrets that the cryptography prepared for the draft, and has the cryptography
+/// make the verification itself.
+/// </summary>
+internal sealed class BlockVerifier(BlockVerificationSecrets secrets, IDriveCryptography cryptography) : IBlockVerifier
 {
-    private BlockVerifier(PgpSessionKey sessionKey, ReadOnlyMemory<byte> verificationCode)
-        : base(sessionKey, verificationCode)
+    public VerificationToken VerifyBlock(ReadOnlyMemory<byte> dataPacketPrefix, ReadOnlySpan<byte> plainDataPrefix)
     {
-    }
-
-    public static async ValueTask<BlockVerifier> CreateAsync(
-        IBlockVerificationApiClient apiClient,
-        RevisionUid revisionUid,
-        PgpPrivateKey key,
-        CancellationToken cancellationToken)
-    {
-        var verificationInput =
-            await apiClient.GetVerificationInputAsync(revisionUid.NodeUid.VolumeId, revisionUid.NodeUid.LinkId, revisionUid.RevisionId, cancellationToken)
-                .ConfigureAwait(false);
-
-        var sessionKey = DecryptSessionKey(key, verificationInput.ContentKeyPacket);
-
-        return new BlockVerifier(sessionKey, verificationInput.VerificationCode);
+        return cryptography.Revision.VerifyBlock(secrets, dataPacketPrefix, plainDataPrefix);
     }
 }

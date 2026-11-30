@@ -98,13 +98,27 @@ internal static class AddressOperations
             {
                 var publicKeysResponse = await client.Api.Keys.GetActivePublicKeysAsync(emailAddress, cancellationToken).ConfigureAwait(false);
 
-                var publicKeys = new List<PgpPublicKey>(publicKeysResponse.Address.Keys.Count);
+                var entries = publicKeysResponse.Address.Keys;
+                var publicKeys = new List<PgpPublicKey>(entries.Count);
 
-                var publicKeyQuery = publicKeysResponse.Address.Keys
-                    .Where(x => x.Status.HasFlag(PublicKeyStatus.IsNotCompromised))
-                    .Select(x => x.PublicKey.Unarmored);
+                for (var position = 0; position < entries.Count; ++position)
+                {
+                    var entry = entries[position];
 
-                publicKeys.AddRange(publicKeyQuery);
+                    if (!entry.Status.HasFlag(PublicKeyStatus.IsNotCompromised))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        publicKeys.Add(entry.PublicKey.Decode());
+                    }
+                    catch (PgpException e)
+                    {
+                        client.Logger.LogWarning(e, "Failed to decode public key at position {Position} of address {EmailAddress}", position, emailAddress);
+                    }
+                }
 
                 client.Cache.PublicKeys.SetPublicKeys(emailAddress, publicKeys);
 
@@ -169,7 +183,7 @@ internal static class AddressOperations
                 if (keyDto is { Token: not null, Signature: not null })
                 {
                     var passphrase = GetAddressKeyTokenPassphrase(keyDto.Token.Value, keyDto.Signature.Value, userKeys);
-                    unlockedKey = keyDto.PrivateKey.Unarmored.Unlock(passphrase.Span);
+                    unlockedKey = keyDto.PrivateKey.Decode().Unlock(passphrase.Span);
                 }
                 else
                 {
@@ -183,7 +197,7 @@ internal static class AddressOperations
                         continue;
                     }
 
-                    unlockedKey = keyDto.PrivateKey.Unarmored.Unlock(passphrase.Value.Span);
+                    unlockedKey = keyDto.PrivateKey.Decode().Unlock(passphrase.Value.Span);
                 }
 
                 unlockedKeys.Add(unlockedKey);
@@ -228,7 +242,7 @@ internal static class AddressOperations
         IReadOnlyList<PgpPrivateKey> userKeys)
     {
         var userKeyRing = new PgpPrivateKeyRing(userKeys);
-        using var decryptingStream = PgpDecryptingStream.Open(token.Unarmored.AsStream(), userKeyRing, signature.Unarmored, userKeyRing);
+        using var decryptingStream = PgpDecryptingStream.Open(token.Decode().AsStream(), userKeyRing, signature.Decode(), userKeyRing);
 
         using var passphraseStream = new MemoryStream();
         decryptingStream.CopyTo(passphraseStream);

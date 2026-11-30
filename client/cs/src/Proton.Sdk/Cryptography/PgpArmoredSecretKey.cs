@@ -2,22 +2,36 @@ using Proton.Cryptography.Pgp;
 
 namespace Proton.Sdk.Cryptography;
 
-public readonly struct PgpArmoredSecretKey(PgpSecretKey unarmored) : IPgpArmoredBlock<PgpArmoredSecretKey>
+/// <summary>
+/// An armored PGP secret key, as the text that the API carries.
+/// </summary>
+/// <param name="armoredText">The ASCII armored text, which is not decoded or checked when it is held.</param>
+public readonly struct PgpArmoredSecretKey(ReadOnlyMemory<byte> armoredText) : IPgpArmoredBlock<PgpArmoredSecretKey>
 {
-    public PgpSecretKey Unarmored { get; } = unarmored;
+    public ReadOnlyMemory<byte> ArmoredText { get; } = armoredText;
 
-    public static implicit operator PgpArmoredSecretKey(PgpSecretKey secretKey) => new(secretKey);
-    public static implicit operator PgpSecretKey(PgpArmoredSecretKey block) => block.Unarmored;
-
-    static PgpArmoredSecretKey IPgpArmoredBlock<PgpArmoredSecretKey>.Create(ReadOnlySpan<byte> armoredBytes)
+    /// <summary>
+    /// Armors a secret key.
+    /// </summary>
+    public static PgpArmoredSecretKey Encode(PgpSecretKey key)
     {
-        return new PgpArmoredSecretKey(PgpSecretKey.Import(armoredBytes, PgpEncoding.AsciiArmor));
+        using var stream = new MemoryStream();
+
+        key.Export(stream, PgpEncoding.AsciiArmor);
+
+        return new PgpArmoredSecretKey(stream.ToArray());
     }
 
-    int IPgpArmoredBlock<PgpArmoredSecretKey>.GetExportRequiredBufferLength() => 4096;
-
-    int IPgpArmoredBlock<PgpArmoredSecretKey>.Export(Span<byte> outputBuffer)
+    static PgpArmoredSecretKey IPgpArmoredBlock<PgpArmoredSecretKey>.Create(ReadOnlyMemory<byte> armoredText)
     {
-        return Unarmored.Export(outputBuffer, PgpEncoding.AsciiArmor);
+        return new PgpArmoredSecretKey(armoredText);
+    }
+
+    /// <summary>
+    /// Parses the armored text into a secret key, and raises the error of the library when it cannot be parsed.
+    /// </summary>
+    public PgpSecretKey Decode()
+    {
+        return PgpSecretKey.Import(ArmoredText.Span, PgpEncoding.AsciiArmor);
     }
 }

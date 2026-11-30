@@ -3,8 +3,7 @@ namespace Proton.Sdk.Cryptography;
 public interface IPgpArmoredBlock<out T>
     where T : IPgpArmoredBlock<T>
 {
-    static abstract T Create(ReadOnlySpan<byte> armoredBytes);
+    ReadOnlyMemory<byte> ArmoredText { get; }
 
-    int GetExportRequiredBufferLength();
-    int Export(Span<byte> outputBuffer);
+    static abstract T Create(ReadOnlyMemory<byte> armoredText);
 }

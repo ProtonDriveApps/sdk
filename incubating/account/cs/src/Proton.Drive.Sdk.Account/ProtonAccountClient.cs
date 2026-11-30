@@ -90,7 +90,19 @@ public sealed class ProtonAccountClient : IProtonAccountClient
                     continue;
                 }
 
-                var unlockedUserKey = userKey.PrivateKey.Unarmored.Unlock(passphrase.Value.Span);
+                PgpSecretKey lockedUserKey;
+
+                try
+                {
+                    lockedUserKey = userKey.PrivateKey.Decode();
+                }
+                catch (PgpException e)
+                {
+                    Logger.LogWarning(e, "Failed to decode user key {UserKeyId}", userKey.Id);
+                    continue;
+                }
+
+                var unlockedUserKey = lockedUserKey.Unlock(passphrase.Value.Span);
 
                 unlockedKeys.Add(unlockedUserKey);
             }

@@ -21,6 +21,16 @@
     <PackageReference Include="Grpc.Tools" PrivateAssets="All" />
   </ItemGroup>
 
+  <!-- The interop assembly sees the internals of Proton.Drive.Sdk (InternalsVisibleTo): the same banned API analyzer keeps it away from the implementation types. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+
+    <AdditionalFiles Include="BannedSymbols.txt" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Proton.Drive.Sdk\Proton.Drive.Sdk.csproj" />
   </ItemGroup>

@@ -1,5 +1,5 @@
-using Proton.Cryptography.Pgp;
-using Proton.Drive.Sdk.Nodes.Cryptography;
+using Proton.Drive.Sdk.Account.Addresses;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Sdk;
 
 namespace Proton.Drive.Sdk.Nodes;
@@ -14,9 +14,8 @@ internal static class PhotoTransferPayloadBuilder
         ProtonDriveClient client,
         IReadOnlyList<PhotoPayloadItem> items,
         NodeUid targetNodeUid,
-        PgpPrivateKey targetKey,
-        ReadOnlyMemory<byte> targetHashKey,
-        PgpPrivateKey signingKey,
+        NodeCreationSecrets targetSecrets,
+        AddressId signingAddressId,
         string signingEmailAddress,
         CancellationToken cancellationToken)
     {
@@ -43,7 +42,7 @@ internal static class PhotoTransferPayloadBuilder
                 continue;
             }
 
-            if (metadata.OperationData.ParentUid == targetNodeUid)
+            if (metadata.ParentUid == targetNodeUid)
             {
                 errors[item.PhotoNodeUid] = new PhotoAlreadyInTargetException(item.PhotoNodeUid);
                 continue;
@@ -60,14 +59,21 @@ internal static class PhotoTransferPayloadBuilder
 
         var relatedMetadata = await LoadMetadataAsync(client, relatedUids, cancellationToken).ConfigureAwait(false);
 
-        // Re-encrypt sequentially: the crypto runs against the single shared target key.
+        // Re-encrypt sequentially, one photo after the other.
         foreach (var (item, metadata, relatedNodeUids) in resolvedItems)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             try
             {
-                var mainPayload = EncryptPhoto(item.PhotoNodeUid, metadata, targetKey, targetHashKey, signingKey, signingEmailAddress);
+                var mainPayload = await EncryptPhotoAsync(
+                    client,
+                    item.PhotoNodeUid,
+                    metadata,
+                    targetSecrets,
+                    signingAddressId,
+                    signingEmailAddress,
+                    cancellationToken).ConfigureAwait(false);
 
                 var relatedPayloads = new List<TransferEncryptedPhotoPayload>();
                 foreach (var relatedNodeUid in relatedNodeUids)
@@ -76,13 +82,20 @@ internal static class PhotoTransferPayloadBuilder
                     if (relatedMetadata.TryGetValue(relatedNodeUid, out var relatedResult)
                         && relatedResult.TryGetValueElseError(out var relatedNodeMetadata, out _))
                     {
-                        relatedPayloads.Add(EncryptPhoto(relatedNodeUid, relatedNodeMetadata, targetKey, targetHashKey, signingKey, signingEmailAddress));
+                        relatedPayloads.Add(await EncryptPhotoAsync(
+                            client,
+                            relatedNodeUid,
+                            relatedNodeMetadata,
+                            targetSecrets,
+                            signingAddressId,
+                            signingEmailAddress,
+                            cancellationToken).ConfigureAwait(false));
                     }
                 }
 
                 payloads.Add(relatedPayloads.Count == 0 ? mainPayload : mainPayload with { RelatedPhotos = relatedPayloads });
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
             {
                 errors[item.PhotoNodeUid] = e;
             }
@@ -91,15 +104,16 @@ internal static class PhotoTransferPayloadBuilder
         return new PhotoPayloadBuildResult(payloads, errors);
     }
 
-    private static TransferEncryptedPhotoPayload EncryptPhoto(
+    private static async ValueTask<TransferEncryptedPhotoPayload> EncryptPhotoAsync(
+        ProtonDriveClient client,
         NodeUid photoNodeUid,
         NodeMetadata metadata,
-        PgpPrivateKey targetKey,
-        ReadOnlyMemory<byte> targetHashKey,
-        PgpPrivateKey signingKey,
-        string signingEmailAddress)
+        NodeCreationSecrets targetSecrets,
+        AddressId signingAddressId,
+        string signingEmailAddress,
+        CancellationToken cancellationToken)
     {
-        if (!metadata.TryGetFileElseFolder(out var fileNode, out var fileOperationData, out _, out _))
+        if (!metadata.TryGetFileElseFolder(out var fileNode, out var fileSecrets, out _, out _))
         {
             throw new InvalidOperationException($"Node {photoNodeUid} is not a photo");
         }
@@ -109,35 +123,31 @@ internal static class PhotoTransferPayloadBuilder
         var contentDigest = fileNode.ActiveRevision.ClaimedDigests.Sha1
             ?? throw new InvalidOperationException($"Cannot build photo payload without a content hash for {photoNodeUid}");
 
-        var nameSessionKey = fileOperationData.NameSessionKey
-            ?? throw new InvalidOperationException($"Name session key not available for {photoNodeUid}");
+        var transferSecrets = client.Cryptography.Photo.GetPhotoTransferSecretsOrThrow(fileSecrets, photoNodeUid);
 
-        var passphraseSessionKey = fileOperationData.PassphraseSessionKey
-            ?? throw new InvalidOperationException($"Passphrase session key not available for {photoNodeUid}");
+        // Never disposed: the account client owns the key.
+        var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(signingAddressId, cancellationToken).ConfigureAwait(false);
 
-        var encrypted = PhotosCrypto.EncryptPhotoForTarget(
-            name,
-            contentDigest,
-            nameSessionKey,
-            passphraseSessionKey,
-            targetKey,
-            targetHashKey.Span,
+        var transferPayload = client.Cryptography.Photo.PreparePhotoTransfer(
             signingKey,
-            fileOperationData.PassphraseForAnonymousMove);
+            targetSecrets,
+            transferSecrets,
+            NodeNameEncoding.GetBytes(name),
+            contentDigest);
 
         return new TransferEncryptedPhotoPayload
         {
             NodeUid = photoNodeUid,
-            ContentHash = encrypted.ContentHash,
-            NameHashDigest = encrypted.NameHashDigest,
+            ContentHash = transferPayload.ContentHash,
+            NameHashDigest = transferPayload.NameHashDigest,
             OriginalNameHashDigest = metadata.NameHashDigest,
-            Name = encrypted.Name,
+            Name = transferPayload.Name,
             NameSignatureEmailAddress = signingEmailAddress,
-            Passphrase = encrypted.Passphrase,
+            Passphrase = transferPayload.Passphrase,
 
-            // The server rejects these fields unless the node is anonymous, so PhotosCrypto only signs in that case.
-            PassphraseSignature = encrypted.PassphraseSignature,
-            SignatureEmailAddress = encrypted.PassphraseSignature is not null ? signingEmailAddress : null,
+            // The server rejects these fields unless the node is anonymous, so the photos cryptography only signs in that case.
+            PassphraseSignature = transferPayload.PassphraseSignature,
+            SignatureEmailAddress = transferPayload.PassphraseSignature is not null ? signingEmailAddress : null,
             RelatedPhotos = [],
         };
     }

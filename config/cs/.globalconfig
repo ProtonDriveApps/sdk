@@ -148,3 +148,6 @@ dotnet_diagnostic.S1135.severity = suggestion
 
 # S6640: Unsafe code blocks should not be used
 dotnet_diagnostic.S6640.severity = none
+
+# RS0030: Banned API analyzer. Off here because source-generated code is only reached by this global setting, not by .editorconfig; the .editorconfig turns it on, as an error, for the sources of the projects that use it.
+dotnet_diagnostic.RS0030.severity = none

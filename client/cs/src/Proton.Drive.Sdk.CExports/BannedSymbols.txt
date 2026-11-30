@@ -1,0 +1,91 @@
+// Symbols that the interop assembly must not use. It sees the internals of Proton.Drive.Sdk, which include the cryptography implementation of
+// IDriveCryptography: the interop code goes through the public API and never through the cryptography implementation. The analyzer is an error
+// for its sources through the root .editorconfig.
+// Its limits are recorded in client/cs/src/Proton.Drive.Sdk/BannedSymbols.txt.
+N:Proton.Drive.Sdk.Cryptography.Implementation;The interop assembly must not use the implementation of IDriveCryptography
+
+// The secrets kinds are a black box for business code: it holds them and passes them to the cache or back to IDriveCryptography, and never
+// reads, tests or builds their members. The kinds declare no Deconstruct, so deconstruction and positional patterns cannot be written.
+P:Proton.Drive.Sdk.Cryptography.ShareSecrets.Key;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.NodeSecrets.Key;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.NodeSecrets.PassphraseSessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.NodeSecrets.NameSessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.NodeSecrets.PassphraseForAnonymousMove;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FolderSecrets.Node;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FolderSecrets.HashKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FileSecrets.Node;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FileSecrets.ContentKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.RevisionDraftSecrets.FileKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.RevisionDraftSecrets.ContentKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.RevisionDraftSecrets.SigningKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.RevisionDraftSecrets.ContentIsAead;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.RevisionDraftSecrets.ParentHashKey;Secrets are only passed on; IDriveCryptography reads them
+
+M:Proton.Drive.Sdk.Cryptography.ShareSecrets.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey);Secrets are only built by IDriveCryptography
+M:Proton.Drive.Sdk.Cryptography.NodeSecrets.#ctor(System.Nullable{Proton.Cryptography.Pgp.PgpPrivateKey},System.Nullable{Proton.Cryptography.Pgp.PgpSessionKey},System.Nullable{Proton.Cryptography.Pgp.PgpSessionKey},System.Nullable{System.ReadOnlyMemory{System.Byte}});Secrets are only built by IDriveCryptography
+M:Proton.Drive.Sdk.Cryptography.FolderSecrets.#ctor(Proton.Drive.Sdk.Cryptography.NodeSecrets,System.Nullable{System.ReadOnlyMemory{System.Byte}});Secrets are only built by IDriveCryptography
+M:Proton.Drive.Sdk.Cryptography.FileSecrets.#ctor(Proton.Drive.Sdk.Cryptography.NodeSecrets,System.Nullable{Proton.Cryptography.Pgp.PgpSessionKey});Secrets are only built by IDriveCryptography
+M:Proton.Drive.Sdk.Cryptography.RevisionDraftSecrets.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey,Proton.Cryptography.Pgp.PgpSessionKey,Proton.Cryptography.Pgp.PgpPrivateKey,System.Boolean,System.Nullable{System.ReadOnlyMemory{System.Byte}});Secrets are only built by IDriveCryptography
+
+// The key values (AddressSigningKey, AddressDecryptionKeys, AuthorKeys, FolderVerificationKeys, FileVerificationKeys) are black boxes too: AccountKeyProvider, which is exempt from this analyzer,
+// builds them from what the account client returns, business code passes them on, and only IDriveCryptography reads them.
+P:Proton.Drive.Sdk.Cryptography.AddressSigningKey.Key;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.AddressDecryptionKeys.Keys;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.AuthorKeys.Author;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.AuthorKeys.Keys;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.AuthorKeys.FetchError;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.Inviter;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.NodeAuthor;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.NameAuthor;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.Inviter;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.ContentAuthor;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.NodeAuthor;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.NameAuthor;Key values are only passed on; IDriveCryptography reads them
+
+M:Proton.Drive.Sdk.Cryptography.AddressSigningKey.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey);Key values are only built by AccountKeyProvider
+M:Proton.Drive.Sdk.Cryptography.AddressDecryptionKeys.#ctor(System.Collections.Generic.IReadOnlyList{Proton.Cryptography.Pgp.PgpPrivateKey});Key values are only built by AccountKeyProvider
+M:Proton.Drive.Sdk.Cryptography.AuthorKeys.#ctor(Proton.Drive.Sdk.Author,System.Collections.Generic.IReadOnlyList{Proton.Cryptography.Pgp.PgpPublicKey},Proton.Drive.Sdk.ProtonDriveError);Key values are only built by AccountKeyProvider
+M:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.#ctor(System.Nullable{Proton.Drive.Sdk.Cryptography.AuthorKeys},Proton.Drive.Sdk.Cryptography.AuthorKeys,Proton.Drive.Sdk.Cryptography.AuthorKeys);Key values are only built by AccountKeyProvider
+M:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.#ctor(System.Nullable{Proton.Drive.Sdk.Cryptography.AuthorKeys},Proton.Drive.Sdk.Cryptography.AuthorKeys,Proton.Drive.Sdk.Cryptography.AuthorKeys,Proton.Drive.Sdk.Cryptography.AuthorKeys);Key values are only built by AccountKeyProvider
+
+// The secrets that verify the blocks of an upload are a black box like the other secrets kinds.
+P:Proton.Drive.Sdk.Cryptography.BlockVerificationSecrets.SessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.BlockVerificationSecrets.VerificationCode;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.BlockVerificationSecrets.#ctor(Proton.Cryptography.Pgp.PgpSessionKey,System.ReadOnlyMemory{System.Byte});Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.ThumbnailDecryptionSecrets.ContentKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.ThumbnailDecryptionSecrets.#ctor(Proton.Cryptography.Pgp.PgpSessionKey);Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.RevisionCreationSecrets.FileKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.RevisionCreationSecrets.ContentKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.RevisionCreationSecrets.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey,Proton.Cryptography.Pgp.PgpSessionKey);Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.AvailableNameLookupSecrets.HashKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.AvailableNameLookupSecrets.#ctor(System.ReadOnlyMemory{System.Byte});Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.PhotoContentHashingSecrets.HashKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.PhotoContentHashingSecrets.#ctor(System.ReadOnlyMemory{System.Byte});Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.RenameSecrets.NameSessionKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.RenameSecrets.#ctor(Proton.Cryptography.Pgp.PgpSessionKey);Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.MoveSecrets.NameSessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.MoveSecrets.PassphraseSessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.MoveSecrets.PassphraseForAnonymousMove;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.MoveSecrets.#ctor(Proton.Cryptography.Pgp.PgpSessionKey,Proton.Cryptography.Pgp.PgpSessionKey,System.Nullable{System.ReadOnlyMemory{System.Byte}});Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.PhotoTransferSecrets.NameSessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.PhotoTransferSecrets.PassphraseSessionKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.PhotoTransferSecrets.PassphraseForAnonymousMove;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.PhotoTransferSecrets.#ctor(Proton.Cryptography.Pgp.PgpSessionKey,Proton.Cryptography.Pgp.PgpSessionKey,System.Nullable{System.ReadOnlyMemory{System.Byte}});Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.ContentReadingSecrets.FileKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.ContentReadingSecrets.ContentKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.ContentReadingSecrets.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey,Proton.Cryptography.Pgp.PgpSessionKey);Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.NodeCreationSecrets.FolderKey;Secrets are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.NodeCreationSecrets.HashKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.NodeCreationSecrets.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey,System.ReadOnlyMemory{System.Byte});Secrets are only built by IDriveCryptography
+
+P:Proton.Drive.Sdk.Cryptography.NodeDecryptionSecrets.ParentKey;Secrets are only passed on; IDriveCryptography reads them
+M:Proton.Drive.Sdk.Cryptography.NodeDecryptionSecrets.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey);Secrets are only built by IDriveCryptography

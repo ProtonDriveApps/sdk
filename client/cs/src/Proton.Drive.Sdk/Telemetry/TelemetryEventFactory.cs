@@ -55,6 +55,19 @@ internal static class TelemetryEventFactory
     }
 
     /// <summary>
+    /// Creates a ShareVerificationErrorEvent, which has a recency only when the creation time of the share is known.
+    /// </summary>
+    public static ShareVerificationErrorEvent CreateShareVerificationErrorEvent(string shareId, DateTime? creationTime, string? error)
+    {
+        return new ShareVerificationErrorEvent
+        {
+            ShareId = shareId,
+            Recency = creationTime is { } time ? GetRecency(time, DateTime.UtcNow) : null,
+            Error = error,
+        };
+    }
+
+    /// <summary>
     /// Creates an UploadEvent with the correct VolumeType for the given node.
     /// </summary>
     public static async Task<UploadEvent> CreateUploadEventAsync(

@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Api.Shares;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
@@ -32,7 +32,7 @@ internal sealed class NodeProvider(
         Finished,
     }
 
-    public async IAsyncEnumerable<(T Item, Result<NodeOperationData, Exception> Result)> EnumerateNodeOperationDataAsync<T>(
+    public async IAsyncEnumerable<(T Item, Result<FileOrFolderSecrets, Exception> Result)> EnumerateNodeSecretsAsync<T>(
         VolumeId volumeId,
         IEnumerable<(T Item, LinkId LinkId)> itemLinkIdPairs,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -40,8 +40,8 @@ internal sealed class NodeProvider(
         var results = EnumerateAsync(
             volumeId,
             itemLinkIdPairs,
-            metadata => metadata.OperationData,
-            ProbeOperationDataCacheAsync,
+            metadata => metadata.Secrets,
+            ProbeSecretsCacheAsync,
             cancellationToken);
 
         await foreach (var result in results.ConfigureAwait(false))
@@ -125,12 +125,14 @@ internal sealed class NodeProvider(
         }
     }
 
-    private async ValueTask<Option<NodeOperationData>> ProbeOperationDataCacheAsync(
+    private async ValueTask<Option<FileOrFolderSecrets>> ProbeSecretsCacheAsync(
         VolumeId volumeId,
         LinkId linkId,
         CancellationToken cancellationToken)
     {
-        return await _client.Cache.TryGetNodeOperationDataAsync(new NodeUid(volumeId, linkId), cancellationToken).ConfigureAwait(false);
+        var secrets = await _client.Cache.TryGetNodeAsync(new NodeUid(volumeId, linkId), cancellationToken).ConfigureAwait(false);
+
+        return secrets is null ? Option<FileOrFolderSecrets>.None : Option<FileOrFolderSecrets>.Some(secrets);
     }
 
     private async Task FetchBatchAsync(
@@ -160,17 +162,16 @@ internal sealed class NodeProvider(
     {
         try
         {
-            var passphraseDecryptionKey = await GetNodePassphraseDecryptionKeyAsync(volumeId, linkDetails, cancellationToken).ConfigureAwait(false);
+            var secrets = await GetNodePassphraseDecryptionKeyAsync(volumeId, linkDetails, cancellationToken).ConfigureAwait(false);
 
             var conversionResult = await DtoToMetadataConverter.ConvertDtoToNodeMetadataAsync(
                 _client,
                 volumeId,
                 linkDetails,
-                passphraseDecryptionKey,
+                secrets,
                 cancellationToken).ConfigureAwait(false);
 
-            await _client.Cache.SetNodeOperationDataAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.OperationData, cancellationToken)
-                .ConfigureAwait(false);
+            await _client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
 
             return conversionResult.Metadata;
         }
@@ -180,7 +181,7 @@ internal sealed class NodeProvider(
         }
     }
 
-    private async ValueTask<PgpPrivateKey> GetNodePassphraseDecryptionKeyAsync(
+    private async ValueTask<NodeDecryptionSecrets> GetNodePassphraseDecryptionKeyAsync(
         VolumeId volumeId,
         LinkDetailsDto linkDetails,
         CancellationToken cancellationToken)
@@ -202,7 +203,7 @@ internal sealed class NodeProvider(
             cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<PgpPrivateKey> GetRegularNodePassphraseDecryptionKeyAsync(
+    private async ValueTask<NodeDecryptionSecrets> GetRegularNodePassphraseDecryptionKeyAsync(
         VolumeId volumeId,
         LinkId? parentId,
         ShareId? shareId,
@@ -212,7 +213,7 @@ internal sealed class NodeProvider(
         var currentShareId = shareId;
         var linkAncestry = new Stack<LinkDetailsDto>(8);
         var visitedLinkIds = new HashSet<LinkId>();
-        PgpPrivateKey? lastKey = null;
+        NodeDecryptionSecrets? lastParentSecrets = null;
 
         while (currentId is not null)
         {
@@ -223,16 +224,16 @@ internal sealed class NodeProvider(
 
             var nodeUid = new NodeUid(volumeId, currentId.Value);
 
-            var operationDataOrNone = await _client.Cache.TryGetNodeOperationDataAsync(nodeUid, cancellationToken).ConfigureAwait(false);
+            var secrets = await _client.Cache.TryGetNodeAsync(nodeUid, cancellationToken).ConfigureAwait(false);
 
-            if (operationDataOrNone.TryGetValue(out var operationData))
+            if (secrets is not null)
             {
-                if (operationData.Key is null)
+                if (!secrets.FileOrFolder.TryGetSecond(out var folderSecrets))
                 {
-                    throw new InvalidOperationException($"Folder node does not have a key: {nodeUid}");
+                    throw new InvalidNodeTypeException(nodeUid, LinkType.File);
                 }
 
-                lastKey = operationData.Key;
+                lastParentSecrets = _client.Cryptography.Node.GetNodeDecryptionSecretsOrThrow(folderSecrets, nodeUid);
                 break;
             }
 
@@ -248,14 +249,16 @@ internal sealed class NodeProvider(
             currentId = linkDetails.Link.ParentId;
         }
 
-        if (lastKey is not { } currentParentKey)
+        if (lastParentSecrets is not { } currentParentSecrets)
         {
             if (currentShareId is null)
             {
                 throw new InvalidOperationException("No share available to access node");
             }
 
-            (_, currentParentKey) = await ShareOperations.GetShareAsync(_client, currentShareId.Value, cancellationToken).ConfigureAwait(false);
+            var shareAndSecrets = await ShareOperations.GetShareAsync(_client, currentShareId.Value, cancellationToken).ConfigureAwait(false);
+
+            currentParentSecrets = shareAndSecrets.Secrets;
         }
 
         while (linkAncestry.TryPop(out var ancestorLinkDetails))
@@ -264,19 +267,24 @@ internal sealed class NodeProvider(
                 _client,
                 volumeId,
                 ancestorLinkDetails,
-                currentParentKey,
+                currentParentSecrets,
                 cancellationToken).ConfigureAwait(false);
 
-            await _client.Cache.SetNodeOperationDataAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.OperationData, cancellationToken)
-                .ConfigureAwait(false);
+            await _client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
 
-            currentParentKey = conversionResult.Metadata.GetFolderKeyOrThrow();
+            var folderSecrets = conversionResult.Metadata.GetFolderSecretsOrThrow();
+
+            // The first error is what tells why the folder has no key.
+            currentParentSecrets = _client.Cryptography.Node.GetNodeDecryptionSecretsOrThrow(
+                folderSecrets,
+                conversionResult.Metadata.Node.Uid,
+                conversionResult.Metadata.Node.Errors.FirstOrDefault());
         }
 
-        return currentParentKey;
+        return currentParentSecrets;
     }
 
-    private async Task<PgpPrivateKey> GetAlbumNodePassphraseDecryptionKeyAsync(
+    private async Task<NodeDecryptionSecrets> GetAlbumNodePassphraseDecryptionKeyAsync(
         VolumeId volumeId,
         LinkDetailsDto linkDetailsDto,
         IReadOnlyList<PhotoAlbumInclusionDto> albumInclusions,

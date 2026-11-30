@@ -1,11 +1,10 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
-using Proton.Cryptography.Pgp;
+using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Cryptography;
-using Proton.Drive.Sdk.Nodes.Cryptography;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
 using Proton.Sdk.Api;
@@ -44,40 +43,31 @@ internal static class PhotoOperations
         }
 
         var rootFolder = await PhotosNodeOperations.GetOrCreatePhotosFolderAsync(client, cancellationToken).ConfigureAwait(false);
-        var (parentKey, parentHashKey) = await FolderOperations.GetKeyAndHashKeyAsync(client, rootFolder.Uid, cancellationToken).ConfigureAwait(false);
+        var parentSecrets = await FolderOperations.GetSecretsToCreateChildAsync(client, rootFolder.Uid, cancellationToken).ConfigureAwait(false);
 
         var membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, rootFolder.Uid, cancellationToken).ConfigureAwait(false);
-        var signingKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
 
-        var hashKey = CryptoGenerator.GenerateFolderHashKey();
+        var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
 
-        NodeOperations.GetCommonCreationParameters(
-            name,
-            parentKey,
-            parentHashKey.Span,
+        var creationPayload = client.Cryptography.Photo.PrepareAlbumCreation(
+            parentSecrets,
+            NodeNameEncoding.GetBytes(name),
             signingKey,
-            PgpProfile.Proton,
-            out var key,
-            out var lockedKey,
-            out var nameSessionKey,
-            out var passphraseSessionKey,
-            out var encryptedName,
-            out var nameHashDigest,
-            out var encryptedKeyPassphrase,
-            out var passphraseSignature);
+            extendedAttributes: null);
 
         var request = new CreateAlbumRequest
         {
             Locked = false,
             Link = new AlbumLinkCreationRequest
             {
-                Name = encryptedName,
-                NameHashDigest = nameHashDigest,
-                Key = lockedKey,
-                Passphrase = encryptedKeyPassphrase,
-                PassphraseSignature = passphraseSignature,
+                Name = creationPayload.Node.Name,
+                NameHashDigest = creationPayload.Node.NameHashDigest,
+                Key = creationPayload.Node.Key,
+                Passphrase = creationPayload.Node.Passphrase,
+                PassphraseSignature = creationPayload.Node.PassphraseSignature,
                 SignatureEmailAddress = membershipAddress.EmailAddress,
-                HashKey = key.EncryptAndSign(hashKey, key),
+                HashKey = creationPayload.HashKey,
+                ExtendedAttributes = creationPayload.ExtendedAttributes,
             },
         };
 
@@ -85,16 +75,9 @@ internal static class PhotoOperations
 
         var albumUid = new NodeUid(rootFolder.Uid.VolumeId, response.Album.Link.LinkId);
 
-        var operationData = new FolderOperationData
-        {
-            ParentUid = rootFolder.Uid,
-            Key = key,
-            PassphraseSessionKey = passphraseSessionKey,
-            NameSessionKey = nameSessionKey,
-            HashKey = hashKey,
-        };
+        var secrets = new FileOrFolderSecrets(rootFolder.Uid, creationPayload.Secrets);
 
-        await client.Cache.SetNodeOperationDataAsync(albumUid, operationData, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetNodeAsync(albumUid, secrets, cancellationToken).ConfigureAwait(false);
 
         var author = new Author { EmailAddress = membershipAddress.EmailAddress };
 
@@ -150,12 +133,11 @@ internal static class PhotoOperations
     {
         var photosRoot = await PhotosNodeOperations.GetOrCreatePhotosFolderAsync(client, cancellationToken).ConfigureAwait(false);
 
-        var operationData = await FolderOperations.GetOperationDataAsync(client, photosRoot.Uid, cancellationToken)
-            .ConfigureAwait(false);
+        var rootSecrets = await FolderOperations.GetSecretsAsync(client, photosRoot.Uid, cancellationToken).ConfigureAwait(false);
 
-        var hashKey = operationData.HashKey ?? throw new InvalidOperationException("Photos root hash key not available");
+        var hashingSecrets = client.Cryptography.Photo.GetPhotoContentHashingSecretsOrThrow(rootSecrets);
 
-        var nameHash = NodeCrypto.HashNodeName(name, hashKey.Span);
+        var nameHash = client.Cryptography.Photo.PrepareDuplicateSearch(hashingSecrets, NodeNameEncoding.GetBytes(name)).NameHashDigest;
 
         var response = await client.Api.Photos.FindDuplicatesAsync(photosRoot.Uid.VolumeId, [nameHash], cancellationToken).ConfigureAwait(false);
 
@@ -168,7 +150,7 @@ internal static class PhotoOperations
 
         // Only compute the (potentially expensive) content hash once we know a name already matches.
         var contentSha1Digest = await computeContentSha1(cancellationToken).ConfigureAwait(false);
-        var contentHash = NodeCrypto.HashContentDigest(contentSha1Digest, hashKey.Span);
+        var contentHash = client.Cryptography.Photo.HashPhotoContent(hashingSecrets, contentSha1Digest);
 
         return MatchDuplicates(candidates, photosRoot.Uid.VolumeId, nameHash, contentHash);
     }
@@ -305,20 +287,20 @@ internal static class PhotoOperations
         {
             var parentUid = album.ParentUid ?? throw new InvalidOperationException($"Parent not available for {albumUid}");
 
-            var nameSessionKey = metadata.OperationData.NameSessionKey
-                ?? throw new InvalidOperationException($"Name session key not available for {albumUid}");
+            var renameSecrets = client.Cryptography.Node.GetRenameSecretsOrThrow(metadata.Secrets.NodeSecrets, albumUid);
 
-            var (parentKey, parentHashKey) = await FolderOperations.GetKeyAndHashKeyAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
+            var parentSecrets = await FolderOperations.GetSecretsToCreateChildAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
 
             var membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
-            var signingKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
 
-            NodeOperations.GetNameParameters(name, parentKey, parentHashKey.Span, nameSessionKey, signingKey, out var encryptedName, out var nameHashDigest);
+            var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+
+            var renamePayload = client.Cryptography.Photo.PrepareAlbumRename(parentSecrets, renameSecrets, NodeNameEncoding.GetBytes(name), signingKey);
 
             linkUpdate = new AlbumLinkUpdate
             {
-                Name = encryptedName,
-                NameHashDigest = nameHashDigest,
+                Name = renamePayload.Name,
+                NameHashDigest = renamePayload.NameHashDigest,
                 OriginalNameHashDigest = metadata.NameHashDigest,
                 NameSignatureEmailAddress = membershipAddress.EmailAddress,
             };
@@ -588,61 +570,56 @@ internal static class PhotoOperations
         SameVolumeBatchHandler sameVolumeBatchAsync,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // Signing key is owned and disposed here; the target key is borrowed and must not be disposed.
-        using (target.SigningKey)
+        // A photo that comes back needing related photos is re-queued once with the reported UIDs.
+        var queue = new Queue<PhotoTransferPayloadBuilder.PhotoPayloadItem>(
+            photoUids.Select(uid => new PhotoTransferPayloadBuilder.PhotoPayloadItem(uid, [])));
+        var retriedPhotoUids = new HashSet<NodeUid>();
+
+        while (queue.Count > 0)
         {
-            // A photo that comes back needing related photos is re-queued once with the reported UIDs.
-            var queue = new Queue<PhotoTransferPayloadBuilder.PhotoPayloadItem>(
-                photoUids.Select(uid => new PhotoTransferPayloadBuilder.PhotoPayloadItem(uid, [])));
-            var retriedPhotoUids = new HashSet<NodeUid>();
+            cancellationToken.ThrowIfCancellationRequested();
 
-            while (queue.Count > 0)
+            var batch = DequeueBatch(queue, PhotoTransferLoadBatchSize);
+
+            var (payloads, errors) = await PhotoTransferPayloadBuilder.BuildPayloadsAsync(
+                client,
+                batch,
+                target.NodeUid,
+                target.Secrets,
+                target.AddressId,
+                target.EmailAddress,
+                cancellationToken).ConfigureAwait(false);
+
+            // Build errors (including "already in the target") are reported per node, not silently skipped.
+            foreach (var (nodeUid, error) in errors)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                yield return new NodeActionResult(nodeUid, error);
+            }
 
-                var batch = DequeueBatch(queue, PhotoTransferLoadBatchSize);
+            var sameVolumePayloads = payloads.Where(payload => payload.NodeUid.VolumeId == target.NodeUid.VolumeId).ToList();
+            var crossVolumePayloads = payloads.Where(payload => payload.NodeUid.VolumeId != target.NodeUid.VolumeId).ToList();
 
-                var (payloads, errors) = await PhotoTransferPayloadBuilder.BuildPayloadsAsync(
-                    client,
-                    batch,
-                    target.NodeUid,
-                    target.Key,
-                    target.HashKey,
-                    target.SigningKey,
-                    target.EmailAddress,
-                    cancellationToken).ConfigureAwait(false);
+            // Results stream out as each batch resolves, so successes from earlier batches survive a later transport failure.
+            foreach (var transferBatch in CreateBatches(sameVolumePayloads, MaxLinksPerTransferBatch))
+            {
+                var outcomes = await sameVolumeBatchAsync(client, target.NodeUid, transferBatch, queue, retriedPhotoUids, cancellationToken)
+                    .ConfigureAwait(false);
 
-                // Build errors (including "already in the target") are reported per node, not silently skipped.
-                foreach (var (nodeUid, error) in errors)
+                foreach (var outcome in outcomes)
                 {
-                    yield return new NodeActionResult(nodeUid, error);
+                    yield return outcome;
                 }
+            }
 
-                var sameVolumePayloads = payloads.Where(payload => payload.NodeUid.VolumeId == target.NodeUid.VolumeId).ToList();
-                var crossVolumePayloads = payloads.Where(payload => payload.NodeUid.VolumeId != target.NodeUid.VolumeId).ToList();
+            foreach (var payload in crossVolumePayloads)
+            {
+                var outcome = await CopyCrossVolumePhotoAsync(client, target.NodeUid, payload, queue, retriedPhotoUids, cancellationToken)
+                    .ConfigureAwait(false);
 
-                // Results stream out as each batch resolves, so successes from earlier batches survive a later transport failure.
-                foreach (var transferBatch in CreateBatches(sameVolumePayloads, MaxLinksPerTransferBatch))
+                // A photo re-queued for missing related photos has no terminal outcome yet.
+                if (outcome is { } resolved)
                 {
-                    var outcomes = await sameVolumeBatchAsync(client, target.NodeUid, transferBatch, queue, retriedPhotoUids, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    foreach (var outcome in outcomes)
-                    {
-                        yield return outcome;
-                    }
-                }
-
-                foreach (var payload in crossVolumePayloads)
-                {
-                    var outcome = await CopyCrossVolumePhotoAsync(client, target.NodeUid, payload, queue, retriedPhotoUids, cancellationToken)
-                        .ConfigureAwait(false);
-
-                    // A photo re-queued for missing related photos has no terminal outcome yet.
-                    if (outcome is { } resolved)
-                    {
-                        yield return resolved;
-                    }
+                    yield return resolved;
                 }
             }
         }
@@ -672,18 +649,18 @@ internal static class PhotoOperations
         }
 
         // Favoriting re-encrypts each photo for the user's timeline root; resolve that target and its keys once.
-        PhotoTransferTarget target = default;
+        PhotoTransferTarget? resolvedTarget = null;
         Exception? resolutionError = null;
         try
         {
-            target = await ResolveTimelineTargetAsync(client, cancellationToken).ConfigureAwait(false);
+            resolvedTarget = await ResolveTimelineTargetAsync(client, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             resolutionError = exception;
         }
 
-        if (resolutionError is not null)
+        if (resolvedTarget is not { } target)
         {
             foreach (var update in favoriteUpdates)
             {
@@ -693,42 +670,37 @@ internal static class PhotoOperations
             yield break;
         }
 
-        // Signing key is owned and disposed here; the target key is borrowed and must not be disposed.
-        using (target.SigningKey)
+        // Batch favorites so payloads stream through rather than all being built up front.
+        foreach (var batch in favoriteUpdates.Chunk(FavoritePayloadBatchSize))
         {
-            // Batch favorites so payloads stream through rather than all being built up front.
-            foreach (var batch in favoriteUpdates.Chunk(FavoritePayloadBatchSize))
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var (payloads, errors) = await PhotoTransferPayloadBuilder.BuildPayloadsAsync(
+                client,
+                batch.Select(update => new PhotoTransferPayloadBuilder.PhotoPayloadItem(update.NodeUid, [])).ToList(),
+                target.NodeUid,
+                target.Secrets,
+                target.AddressId,
+                target.EmailAddress,
+                cancellationToken).ConfigureAwait(false);
+
+            var requestsByUid = payloads.ToDictionary(
+                payload => payload.NodeUid,
+                payload => new FavoritePhotoRequest { PhotoData = ToFavoritePhotoData(payload) });
+
+            foreach (var update in batch)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var (payloads, errors) = await PhotoTransferPayloadBuilder.BuildPayloadsAsync(
-                    client,
-                    batch.Select(update => new PhotoTransferPayloadBuilder.PhotoPayloadItem(update.NodeUid, [])).ToList(),
-                    target.NodeUid,
-                    target.Key,
-                    target.HashKey,
-                    target.SigningKey,
-                    target.EmailAddress,
-                    cancellationToken).ConfigureAwait(false);
-
-                var requestsByUid = payloads.ToDictionary(
-                    payload => payload.NodeUid,
-                    payload => new FavoritePhotoRequest { PhotoData = ToFavoritePhotoData(payload) });
-
-                foreach (var update in batch)
+                // A build error other than "already in the timeline root" fails just that favorite.
+                if (errors.TryGetValue(update.NodeUid, out var buildError) && buildError is not PhotoAlreadyInTargetException)
                 {
-                    // A build error other than "already in the timeline root" fails just that favorite.
-                    if (errors.TryGetValue(update.NodeUid, out var buildError) && buildError is not PhotoAlreadyInTargetException)
-                    {
-                        yield return new FavoritePreparation(update, FavoriteRequest: null, buildError);
-                        continue;
-                    }
-
-                    // Already in the timeline root → no payload, bodyless favorite.
-                    requestsByUid.TryGetValue(update.NodeUid, out var favoriteRequest);
-
-                    yield return new FavoritePreparation(update, favoriteRequest, Error: null);
+                    yield return new FavoritePreparation(update, FavoriteRequest: null, buildError);
+                    continue;
                 }
+
+                // Already in the timeline root → no payload, bodyless favorite.
+                requestsByUid.TryGetValue(update.NodeUid, out var favoriteRequest);
+
+                yield return new FavoritePreparation(update, favoriteRequest, Error: null);
             }
         }
     }
@@ -777,14 +749,11 @@ internal static class PhotoOperations
 
     private static async ValueTask<PhotoTransferTarget> ResolveTargetAsync(ProtonDriveClient client, NodeUid targetNodeUid, CancellationToken cancellationToken)
     {
-        // Target key is borrowed (do not dispose); the signing key is owned by the caller.
-        var (targetKey, targetHashKey) = await FolderOperations.GetKeyAndHashKeyAsync(client, targetNodeUid, cancellationToken).ConfigureAwait(false);
+        var targetSecrets = await FolderOperations.GetSecretsToCreateChildAsync(client, targetNodeUid, cancellationToken).ConfigureAwait(false);
 
         var membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, targetNodeUid, cancellationToken).ConfigureAwait(false);
 
-        var signingKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
-
-        return new PhotoTransferTarget(targetNodeUid, targetKey, targetHashKey, signingKey, membershipAddress.EmailAddress);
+        return new PhotoTransferTarget(targetNodeUid, targetSecrets, membershipAddress.Id, membershipAddress.EmailAddress);
     }
 
     private static FavoritePhotoData ToFavoritePhotoData(TransferEncryptedPhotoPayload payload)
@@ -964,11 +933,6 @@ internal static class PhotoOperations
     /// <summary>An update ready to apply: null <see cref="FavoriteRequest"/> = non-favorite or bodyless favorite; non-null <see cref="Error"/> = favorite preparation failed.</summary>
     private readonly record struct FavoritePreparation(PhotoTagsUpdate Update, FavoritePhotoRequest? FavoriteRequest, Exception? Error);
 
-    /// <summary>The target node (timeline root or album) and keys photos are re-encrypted for; <see cref="SigningKey"/> is owned, <see cref="Key"/> borrowed.</summary>
-    private readonly record struct PhotoTransferTarget(
-        NodeUid NodeUid,
-        PgpPrivateKey Key,
-        ReadOnlyMemory<byte> HashKey,
-        PgpPrivateKey SigningKey,
-        string EmailAddress);
+    /// <summary>The target node (timeline root or album) photos are re-encrypted for, with its secrets and the address that signs.</summary>
+    private readonly record struct PhotoTransferTarget(NodeUid NodeUid, NodeCreationSecrets Secrets, AddressId AddressId, string EmailAddress);
 }

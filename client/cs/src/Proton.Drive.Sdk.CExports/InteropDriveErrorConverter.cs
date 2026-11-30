@@ -44,9 +44,15 @@ internal static class InteropDriveErrorConverter
                 error.PrimaryCode = UploadKeyMismatchErrorPrimaryCode;
                 break;
 
-            case DataIntegrityException:
+            case DataIntegrityException e:
                 error.Domain = ErrorDomain.DataIntegrity;
                 error.PrimaryCode = ManifestSignatureVerificationErrorPrimaryCode;
+
+                if (e.InnerException is CompletedDownloadManifestVerificationException { Reason: { } reason })
+                {
+                    error.SecondaryCode = (long)reason.ToInterop();
+                }
+
                 break;
 
             case MissingContentBlockIntegrityException e:

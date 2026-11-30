@@ -1,8 +1,8 @@
-using Proton.Cryptography.Pgp;
+using Proton.Drive.Sdk.Cryptography;
 
 namespace Proton.Drive.Sdk.Nodes.Upload.Verification;
 
 internal interface IBlockVerifierFactory
 {
-    ValueTask<IBlockVerifier> CreateAsync(RevisionUid revisionUid, PgpPrivateKey key, CancellationToken cancellationToken);
+    ValueTask<IBlockVerifier> CreateAsync(RevisionUid revisionUid, RevisionDraftSecrets draftSecrets, CancellationToken cancellationToken);
 }

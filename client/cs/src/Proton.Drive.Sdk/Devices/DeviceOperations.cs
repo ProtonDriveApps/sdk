@@ -1,7 +1,10 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Proton.Drive.Sdk.Account.Addresses;
+using Proton.Drive.Sdk.Api.Devices;
+using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Shares;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Shares;
 using Proton.Sdk;
@@ -39,10 +42,12 @@ internal static partial class DeviceOperations
         var volumeId = myFilesFolder.Uid.VolumeId;
 
         var membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, myFilesFolder.Uid, cancellationToken).ConfigureAwait(false);
-        var addressKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+        var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+        var creationPayload = client.Cryptography.Device.PrepareDeviceCreation(signingKey, NodeNameEncoding.GetBytes(name));
+
         var addressKeyId = membershipAddress.GetPrimaryKey().AddressKeyId;
 
-        var request = DeviceCrypto.GetCreationRequest(name, deviceType, membershipAddress.Id, addressKeyId, addressKey);
+        var request = GetCreationRequest(deviceType, membershipAddress.Id, addressKeyId, creationPayload);
 
         var response = await client.Api.Devices.CreateDeviceAsync(request, cancellationToken).ConfigureAwait(false);
 
@@ -106,22 +111,62 @@ internal static partial class DeviceOperations
         string name,
         CancellationToken cancellationToken)
     {
-        var operationData = await NodeOperations.GetOperationDataAsync(client, rootFolderUid, cancellationToken).ConfigureAwait(false);
+        var rootSecrets = await NodeOperations.GetSecretsAsync(client, rootFolderUid, cancellationToken).ConfigureAwait(false);
 
-        var nameSessionKey = operationData.NameSessionKey
-            ?? throw new InvalidOperationException($"Name session key not available for {rootFolderUid}");
+        var renameSecrets = client.Cryptography.Node.GetRenameSecretsOrThrow(rootSecrets.NodeSecrets, rootFolderUid);
 
         // The root node's name is encrypted with the device's own (direct) share key, which also identifies the
         // membership address that owns the name signature.
-        var (share, shareKey) = await ShareOperations.GetShareAsync(client, shareId, cancellationToken).ConfigureAwait(false);
+        var (share, shareSecrets) = await ShareOperations.GetShareAsync(client, shareId, cancellationToken).ConfigureAwait(false);
 
         var membershipAddress = await client.Account.GetAddressAsync(share.MembershipAddressId, cancellationToken).ConfigureAwait(false);
 
-        var signingKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+        var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
 
-        var request = DeviceCrypto.GetRenameRequest(name, shareKey, nameSessionKey, signingKey, membershipAddress.EmailAddress);
+        var renamePayload = client.Cryptography.Device.PrepareDeviceRename(shareSecrets, renameSecrets, NodeNameEncoding.GetBytes(name), signingKey);
+
+        var request = new RenameLinkRequest
+        {
+            Name = renamePayload.Name,
+            NameHashDigest = ReadOnlyMemory<byte>.Empty,
+            NameSignatureEmailAddress = membershipAddress.EmailAddress,
+            MediaType = null,
+            OriginalNameHashDigest = ReadOnlyMemory<byte>.Empty,
+        };
 
         await client.Api.Links.RenameAsync(rootFolderUid.VolumeId, rootFolderUid.LinkId, request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static DeviceCreationRequest GetCreationRequest(
+        DeviceType deviceType,
+        AddressId addressId,
+        AddressKeyId addressKeyId,
+        DeviceCreationPayload creationPayload)
+    {
+        return new DeviceCreationRequest
+        {
+            Device = new DeviceCreationDeviceDto
+            {
+                Type = deviceType,
+                SyncState = 0,
+            },
+            Share = new DeviceCreationShareDto
+            {
+                AddressId = addressId,
+                AddressKeyId = addressKeyId,
+                Key = creationPayload.RootShare.ShareKey,
+                Passphrase = creationPayload.RootShare.SharePassphrase,
+                PassphraseSignature = creationPayload.RootShare.SharePassphraseSignature,
+            },
+            Link = new DeviceCreationLinkDto
+            {
+                Name = creationPayload.RootShare.FolderName,
+                NodeKey = creationPayload.RootShare.FolderKey,
+                NodePassphrase = creationPayload.RootShare.FolderPassphrase,
+                NodePassphraseSignature = creationPayload.RootShare.FolderPassphraseSignature,
+                NodeHashKey = creationPayload.RootShare.FolderHashKey,
+            },
+        };
     }
 
     private static async ValueTask<DeviceMetadata> GetDeviceMetadataAsync(ProtonDriveClient client, DeviceUid deviceUid, CancellationToken cancellationToken)

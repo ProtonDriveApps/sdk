@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api.Files;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Sdk.Api;
 
 namespace Proton.Drive.Sdk.Nodes.Upload;
@@ -88,9 +88,7 @@ internal sealed partial class RevisionUploadBackendFactory(ProtonDriveClient cli
         var revisionUid = await request.CreateDraftAsync(request.FileCreationRequest, request.FileSecrets, cancellationToken).ConfigureAwait(false);
         return await CreateRegularBackendAsync(
             revisionUid,
-            request.FileKey,
-            request.ContentKey,
-            request.SigningKey,
+            request.DraftSecrets,
             request.MembershipAddress,
             ct => request.DeleteDraftAsync(revisionUid, ct),
             cancellationToken).ConfigureAwait(false);
@@ -103,9 +101,7 @@ internal sealed partial class RevisionUploadBackendFactory(ProtonDriveClient cli
         var draftRevisionUid = await request.CreateDraftAsync(request.RevisionCreationRequest, cancellationToken).ConfigureAwait(false);
         return await CreateRegularBackendAsync(
             draftRevisionUid,
-            request.FileKey,
-            request.ContentKey,
-            request.SigningKey,
+            request.DraftSecrets,
             request.MembershipAddress,
             ct => request.DeleteDraftAsync(draftRevisionUid, ct),
             cancellationToken).ConfigureAwait(false);
@@ -129,9 +125,7 @@ internal sealed partial class RevisionUploadBackendFactory(ProtonDriveClient cli
     private SmallRevisionUploadBackend CreateSmallNewFileBackend(NewFileUploadBackendRequest request) =>
         SmallRevisionUploadBackend.ForNewFile(
             client,
-            request.FileKey,
-            request.ContentKey,
-            request.SigningKey,
+            request.DraftSecrets,
             request.ParentVolumeId,
             request.FileCreationRequest,
             request.FileSecrets,
@@ -143,29 +137,23 @@ internal sealed partial class RevisionUploadBackendFactory(ProtonDriveClient cli
         SmallRevisionUploadBackend.ForRevision(
             client,
             new RevisionUid(request.FileUid, request.CurrentRevisionId),
-            request.FileKey,
-            request.ContentKey,
-            request.SigningKey,
+            request.DraftSecrets,
             contentKeyPacket,
             client.Telemetry.GetLogger("Small revision upload backend"));
 
     private async ValueTask<IRevisionUploadBackend> CreateRegularBackendAsync(
         RevisionUid revisionUid,
-        PgpPrivateKey fileKey,
-        PgpSessionKey contentKey,
-        PgpPrivateKey signingKey,
+        RevisionDraftSecrets draftSecrets,
         Address membershipAddress,
         Func<CancellationToken, ValueTask> deleteDraftFunction,
         CancellationToken cancellationToken)
     {
-        var blockVerifier = await client.BlockVerifierFactory.CreateAsync(revisionUid, fileKey, cancellationToken).ConfigureAwait(false);
+        var blockVerifier = await client.BlockVerifierFactory.CreateAsync(revisionUid, draftSecrets, cancellationToken).ConfigureAwait(false);
 
         return new RegularRevisionUploadBackend(
             client,
             revisionUid,
-            fileKey,
-            contentKey,
-            signingKey,
+            draftSecrets,
             membershipAddress,
             blockVerifier,
             deleteDraftFunction,

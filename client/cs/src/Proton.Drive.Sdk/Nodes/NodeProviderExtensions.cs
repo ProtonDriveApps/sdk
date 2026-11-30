@@ -8,12 +8,12 @@ internal static class NodeProviderExtensions
 {
     extension(INodeProvider nodeProvider)
     {
-        public IAsyncEnumerable<(LinkId LinkId, Result<NodeOperationData, Exception> Result)> EnumerateNodeOperationDataAsync(
+        public IAsyncEnumerable<(LinkId LinkId, Result<FileOrFolderSecrets, Exception> Result)> EnumerateNodeSecretsAsync(
             VolumeId volumeId,
             IEnumerable<LinkId> linkIds,
             CancellationToken cancellationToken)
         {
-            return nodeProvider.EnumerateNodeOperationDataAsync(volumeId, linkIds.Select(linkId => (linkId, linkId)), cancellationToken);
+            return nodeProvider.EnumerateNodeSecretsAsync(volumeId, linkIds.Select(linkId => (linkId, linkId)), cancellationToken);
         }
 
         public IAsyncEnumerable<(LinkId LinkId, Result<NodeMetadata, Exception> Result)> EnumerateNodeMetadataAsync(

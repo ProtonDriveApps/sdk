@@ -38,16 +38,15 @@ internal sealed class NewRevisionDraftProvider : IRevisionDraftProvider
             IntendedUploadSize = intendedUploadSize,
         };
 
-        var operationData = await FileOperations.GetOperationDataAsync(_client, _fileUid, cancellationToken).ConfigureAwait(false);
+        var fileSecrets = await FileOperations.GetSecretsAsync(_client, _fileUid, cancellationToken).ConfigureAwait(false);
 
-        if (operationData is not { Key: { } nodeKey, ContentKey: { } contentKey })
-        {
-            throw new InvalidOperationException($"Cannot create draft for file {_fileUid} with missing secrets");
-        }
+        var creationSecrets = _client.Cryptography.Revision.GetRevisionCreationSecretsOrThrow(fileSecrets, _fileUid);
 
         var membershipAddress = await NodeOperations.GetMembershipAddressAsync(_client, _fileUid, cancellationToken).ConfigureAwait(false);
 
-        var signingKey = await _client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+        var signingKey = await _client.AccountKeyProvider.GetAddressSigningKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+
+        var draftSecrets = _client.Cryptography.Revision.PrepareRevisionCreation(creationSecrets, signingKey);
 
         var uploadBackendRequest = new NewRevisionUploadBackendRequest(
             intendedUploadSize,
@@ -56,10 +55,7 @@ internal sealed class NewRevisionDraftProvider : IRevisionDraftProvider
             _fileUid,
             _lastKnownRevisionId,
             parameters,
-            operationData,
-            nodeKey,
-            contentKey,
-            signingKey,
+            draftSecrets,
             membershipAddress,
             CreateRevisionAsync,
             DeleteDraftAsync);
@@ -70,14 +66,15 @@ internal sealed class NewRevisionDraftProvider : IRevisionDraftProvider
             cancellationToken).ConfigureAwait(false);
 
         return new RevisionDraft(
-            nodeKey,
-            contentKey,
-            signingKey,
-            parentHashKey: null,
+            draftSecrets,
             membershipAddress,
             uploadBackend,
             intendedUploadSize,
-            _client.Telemetry.GetLogger("New revision draft"));
+            _client.Telemetry.GetLogger("New revision draft"),
+            _client.Cryptography.Revision.CreateRevisionPlaintextHash())
+        {
+            IsForNewFile = false,
+        };
     }
 
     private async ValueTask<RevisionUid> CreateRevisionAsync(RevisionCreationRequest parameters, CancellationToken cancellationToken)

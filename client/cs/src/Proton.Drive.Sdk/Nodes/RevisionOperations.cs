@@ -1,6 +1,5 @@
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
-using Proton.Drive.Sdk.Nodes.Cryptography;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
 
@@ -16,7 +15,7 @@ internal static class RevisionOperations
         return new RevisionWriter(client, draft, queueToken, client.TargetBlockSize);
     }
 
-    internal static async ValueTask<DownloadState> CreateDownloadStateAsync(
+    public static async ValueTask<DownloadState> CreateDownloadStateAsync(
         ProtonDriveClient client,
         RevisionUid revisionUid,
         long queueToken,
@@ -24,7 +23,7 @@ internal static class RevisionOperations
     {
         var (fileUid, revisionId) = revisionUid;
 
-        var operationDataTask = FileOperations.GetOperationDataAsync(client, revisionUid.NodeUid, cancellationToken).AsTask();
+        var fileSecretsTask = FileOperations.GetSecretsAsync(client, revisionUid.NodeUid, cancellationToken).AsTask();
 
         var revisionTask = client.Api.Files.GetRevisionAsync(
             fileUid.VolumeId,
@@ -35,43 +34,42 @@ internal static class RevisionOperations
             withoutBlockUrls: false,
             cancellationToken).AsTask();
 
-        await Task.WhenAll(operationDataTask, revisionTask).ConfigureAwait(false);
+        await Task.WhenAll(fileSecretsTask, revisionTask).ConfigureAwait(false);
 
-        var operationData = await operationDataTask.ConfigureAwait(false);
+        var fileSecrets = await fileSecretsTask.ConfigureAwait(false);
         var revisionResponse = await revisionTask.ConfigureAwait(false);
 
-        var key = operationData.Key ?? throw new InvalidOperationException($"Node key not available for file {revisionUid.NodeUid}");
-        var contentKey = operationData.ContentKey ?? throw new InvalidOperationException($"Content key not available for file {revisionUid.NodeUid}");
+        var contentReadingSecrets = client.Cryptography.Revision.GetContentReadingSecretsOrThrow(fileSecrets, revisionUid.NodeUid);
 
-        var claimedSize = await GetClaimedSizeAsync(client, revisionResponse.Revision, key, cancellationToken).ConfigureAwait(false);
+        var claimedSize = await GetClaimedSizeAsync(client, revisionResponse.Revision, contentReadingSecrets, cancellationToken).ConfigureAwait(false);
 
         return new DownloadState(
             revisionUid,
-            key,
-            contentKey,
+            contentReadingSecrets,
             revisionResponse.Revision,
             claimedSize,
             queueToken,
             client.Telemetry.GetLogger("Download state"));
     }
 
-    internal static RevisionReader OpenForReading(ProtonDriveClient client, DownloadState downloadState)
+    public static RevisionReader OpenForReading(ProtonDriveClient client, DownloadState downloadState)
     {
         return new RevisionReader(client, downloadState);
     }
 
-    private static async ValueTask<long?> GetClaimedSizeAsync(
+    public static async ValueTask<long?> GetClaimedSizeAsync(
         ProtonDriveClient client,
         RevisionDto revision,
-        PgpPrivateKey key,
+        ContentReadingSecrets secrets,
         CancellationToken cancellationToken)
     {
-        var contentAuthorshipClaim =
-            await AuthorshipClaim.CreateAsync(client.Account, revision.SignatureEmailAddress, cancellationToken).ConfigureAwait(false);
+        var contentAuthorKeys = await client.AccountKeyProvider.GetAuthorKeysAsync(revision.SignatureEmailAddress, cancellationToken).ConfigureAwait(false);
 
-        return NodeCrypto.DecryptExtendedAttributes(revision.ExtendedAttributes, key, contentAuthorshipClaim)
-            .TryGetValueElseError(out var extendedAttributesOutput, out _)
-            ? extendedAttributesOutput.Data?.Common?.Size
-            : null;
+        var decryptedExtendedAttributes = client.Cryptography.Revision.DecryptExtendedAttributes(secrets, revision.ExtendedAttributes, contentAuthorKeys);
+
+        var extendedAttributes = ExtendedAttributesReader.Read(decryptedExtendedAttributes);
+
+        // Whatever cannot be decrypted or read gives no claimed size. The signature is not checked here.
+        return extendedAttributes.TryGetValueElseError(out var attributes, out _) ? attributes?.Common?.Size : null;
     }
 }

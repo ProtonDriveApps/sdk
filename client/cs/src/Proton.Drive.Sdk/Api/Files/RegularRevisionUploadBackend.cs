@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Polly;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Account.Addresses;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Http;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Nodes.Download;
@@ -17,9 +17,7 @@ namespace Proton.Drive.Sdk.Api.Files;
 internal sealed partial class RegularRevisionUploadBackend(
     ProtonDriveClient client,
     RevisionUid revisionUid,
-    PgpPrivateKey fileKey,
-    PgpSessionKey contentKey,
-    PgpPrivateKey signingKey,
+    RevisionDraftSecrets draftSecrets,
     Address membershipAddress,
     IBlockVerifier blockVerifier,
     Func<CancellationToken, ValueTask> deleteDraftFunction,
@@ -47,22 +45,20 @@ internal sealed partial class RegularRevisionUploadBackend(
         {
             var plainDataLength = plainData.Stream.Length;
 
-            var (encryptionResult, verificationToken) = await ContentEncryptionOperations.EncryptAndVerifyContentBlockAsync(
-                fileKey,
-                contentKey,
-                signingKey,
+            var (blockUploadPayload, verificationToken) = await VerifiedBlockEncryption.EncryptAndVerifyAsync(
+                client.Cryptography.Revision,
+                draftSecrets,
                 plainData,
-                contentKey.IsAead() ? PgpProfile.ProtonAead : PgpProfile.Proton,
                 BlockVerifier,
                 MaxBlockVerificationRetries,
                 retryHelped => RecordBlockVerificationErrorAsync(retryHelped, cancellationToken),
                 LogBlockVerificationRetry,
                 cancellationToken).ConfigureAwait(false);
 
-            var dataPacketStream = encryptionResult.EncryptedContentStream;
+            var dataPacketStream = blockUploadPayload.EncryptedContentStream;
             await using (dataPacketStream.ConfigureAwait(false))
             {
-                var result = new BlockUploadResult((int)plainData.Stream.Length, (int)dataPacketStream.Length, encryptionResult.Sha256Digest);
+                var result = new BlockUploadResult((int)plainData.Stream.Length, (int)dataPacketStream.Length, blockUploadPayload.Sha256Digest);
 
                 var request = new BlockUploadPreparationRequest
                 {
@@ -77,7 +73,7 @@ internal sealed partial class RegularRevisionUploadBackend(
                             Index = blockNumber,
                             Size = (int)dataPacketStream.Length,
                             HashDigest = result.Sha256Digest,
-                            EncryptedSignature = encryptionResult.EncryptedSignature,
+                            EncryptedSignature = blockUploadPayload.EncryptedSignature,
                             VerificationOutput = new BlockVerificationOutput { Token = verificationToken.AsReadOnlyMemory() },
                         },
                     ],
@@ -101,16 +97,12 @@ internal sealed partial class RegularRevisionUploadBackend(
 
         using (logger.BeginScope("{ThumbnailType} block of revision #{RevisionUid}", thumbnail.Type, activeRevisionUid))
         {
-            var pgpProfile = contentKey.IsAead() ? PgpProfile.ProtonAead : PgpProfile.Proton;
-            var encryptionResult = await ContentEncryptionOperations.EncryptThumbnailAsync(
-                ProtonDriveClient.MemoryStreamManager,
-                contentKey,
-                signingKey,
-                pgpProfile,
+            var thumbnailUploadPayload = await client.Cryptography.Revision.PrepareThumbnailUploadAsync(
+                draftSecrets,
                 thumbnail.Content,
                 cancellationToken).ConfigureAwait(false);
 
-            var dataPacketStream = encryptionResult.EncryptedThumbnailStream;
+            var dataPacketStream = thumbnailUploadPayload.EncryptedThumbnailStream;
             await using (dataPacketStream.ConfigureAwait(false))
             {
                 var request = new BlockUploadPreparationRequest
@@ -126,7 +118,7 @@ internal sealed partial class RegularRevisionUploadBackend(
                         {
                             Size = (int)dataPacketStream.Length,
                             Type = (ThumbnailType)thumbnail.Type,
-                            HashDigest = encryptionResult.Sha256Digest,
+                            HashDigest = thumbnailUploadPayload.Sha256Digest,
                         },
                     ],
                 };
@@ -135,7 +127,7 @@ internal sealed partial class RegularRevisionUploadBackend(
 
                 LogBlobUploaded();
 
-                return new BlockUploadResult(0, (int)dataPacketStream.Length, encryptionResult.Sha256Digest);
+                return new BlockUploadResult(0, (int)dataPacketStream.Length, thumbnailUploadPayload.Sha256Digest);
             }
         }
     }

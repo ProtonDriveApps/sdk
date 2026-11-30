@@ -1,10 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using Proton.Cryptography.Pgp;
+using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Api.Links;
-using Proton.Drive.Sdk.Nodes.Cryptography;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
 using Proton.Sdk.Api;
@@ -23,21 +23,18 @@ internal static class NodeMoveOperation
     {
         var membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, targetParentUid, cancellationToken).ConfigureAwait(false);
 
-        using var signingKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
-
         var volumeId = targetParentUid.VolumeId;
 
-        var (targetParentKey, targetParentHashKey) =
-            await FolderOperations.GetKeyAndHashKeyAsync(client, targetParentUid, cancellationToken).ConfigureAwait(false);
+        var targetParentSecrets = await FolderOperations.GetSecretsToCreateChildAsync(client, targetParentUid, cancellationToken).ConfigureAwait(false);
 
         var batch = new MoveBatch(MaximumBatchSize);
 
-        var itemsWithOperationData = client.NodeProvider.EnumerateNodeOperationDataAsync(
+        var itemsWithSecrets = client.NodeProvider.EnumerateNodeSecretsAsync(
             volumeId,
             items.Select(item => (item, item.NodeUid.LinkId)),
             cancellationToken).ConfigureAwait(false);
 
-        await foreach (var (item, operationDataResult) in itemsWithOperationData)
+        await foreach (var (item, secretsResult) in itemsWithSecrets)
         {
             if (NodeOperations.ValidateName(item.TargetName) is { } validationException)
             {
@@ -51,7 +48,7 @@ internal static class NodeMoveOperation
                 continue;
             }
 
-            if (!operationDataResult.TryGetValueElseError(out var operationData, out var loadError))
+            if (!secretsResult.TryGetValueElseError(out var secrets, out var loadError))
             {
                 yield return new NodeMoveResult(item.NodeUid, loadError);
                 continue;
@@ -60,13 +57,11 @@ internal static class NodeMoveOperation
             var moveResults = PrepareItemAndAddToBatchAsync(
                 client,
                 item,
-                operationData,
+                secrets,
                 volumeId,
                 targetParentUid,
-                membershipAddress.EmailAddress,
-                targetParentKey,
-                targetParentHashKey,
-                signingKey,
+                membershipAddress,
+                targetParentSecrets,
                 batch,
                 cancellationToken);
 
@@ -122,33 +117,30 @@ internal static class NodeMoveOperation
     private static async IAsyncEnumerable<NodeMoveResult> PrepareItemAndAddToBatchAsync(
         ProtonDriveClient client,
         NodeMoveItem item,
-        NodeOperationData operationData,
+        FileOrFolderSecrets secrets,
         VolumeId volumeId,
         NodeUid targetParentUid,
-        string membershipEmailAddress,
-        PgpPrivateKey targetParentKey,
-        ReadOnlyMemory<byte> targetParentHashKey,
-        PgpPrivateKey signingKey,
+        Address membershipAddress,
+        NodeCreationSecrets targetParentSecrets,
         MoveBatch batch,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var preparation = await TryPrepareItemAsync(
             client,
             item,
-            operationData,
-            targetParentKey,
-            targetParentHashKey,
-            signingKey,
+            secrets,
+            membershipAddress.Id,
+            targetParentSecrets,
             cancellationToken).ConfigureAwait(false);
 
-        if (preparation.TryGetValueElseError(out var itemRequest, out var preparationError))
+        if (preparation.TryGetValueElseError(out var movePayload, out var preparationError))
         {
             var results = AddToBatchAsync(
-                new PreparedNodeMoveItem(item, itemRequest, operationData.NodeWasSignedAnonymously(), CurrentNameDigestIsLocallyComputed: true),
+                new NodeMoveBatchItem(item, ToApiRequest(item, movePayload), movePayload.NodeIsSignedAnonymously, CurrentNameDigestIsLocallyComputed: true),
                 client,
                 volumeId,
                 targetParentUid,
-                membershipEmailAddress,
+                membershipAddress.EmailAddress,
                 batch,
                 cancellationToken);
 
@@ -164,7 +156,7 @@ internal static class NodeMoveOperation
     }
 
     private static async IAsyncEnumerable<NodeMoveResult> AddToBatchAsync(
-        PreparedNodeMoveItem preparedItem,
+        NodeMoveBatchItem batchItem,
         ProtonDriveClient client,
         VolumeId volumeId,
         NodeUid targetParentUid,
@@ -172,7 +164,7 @@ internal static class NodeMoveOperation
         MoveBatch batch,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        while (!batch.TryAddToCurrentBatch(preparedItem))
+        while (!batch.TryAddToCurrentBatch(batchItem))
         {
             var results = SubmitBatchAsync(client, volumeId, targetParentUid, membershipEmailAddress, batch, cancellationToken);
 
@@ -249,62 +241,57 @@ internal static class NodeMoveOperation
         batch.StartNextBatch();
         yield break;
 
-        static bool CanBeRetried(PreparedNodeMoveItem item, ApiResponse response)
+        static bool CanBeRetried(NodeMoveBatchItem item, ApiResponse response)
             => response.Code is DriveApiResponseCodes.InvalidRequirements && item.CurrentNameDigestIsLocallyComputed;
     }
 
-    private static async ValueTask<Result<MoveMultipleLinksItem, Exception>> TryPrepareItemAsync(
+    private static async ValueTask<Result<NodeMovePayload, Exception>> TryPrepareItemAsync(
         ProtonDriveClient client,
         NodeMoveItem item,
-        NodeOperationData nodeOperationData,
-        PgpPrivateKey targetParentKey,
-        ReadOnlyMemory<byte> targetParentHashKey,
-        PgpPrivateKey signingKey,
+        FileOrFolderSecrets secrets,
+        AddressId addressId,
+        NodeCreationSecrets targetParentSecrets,
         CancellationToken cancellationToken)
     {
+        MoveSecrets moveSecrets;
+        NodeCreationSecrets currentParentSecrets;
+
         try
         {
-            var nameSessionKey = nodeOperationData.NameSessionKey
-                ?? throw new InvalidOperationException($"Name session key not available for {item.NodeUid}");
+            moveSecrets = client.Cryptography.Node.GetMoveSecretsOrThrow(secrets.NodeSecrets, item.NodeUid);
 
-            var passphraseSessionKey = nodeOperationData.PassphraseSessionKey
-                ?? throw new InvalidOperationException($"Passphrase session key not available for {item.NodeUid}");
-
-            var (_, currentParentHashKey) = await FolderOperations
-                .GetKeyAndHashKeyAsync(client, item.CurrentParentUid, cancellationToken)
+            currentParentSecrets = await FolderOperations
+                .GetSecretsToCreateChildAsync(client, item.CurrentParentUid, cancellationToken)
                 .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return exception;
+        }
 
-            NodeOperations.GetNameParameters(
-                item.TargetName,
-                targetParentKey,
-                targetParentHashKey.Span,
-                nameSessionKey,
+        AddressSigningKey signingKey;
+
+        try
+        {
+            // Never disposed: the account client owns the key and may return the same key object to the next item.
+            signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(addressId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Only the cancellation of the operation stops it: whatever the fetch raises then propagates, and otherwise any failure to get
+            // the key, a timeout included, is the one of the item.
+            return exception;
+        }
+
+        try
+        {
+            return client.Cryptography.Node.PrepareNodeMove(
                 signingKey,
-                out var encryptedName,
-                out var nameDigest);
-
-            var passphraseKeyPacket = targetParentKey.EncryptSessionKey(passphraseSessionKey);
-            var currentNameHashDigest = NodeCrypto.HashNodeName(item.CurrentName, currentParentHashKey.Span);
-
-            ReadOnlyMemory<byte>? passphraseSignature = null;
-
-            if (nodeOperationData.PassphraseForAnonymousMove is { Length: > 0 } passphraseForAnonymousMove)
-            {
-                passphraseSignature = signingKey.Sign(passphraseForAnonymousMove.Span);
-            }
-
-            // TODO: set new media type
-            var itemRequest = new MoveMultipleLinksItem
-            {
-                LinkId = item.NodeUid.LinkId,
-                Passphrase = passphraseKeyPacket,
-                Name = encryptedName,
-                TargetNameDigest = nameDigest,
-                CurrentNameDigest = currentNameHashDigest,
-                PassphraseSignature = passphraseSignature,
-            };
-
-            return itemRequest;
+                moveSecrets,
+                targetParentSecrets,
+                currentParentSecrets,
+                NodeNameEncoding.GetBytes(item.CurrentName),
+                NodeNameEncoding.GetBytes(item.TargetName));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -312,9 +299,23 @@ internal static class NodeMoveOperation
         }
     }
 
-    private static async ValueTask<Result<PreparedNodeMoveItem, Exception>> PrepareItemWithRemoteNameDigestAsync(
+    private static MoveMultipleLinksItem ToApiRequest(NodeMoveItem item, NodeMovePayload movePayload)
+    {
+        // TODO: set new media type
+        return new MoveMultipleLinksItem
+        {
+            LinkId = item.NodeUid.LinkId,
+            Passphrase = movePayload.Passphrase,
+            Name = movePayload.Name,
+            TargetNameDigest = movePayload.TargetNameHashDigest,
+            CurrentNameDigest = movePayload.CurrentNameHashDigest,
+            PassphraseSignature = movePayload.PassphraseSignature,
+        };
+    }
+
+    private static async ValueTask<Result<NodeMoveBatchItem, Exception>> PrepareItemWithRemoteNameDigestAsync(
         ProtonDriveClient client,
-        PreparedNodeMoveItem rejectedItem,
+        NodeMoveBatchItem rejectedItem,
         DetailedApiResponse response,
         CancellationToken cancellationToken)
     {
@@ -340,10 +341,10 @@ internal static class NodeMoveOperation
 
         var retryRequest = apiRequest with { CurrentNameDigest = metadata.NameHashDigest };
 
-        return new PreparedNodeMoveItem(request, retryRequest, isSignedAnonymously, CurrentNameDigestIsLocallyComputed: false);
+        return new NodeMoveBatchItem(request, retryRequest, isSignedAnonymously, CurrentNameDigestIsLocallyComputed: false);
     }
 
-    internal readonly record struct PreparedNodeMoveItem(
+    internal readonly record struct NodeMoveBatchItem(
         NodeMoveItem Request,
         MoveMultipleLinksItem ApiRequest,
         bool NodeIsSignedAnonymously,
@@ -351,15 +352,15 @@ internal static class NodeMoveOperation
 
     private sealed class MoveBatch(int capacity)
     {
-        private readonly Dictionary<LinkId, PreparedNodeMoveItem> _items = new(capacity);
-        private readonly List<PreparedNodeMoveItem> _itemsForNextBatch = new(capacity);
+        private readonly Dictionary<LinkId, NodeMoveBatchItem> _items = new(capacity);
+        private readonly List<NodeMoveBatchItem> _itemsForNextBatch = new(capacity);
         private bool? _isForAnonymouslySignedNodes;
 
-        public IReadOnlyDictionary<LinkId, PreparedNodeMoveItem> Items => _items;
+        public IReadOnlyDictionary<LinkId, NodeMoveBatchItem> Items => _items;
 
         public bool? IsForAnonymouslySignedNodes => _isForAnonymouslySignedNodes;
 
-        public bool TryAddToCurrentBatch(PreparedNodeMoveItem item)
+        public bool TryAddToCurrentBatch(NodeMoveBatchItem item)
         {
             var linkId = item.Request.NodeUid.LinkId;
 
@@ -382,7 +383,7 @@ internal static class NodeMoveOperation
             return true;
         }
 
-        public bool Remove(LinkId linkId, [NotNullWhen(true)] out PreparedNodeMoveItem? item)
+        public bool Remove(LinkId linkId, [NotNullWhen(true)] out NodeMoveBatchItem? item)
         {
             if (!_items.Remove(linkId, out var removedItem))
             {
@@ -394,7 +395,7 @@ internal static class NodeMoveOperation
             return true;
         }
 
-        public void QueueForNextBatch(PreparedNodeMoveItem item)
+        public void QueueForNextBatch(NodeMoveBatchItem item)
         {
             _itemsForNextBatch.Add(item);
         }

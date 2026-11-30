@@ -24,6 +24,7 @@ internal sealed class DriveInteropTelemetryDecorator(InteropTelemetry instanceTo
             DownloadEvent me => GetDownloadEventPayload(me),
             DecryptionErrorEvent me => GetDecryptionErrorPayload(me),
             VerificationErrorEvent me => GetVerificationErrorPayload(me),
+            ShareVerificationErrorEvent me => GetShareVerificationErrorPayload(me),
             BlockVerificationErrorEvent me => GetBlockVerificationErrorPayload(me),
             UploadPerformanceEvent me => GetUploadPerformanceEventPayload(me),
             _ => null,
@@ -148,6 +149,29 @@ internal sealed class DriveInteropTelemetryDecorator(InteropTelemetry instanceTo
         if (me.AddressMatchingDefaultShare.HasValue)
         {
             payload.AddressMatchingDefaultShare = me.AddressMatchingDefaultShare.Value;
+        }
+
+        if (me.Error is not null)
+        {
+            payload.Error = me.Error;
+        }
+
+        return payload;
+    }
+
+    private static VerificationErrorEventPayload GetShareVerificationErrorPayload(ShareVerificationErrorEvent me)
+    {
+        // The share has no creator and no address to compare with the default share, which are left unspecified, and the recency only
+        // when the API gave the creation time.
+        var payload = new VerificationErrorEventPayload
+        {
+            Field = (EncryptedField)me.Field,
+            Uid = me.ShareId,
+        };
+
+        if (me.Recency is { } recency)
+        {
+            payload.Recency = GetItemRecency(recency);
         }
 
         if (me.Error is not null)

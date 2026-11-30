@@ -1,23 +1,20 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api.Files;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Nodes.Upload.Verification;
 
 namespace Proton.Drive.Sdk.Nodes.Upload;
 
 internal sealed partial class RevisionDraft(
-    PgpPrivateKey fileKey,
-    PgpSessionKey contentKey,
-    PgpPrivateKey signingKey,
-    ReadOnlyMemory<byte>? parentHashKey,
+    RevisionDraftSecrets secrets,
     Address membershipAddress,
     IRevisionUploadBackend uploadBackend,
     long intendedUploadSize,
-    ILogger logger) : IAsyncDisposable
+    ILogger logger,
+    IRevisionPlaintextHash plaintextHash) : IAsyncDisposable
 {
     private readonly SortedDictionary<ThumbnailType, BlockUploadResult> _thumbnailUploadResults = [];
     private readonly List<Either<BlockUploadPlainData, BlockUploadResult>> _contentBlockStates = [];
@@ -28,14 +25,16 @@ internal sealed partial class RevisionDraft(
 
     public RevisionUid? Uid => _uploadBackend.RevisionUid;
     public bool IsSmallUpload => _uploadBackend.IsSmallUpload;
-    public PgpPrivateKey FileKey { get; } = fileKey;
-    public PgpSessionKey ContentKey { get; } = contentKey;
-    public PgpPrivateKey SigningKey { get; } = signingKey;
-    public ReadOnlyMemory<byte>? ParentHashKey { get; } = parentHashKey;
+    public RevisionDraftSecrets Secrets { get; } = secrets;
+
+    /// <summary>
+    /// Whether the draft creates a new file, whose parent folder is known by its secrets, as opposed to a new revision of an existing file.
+    /// </summary>
+    public required bool IsForNewFile { get; init; }
     public Address MembershipAddress { get; } = membershipAddress;
     public IBlockVerifier BlockVerifier => _uploadBackend.BlockVerifier;
 
-    public IncrementalHash Sha1 { get; } = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+    public IRevisionPlaintextHash PlaintextHash { get; } = plaintextHash;
 
     public IReadOnlyCollection<BlockUploadResult> OrderedThumbnailUploadResults => _thumbnailUploadResults.Values;
     public IReadOnlyList<Either<BlockUploadPlainData, BlockUploadResult>> OrderedContentBlockStates => _contentBlockStates;
@@ -152,7 +151,7 @@ internal sealed partial class RevisionDraft(
 
     public async ValueTask DisposeAsync()
     {
-        Sha1.Dispose();
+        PlaintextHash.Dispose();
 
         var dataItemsToDispose = OrderedContentBlockStates
             .Select(x => x.TryGetFirst(out var data) ? data : (BlockUploadPlainData?)null)

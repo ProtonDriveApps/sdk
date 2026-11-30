@@ -36,6 +36,23 @@ internal static class TelemetryRecorder
     }
 
     /// <summary>
+    /// Attempts to record the failure of the verification of the passphrase of a share.
+    /// </summary>
+    public static void TryRecordShareVerificationError(ProtonDriveClient client, string shareId, DateTime? creationTime, string? error)
+    {
+        try
+        {
+            var @event = TelemetryEventFactory.CreateShareVerificationErrorEvent(shareId, creationTime, error);
+
+            client.Telemetry.RecordMetric(@event);
+        }
+        catch
+        {
+            // Do nothing - telemetry failures should not break the main flow
+        }
+    }
+
+    /// <summary>
     /// Attempts to record a verification error event using a node UID.
     /// </summary>
     public static void TryRecordVerificationError(

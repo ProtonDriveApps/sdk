@@ -1,4 +1,3 @@
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Sdk.Api;
@@ -38,25 +37,29 @@ internal sealed class NewFileDraftProvider : IRevisionDraftProvider
     {
         ArgumentOutOfRangeException.ThrowIfNegative(intendedUploadSize);
 
-        var (parentKey, parentHashKey) = await FolderOperations.GetKeyAndHashKeyAsync(_client, _parentUid, cancellationToken).ConfigureAwait(false);
+        var parentSecrets = await FolderOperations.GetSecretsToCreateChildAsync(_client, _parentUid, cancellationToken).ConfigureAwait(false);
 
         var membershipAddress = await NodeOperations.GetMembershipAddressAsync(_client, _parentUid, cancellationToken).ConfigureAwait(false);
 
-        var signingKey = await _client.Account.GetAddressPrimaryPrivateKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
+        var signingKey = await _client.AccountKeyProvider.GetAddressSigningKeyAsync(membershipAddress.Id, cancellationToken).ConfigureAwait(false);
 
-        var request = GetFileCreationRequest(
-            intendedUploadSize,
-            _client.Uid,
-            _parentUid,
-            _name,
-            _mediaType,
-            parentKey,
-            parentHashKey,
-            signingKey,
-            membershipAddress.EmailAddress,
-            out var nodeKey,
-            out var fileSecrets);
-        var contentKey = fileSecrets.ContentKey ?? throw new InvalidOperationException("Generated file secrets are missing content key");
+        var fileCreationPayload = _client.Cryptography.Revision.PrepareFileCreation(parentSecrets, NodeNameEncoding.GetBytes(_name), signingKey);
+
+        var request = new FileCreationRequest
+        {
+            ClientUid = _client.Uid,
+            Name = fileCreationPayload.Node.Name,
+            NameHashDigest = fileCreationPayload.Node.NameHashDigest,
+            ParentLinkId = _parentUid.LinkId,
+            Passphrase = fileCreationPayload.Node.Passphrase,
+            PassphraseSignature = fileCreationPayload.Node.PassphraseSignature,
+            SignatureEmailAddress = membershipAddress.EmailAddress,
+            Key = fileCreationPayload.Node.Key,
+            MediaType = _mediaType,
+            ContentKeyPacket = fileCreationPayload.ContentKeyPacket,
+            ContentKeySignature = fileCreationPayload.ContentKeySignature,
+            IntendedUploadSize = intendedUploadSize,
+        };
 
         var uploadBackendRequest = new NewFileUploadBackendRequest(
             intendedUploadSize,
@@ -64,10 +67,8 @@ internal sealed class NewFileDraftProvider : IRevisionDraftProvider
             contentCanSeek,
             _parentUid.VolumeId,
             request,
-            fileSecrets,
-            nodeKey,
-            contentKey,
-            signingKey,
+            new FileOrFolderSecrets(_parentUid, fileCreationPayload.FileSecrets),
+            fileCreationPayload.DraftSecrets,
             membershipAddress,
             CreateDraftAsync,
             DeleteDraftAsync);
@@ -78,76 +79,20 @@ internal sealed class NewFileDraftProvider : IRevisionDraftProvider
             cancellationToken).ConfigureAwait(false);
 
         return new RevisionDraft(
-            nodeKey,
-            contentKey,
-            signingKey,
-            parentHashKey,
+            fileCreationPayload.DraftSecrets,
             membershipAddress,
             uploadBackend,
             intendedUploadSize,
-            _client.Telemetry.GetLogger("New file draft"));
-    }
-
-    private static FileCreationRequest GetFileCreationRequest(
-        long intendedUploadSize,
-        string clientUid,
-        NodeUid parentUid,
-        string name,
-        string mediaType,
-        PgpPrivateKey parentKey,
-        ReadOnlyMemory<byte> parentHashKey,
-        PgpPrivateKey signingKey,
-        string membershipEmailAddress,
-        out PgpPrivateKey nodeKey,
-        out FileOperationData fileSecrets)
-    {
-        NodeOperations.GetCommonCreationParameters(
-            name,
-            parentKey,
-            parentHashKey.Span,
-            signingKey,
-            PgpProfile.ProtonAead,
-            out nodeKey,
-            out var lockedNodeKey,
-            out var nameSessionKey,
-            out var passphraseSessionKey,
-            out var encryptedName,
-            out var nameHashDigest,
-            out var encryptedKeyPassphrase,
-            out var passphraseSignature);
-
-        var contentKey = PgpSessionKey.GenerateForAead();
-        var contentKeyPacket = nodeKey.EncryptSessionKey(contentKey);
-
-        fileSecrets = new FileOperationData
+            _client.Telemetry.GetLogger("New file draft"),
+            _client.Cryptography.Revision.CreateRevisionPlaintextHash())
         {
-            ParentUid = parentUid,
-            Key = nodeKey,
-            PassphraseSessionKey = passphraseSessionKey,
-            NameSessionKey = nameSessionKey,
-            ContentKey = contentKey,
-        };
-
-        return new FileCreationRequest
-        {
-            ClientUid = clientUid,
-            Name = encryptedName,
-            NameHashDigest = nameHashDigest,
-            ParentLinkId = parentUid.LinkId,
-            Passphrase = encryptedKeyPassphrase,
-            PassphraseSignature = passphraseSignature,
-            SignatureEmailAddress = membershipEmailAddress,
-            Key = lockedNodeKey,
-            MediaType = mediaType,
-            ContentKeyPacket = contentKeyPacket,
-            ContentKeySignature = nodeKey.Sign(contentKey.Export()),
-            IntendedUploadSize = intendedUploadSize,
+            IsForNewFile = true,
         };
     }
 
     private async ValueTask<RevisionUid> CreateDraftAsync(
         FileCreationRequest request,
-        FileOperationData fileSecrets,
+        FileOrFolderSecrets fileSecrets,
         CancellationToken cancellationToken)
     {
         var remainingNumberOfAttempts = MaxNumberOfDraftCreationAttempts;
@@ -163,7 +108,7 @@ internal sealed class NewFileDraftProvider : IRevisionDraftProvider
                 var draftNodeUid = new NodeUid(_parentUid.VolumeId, response.Identifiers.LinkId);
                 var draftRevisionUid = new RevisionUid(draftNodeUid, response.Identifiers.RevisionId);
 
-                await _client.Cache.SetNodeOperationDataAsync(draftNodeUid, fileSecrets, cancellationToken).ConfigureAwait(false);
+                await _client.Cache.SetNodeAsync(draftNodeUid, fileSecrets, cancellationToken).ConfigureAwait(false);
 
                 result = draftRevisionUid;
             }

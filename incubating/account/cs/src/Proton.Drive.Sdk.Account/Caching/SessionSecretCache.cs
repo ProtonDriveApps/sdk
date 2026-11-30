@@ -25,7 +25,14 @@ internal sealed class SessionSecretCache(ICacheRepository repository) : ISession
 
         var cacheKey = GetAccountPassphraseCacheKey(keyId);
 
-        return await repo.TryGetAsync(cacheKey, cancellationToken).ConfigureAwait(false);
+        var passphrase = await repo.TryGetAsync(cacheKey, cancellationToken).ConfigureAwait(false);
+
+        if (passphrase is null)
+        {
+            return null;
+        }
+
+        return passphrase;
     }
 
     private static string GetAccountPassphraseCacheKey(string keyId)

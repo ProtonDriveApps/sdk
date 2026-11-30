@@ -1,14 +1,10 @@
 using System.Buffers;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Http;
 using Proton.Drive.Sdk.IO;
-using Proton.Drive.Sdk.Nodes.Cryptography;
-using Proton.Drive.Sdk.Nodes.Upload.Verification;
 using Proton.Drive.Sdk.Serialization;
 using Proton.Sdk.Api;
 
@@ -53,32 +49,15 @@ internal sealed partial class RevisionWriter
 
             var expectedThumbnailBlockCount = await UploadBlocksAsync(contentStream, thumbnails, onProgress, cancellationToken).ConfigureAwait(false);
 
-            var sha1Digest = _draft.Sha1.GetCurrentHash();
+            var sha1Digest = _draft.PlaintextHash.GetSha1Digest();
 
-            RevisionUpdateRequest request;
-
-            if (metadata is PhotosFileUploadMetadata photoMetadata)
-            {
-                var hashKey = _draft.ParentHashKey
-                    ?? await NodeOperations.GetParentFolderHashKeyAsync(_client, _draft.RequireUid().NodeUid, cancellationToken).ConfigureAwait(false);
-
-                request = CreatePhotosRevisionUpdateRequest(
-                    photoMetadata,
-                    expectedThumbnailBlockCount,
-                    expectedSha1,
-                    sha1Digest,
-                    hashKey,
-                    signingEmailAddress);
-            }
-            else
-            {
-                request = CreateRevisionUpdateRequest(
-                    metadata,
-                    expectedThumbnailBlockCount,
-                    expectedSha1,
-                    sha1Digest,
-                    signingEmailAddress);
-            }
+            var request = await CreateRevisionUpdateRequestAsync(
+                metadata,
+                expectedThumbnailBlockCount,
+                expectedSha1,
+                sha1Digest,
+                signingEmailAddress,
+                cancellationToken).ConfigureAwait(false);
 
             LogSealingRevision(_draft.Uid);
 
@@ -110,7 +89,7 @@ internal sealed partial class RevisionWriter
         CancellationToken cancellationToken)
     {
         int expectedThumbnailBlockCount;
-        var hashingContentStream = new HashingReadStream(contentStream, _draft.Sha1, leaveOpen: true);
+        var hashingContentStream = _draft.PlaintextHash.GetHashingReadStream(contentStream);
 
         await using (hashingContentStream.ConfigureAwait(false))
         {
@@ -158,130 +137,150 @@ internal sealed partial class RevisionWriter
         return expectedThumbnailBlockCount;
     }
 
-    private RevisionUpdateRequest CreateRevisionUpdateRequest(
+    private async ValueTask<RevisionUpdateRequest> CreateRevisionUpdateRequestAsync(
         FileUploadMetadata metadata,
         int expectedThumbnailBlockCount,
         Lazy<ReadOnlyMemory<byte>>? expectedSha1,
         byte[] sha1Digest,
-        string signingEmailAddress)
+        string signingEmailAddress,
+        CancellationToken cancellationToken)
     {
-        var manifest = new byte[(_draft.OrderedThumbnailUploadResults.Count + _draft.OrderedContentBlockStates.Count) * SHA256.HashSizeInBytes];
-        using var manifestStream = new MemoryStream(manifest);
+        var photoMetadata = metadata as PhotosFileUploadMetadata;
 
-        var contentBlockSizes = new List<int>(_draft.OrderedContentBlockStates.Count);
-        var uploadedContentSize = 0L;
+        // The draft of a new file knows the hash key of its parent folder, but the file of the draft of a new revision has to be
+        // looked up for it, which a photo needs for the hash of its content.
+        NodeCreationSecrets? parentSecrets = null;
 
-        var contentBlockUploadResults = _draft.OrderedContentBlockStates
-            .Select((blockState, i) =>
-            {
-                var blockNumber = i + 1;
-
-                return blockState.TryGetSecond(out var uploadResult)
-                    ? (Number: blockNumber, Value: uploadResult)
-                    : throw new MissingContentBlockIntegrityException(blockNumber);
-            });
-
-        var blockUploadResults = _draft.OrderedThumbnailUploadResults.Select(x => (Number: 0, Value: x)).Concat(contentBlockUploadResults);
-
-        foreach (var (blockNumber, blockUploadResult) in blockUploadResults)
+        if (photoMetadata is not null && !_draft.IsForNewFile)
         {
-            var (plaintextSize, _, sha256Digest) = blockUploadResult;
+            parentSecrets = await GetParentSecretsAsync(cancellationToken).ConfigureAwait(false);
+        }
 
-            manifestStream.Write(sha256Digest);
+        var blockDigests = ArrayPool<ReadOnlyMemory<byte>>.Shared.Rent(_draft.OrderedThumbnailUploadResults.Count + _draft.OrderedContentBlockStates.Count);
+        var blockDigestCount = 0;
 
-            if (blockNumber == 0)
+        try
+        {
+            var contentBlockSizes = new List<int>(_draft.OrderedContentBlockStates.Count);
+            var uploadedContentSize = 0L;
+
+            var contentBlockUploadResults = _draft.OrderedContentBlockStates
+                .Select((blockState, i) =>
+                {
+                    var blockNumber = i + 1;
+
+                    return blockState.TryGetSecond(out var uploadResult)
+                        ? (Number: blockNumber, Value: uploadResult)
+                        : throw new MissingContentBlockIntegrityException(blockNumber);
+                });
+
+            var blockUploadResults = _draft.OrderedThumbnailUploadResults.Select(x => (Number: 0, Value: x)).Concat(contentBlockUploadResults);
+
+            foreach (var (blockNumber, blockUploadResult) in blockUploadResults)
             {
-                // Not a content block
-                continue;
+                var (plaintextSize, _, sha256Digest) = blockUploadResult;
+
+                blockDigests[blockDigestCount] = sha256Digest;
+                ++blockDigestCount;
+
+                if (blockNumber == 0)
+                {
+                    // Not a content block
+                    continue;
+                }
+
+                contentBlockSizes.Add(plaintextSize);
+                uploadedContentSize += plaintextSize;
             }
 
-            contentBlockSizes.Add(plaintextSize);
-            uploadedContentSize += plaintextSize;
-        }
-
-        if (uploadedContentSize != _draft.IntendedUploadSize)
-        {
-            throw new ContentSizeMismatchIntegrityException(
-                uploadedSize: uploadedContentSize,
-                expectedSize: _draft.IntendedUploadSize);
-        }
-
-        if (expectedThumbnailBlockCount != _draft.OrderedThumbnailUploadResults.Count)
-        {
-            throw new ThumbnailCountMismatchIntegrityException(
-                uploadedBlockCount: _draft.OrderedThumbnailUploadResults.Count,
-                expectedBlockCount: expectedThumbnailBlockCount);
-        }
-
-        var checksumVerified = false;
-        if (expectedSha1 is not null)
-        {
-            if (!expectedSha1.Value.Span.SequenceEqual(sha1Digest))
+            if (uploadedContentSize != _draft.IntendedUploadSize)
             {
-                throw new ChecksumMismatchIntegrityException(
-                    actualChecksum: sha1Digest,
-                    expectedChecksum: expectedSha1.Value.ToArray());
+                throw new ContentSizeMismatchIntegrityException(
+                    uploadedSize: uploadedContentSize,
+                    expectedSize: _draft.IntendedUploadSize);
             }
 
-            checksumVerified = true;
-        }
-
-        var extendedAttributes = new ExtendedAttributes
-        {
-            Common = new CommonExtendedAttributes
+            if (expectedThumbnailBlockCount != _draft.OrderedThumbnailUploadResults.Count)
             {
-                Size = uploadedContentSize,
-                ModificationTime = metadata.LastModificationTime,
-                BlockSizes = contentBlockSizes,
-                Digests = new FileContentDigestsDto { Sha1 = sha1Digest },
-            },
-            AdditionalMetadata = metadata.AdditionalMetadata?.ToDictionary(x => x.Name, x => x.Value),
-        };
+                throw new ThumbnailCountMismatchIntegrityException(
+                    uploadedBlockCount: _draft.OrderedThumbnailUploadResults.Count,
+                    expectedBlockCount: expectedThumbnailBlockCount);
+            }
 
-        var extendedAttributesUtf8Bytes = JsonSerializer.SerializeToUtf8Bytes(extendedAttributes, DriveApiSerializerContext.Default.ExtendedAttributes);
+            var checksumVerified = false;
+            if (expectedSha1 is not null)
+            {
+                if (!expectedSha1.Value.Span.SequenceEqual(sha1Digest))
+                {
+                    throw new ChecksumMismatchIntegrityException(
+                        actualChecksum: sha1Digest,
+                        expectedChecksum: expectedSha1.Value.ToArray());
+                }
 
-        var encryptedExtendedAttributes = _draft.FileKey.EncryptAndSign(
-            extendedAttributesUtf8Bytes,
-            _draft.SigningKey,
-            outputCompression: PgpCompression.Default);
+                checksumVerified = true;
+            }
 
-        var request = new RevisionUpdateRequest
+            var extendedAttributes = new ExtendedAttributes
+            {
+                Common = new CommonExtendedAttributes
+                {
+                    Size = uploadedContentSize,
+                    ModificationTime = metadata.LastModificationTime,
+                    BlockSizes = contentBlockSizes,
+                    Digests = new FileContentDigestsDto { Sha1 = sha1Digest },
+                },
+                AdditionalMetadata = metadata.AdditionalMetadata?.ToDictionary(x => x.Name, x => x.Value),
+            };
+
+            var extendedAttributesUtf8Bytes = JsonSerializer.SerializeToUtf8Bytes(extendedAttributes, DriveApiSerializerContext.Default.ExtendedAttributes);
+
+            var revisionCommitPayload = _client.Cryptography.Revision.PrepareRevisionCommit(
+                _draft.Secrets,
+                parentSecrets,
+                isPhoto: photoMetadata is not null,
+                blockDigests.AsMemory(0, blockDigestCount),
+                extendedAttributesUtf8Bytes,
+                sha1Digest);
+
+            var request = new RevisionUpdateRequest
+            {
+                ManifestSignature = revisionCommitPayload.ManifestSignature,
+                ChecksumVerified = checksumVerified,
+                SignatureEmailAddress = signingEmailAddress,
+                ExtendedAttributes = revisionCommitPayload.ExtendedAttributes,
+            };
+
+            if (photoMetadata is not null && revisionCommitPayload.PhotoContentHash is { } photoContentHash)
+            {
+                var captureTime = photoMetadata.CaptureTime ?? photoMetadata.LastModificationTime ?? DateTime.UtcNow;
+
+                request.PhotosAttributes = new PhotosAttributesDto
+                {
+                    CaptureTime = captureTime.UtcDateTime,
+                    ContentHashDigest = photoContentHash,
+                    MainPhotoLinkId = photoMetadata.MainPhotoUid?.LinkId,
+                    Tags = photoMetadata.Tags?.ToHashSet() ?? [],
+                };
+            }
+
+            return request;
+        }
+        finally
         {
-            ManifestSignature = _draft.SigningKey.Sign(manifest),
-            ChecksumVerified = checksumVerified,
-            SignatureEmailAddress = signingEmailAddress,
-            ExtendedAttributes = encryptedExtendedAttributes,
-        };
-
-        return request;
+            ArrayPool<ReadOnlyMemory<byte>>.Shared.Return(blockDigests, clearArray: true);
+        }
     }
 
-    private RevisionUpdateRequest CreatePhotosRevisionUpdateRequest(
-        PhotosFileUploadMetadata metadata,
-        int expectedThumbnailBlockCount,
-        Lazy<ReadOnlyMemory<byte>>? expectedSha1,
-        byte[] sha1Digest,
-        ReadOnlyMemory<byte> parentHashKey,
-        string signingEmailAddress)
+    private async ValueTask<NodeCreationSecrets> GetParentSecretsAsync(CancellationToken cancellationToken)
     {
-        var request = CreateRevisionUpdateRequest(
-            metadata,
-            expectedThumbnailBlockCount,
-            expectedSha1,
-            sha1Digest,
-            signingEmailAddress);
+        var (node, _, _, _) = await NodeOperations.GetNodeMetadataAsync(_client, _draft.RequireUid().NodeUid, cancellationToken).ConfigureAwait(false);
 
-        var captureTime = metadata.CaptureTime ?? metadata.LastModificationTime ?? DateTime.UtcNow;
-
-        request.PhotosAttributes = new PhotosAttributesDto
+        if (node.ParentUid is not { } parentUid)
         {
-            CaptureTime = captureTime.UtcDateTime,
-            ContentHashDigest = NodeCrypto.HashContentDigest(sha1Digest, parentHashKey.Span),
-            MainPhotoLinkId = metadata.MainPhotoUid?.LinkId,
-            Tags = metadata.Tags?.ToHashSet() ?? [],
-        };
+            throw new InvalidOperationException("Root node does not have a parent folder");
+        }
 
-        return request;
+        return await FolderOperations.GetSecretsToCreateChildAsync(_client, parentUid, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<BlockUploadResult> UploadContentBlockAsync(
@@ -355,7 +354,7 @@ internal sealed partial class RevisionWriter
 
     private async ValueTask UploadContentBlocksAsync(
         Action<long>? onProgress,
-        HashingReadStream hashingContentStream,
+        Stream hashingContentStream,
         Queue<Task<BlockUploadResult>> uploadTasks,
         int expectedThumbnailBlockCount,
         CancellationToken cancellationToken)
@@ -375,7 +374,7 @@ internal sealed partial class RevisionWriter
                 await TryGetNextContentBlockPlainDataAsync(
                     currentBlockNumber,
                     hashingContentStream,
-                    BlockVerifierBase.MaxPlainDataVerificationLength,
+                    DriveCryptography.MaxPlainDataVerificationLength,
                     delayedCancellationTokenSource.Token).ConfigureAwait(false) is var (newBlockNumber, plainData))
             {
                 cancellationToken.ThrowIfCancellationRequested();

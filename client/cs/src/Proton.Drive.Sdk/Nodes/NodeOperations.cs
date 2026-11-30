@@ -1,14 +1,9 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
-using System.Text;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Cryptography;
-using Proton.Drive.Sdk.Nodes.Cryptography;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
@@ -50,12 +45,12 @@ internal static class NodeOperations
         return metadataOrNone.TryGetValue(out var metadata) ? metadata : throw new NodeNotFoundException(uid);
     }
 
-    public static async ValueTask<NodeOperationData> GetOperationDataAsync(ProtonDriveClient client, NodeUid uid, CancellationToken cancellationToken)
+    public static async ValueTask<FileOrFolderSecrets> GetSecretsAsync(ProtonDriveClient client, NodeUid uid, CancellationToken cancellationToken)
     {
-        var operationData = await EnumerateNodeOperationDataAsync(client, uid.VolumeId, [uid.LinkId], cancellationToken)
+        var secrets = await EnumerateNodeSecretsAsync(client, uid.VolumeId, [uid.LinkId], cancellationToken)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
-        return operationData ?? throw new NodeNotFoundException(uid);
+        return secrets ?? throw new NodeNotFoundException(uid);
     }
 
     public static ValueTask<Node?> TryGetNodeAsync(
@@ -116,15 +111,15 @@ internal static class NodeOperations
         }
     }
 
-    public static async IAsyncEnumerable<NodeOperationData> EnumerateNodeOperationDataAsync(
+    public static async IAsyncEnumerable<FileOrFolderSecrets> EnumerateNodeSecretsAsync(
         ProtonDriveClient client,
         VolumeId volumeId,
         IEnumerable<LinkId> linkIds,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        await foreach (var (_, result) in client.NodeProvider.EnumerateNodeOperationDataAsync(volumeId, linkIds, cancellationToken).ConfigureAwait(false))
+        await foreach (var (_, result) in client.NodeProvider.EnumerateNodeSecretsAsync(volumeId, linkIds, cancellationToken).ConfigureAwait(false))
         {
-            if (!result.TryGetValueElseError(out var operationData, out var error))
+            if (!result.TryGetValueElseError(out var secrets, out var error))
             {
                 // TODO: explicitly return missing nodes instead of skipping them
                 if (error is NodeNotFoundException)
@@ -135,39 +130,8 @@ internal static class NodeOperations
                 throw error;
             }
 
-            yield return operationData;
+            yield return secrets;
         }
-    }
-
-    public static void GetCommonCreationParameters(
-        string name,
-        PgpPrivateKey parentFolderKey,
-        ReadOnlySpan<byte> parentFolderHashKey,
-        PgpPrivateKey signingKey,
-        PgpProfile pgpProfile,
-        out PgpPrivateKey key,
-        out PgpSecretKey lockedKey,
-        out PgpSessionKey nameSessionKey,
-        out PgpSessionKey passphraseSessionKey,
-        out ArraySegment<byte> encryptedName,
-        out ArraySegment<byte> nameHashDigest,
-        out ArraySegment<byte> encryptedKeyPassphrase,
-        out ArraySegment<byte> passphraseSignature)
-    {
-        key = PgpPrivateKey.Generate("Drive key", "no-reply@proton.me", KeyGenerationAlgorithm.Default, pgpProfile);
-        nameSessionKey = PgpSessionKey.Generate();
-
-        Span<byte> passphraseBuffer = stackalloc byte[CryptoGenerator.PassphraseBufferRequiredLength];
-        var passphrase = CryptoGenerator.GeneratePassphrase(passphraseBuffer);
-
-        passphraseSessionKey = PgpSessionKey.Generate();
-        var passphraseEncryptionSecrets = new EncryptionSecrets(parentFolderKey, passphraseSessionKey);
-
-        encryptedKeyPassphrase = PgpEncrypter.EncryptAndSign(passphrase, passphraseEncryptionSecrets, signingKey, out passphraseSignature);
-
-        lockedKey = key.Lock(passphrase);
-
-        GetNameParameters(name, parentFolderKey, parentFolderHashKey, nameSessionKey, signingKey, out encryptedName, out nameHashDigest);
     }
 
     public static async ValueTask<IReadOnlyDictionary<NodeUid, Result<Exception>>> DeleteDraftAsync(
@@ -295,30 +259,38 @@ internal static class NodeOperations
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, null),
         };
 
-        var operationData = await FolderOperations.GetOperationDataAsync(client, parentUid, cancellationToken)
-            .ConfigureAwait(false);
+        var folderSecrets = await FolderOperations.GetSecretsAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
 
-        var folderHashKey = operationData.HashKey ?? throw new InvalidOperationException($"Folder hash key not available for {parentUid}");
+        var lookupSecrets = client.Cryptography.Node.GetAvailableNameLookupSecretsOrThrow(folderSecrets, parentUid);
 
-        var digestsToNamesMap = new Dictionary<string, string>(batchSize);
-
-        using var batchEnumerator = alternateNames.Prepend(name).Chunk(10).GetEnumerator();
+        using var batchEnumerator = alternateNames.Prepend(name).Chunk(batchSize).GetEnumerator();
 
         string? availableName = null;
 
         while (availableName is null)
         {
-            digestsToNamesMap.Clear();
-
             batchEnumerator.MoveNext();
 
-            foreach (var candidateName in batchEnumerator.Current)
+            var batch = batchEnumerator.Current;
+
+            var availableNameLookupPayload = client.Cryptography.Node.PrepareAvailableNameLookup(
+                lookupSecrets,
+                batch.Select(NodeNameEncoding.GetBytes).ToList());
+
+            // Two names that have the same hash count once, in the position of the first, and the last of them is the one that the hash
+            // stands for.
+            var namesByDigest = new Dictionary<string, string>(batch.Length);
+
+            for (var index = 0; index < batch.Length; ++index)
             {
-                var digest = Convert.ToHexStringLower(NodeCrypto.HashNodeName(candidateName, folderHashKey.Span));
-                digestsToNamesMap[digest] = candidateName;
+                namesByDigest[Convert.ToHexStringLower(availableNameLookupPayload.NameHashDigests[index].Span)] = batch[index];
             }
 
-            var nameAvailabilityRequest = new NodeNameAvailabilityRequest { ClientUid = [client.Uid], NameHashDigests = digestsToNamesMap.Keys };
+            var nameAvailabilityRequest = new NodeNameAvailabilityRequest
+            {
+                ClientUid = [client.Uid],
+                NameHashDigests = namesByDigest.Keys,
+            };
 
             var response = await client.Api.Links.GetAvailableNames(parentUid.VolumeId, parentUid.LinkId, nameAvailabilityRequest, cancellationToken)
                 .ConfigureAwait(false);
@@ -328,7 +300,7 @@ internal static class NodeOperations
                 continue;
             }
 
-            if (!digestsToNamesMap.TryGetValue(response.AvailableNameHashDigests[0], out availableName))
+            if (!namesByDigest.TryGetValue(response.AvailableNameHashDigests[0], out availableName))
             {
                 throw new KeyNotFoundException("Unknown name hash digest received");
             }
@@ -369,23 +341,14 @@ internal static class NodeOperations
     }
 
     public static bool ValidateName(
-        Result<PhasedDecryptionOutput<string>, ProtonDriveError> decryptionResult,
-        [NotNullWhen(true)] out PhasedDecryptionOutput<string>? nameOutput,
-        out Result<string, ProtonDriveError> nameResult,
-        [NotNullWhen(true)] out PgpSessionKey? sessionKey)
+        Result<string, DecryptionError> decryptionResult,
+        out Result<string, ProtonDriveError> nameResult)
     {
-        if (!decryptionResult.TryGetValueElseError(out var nameOutputValue, out var decryptionError))
+        if (!decryptionResult.TryGetValueElseError(out var name, out var decryptionError))
         {
-            nameOutput = null;
-            nameResult = new DecryptionError("Name decryption failed", decryptionError);
-            sessionKey = null;
+            nameResult = decryptionError;
             return false;
         }
-
-        nameOutput = nameOutputValue;
-        sessionKey = nameOutputValue.SessionKey;
-
-        var name = nameOutputValue.Data;
 
         // A name coming from the server must not fail the whole conversion: validate with the same
         // rules as caller-supplied names, but capture any violation as a per-node error instead of throwing.
@@ -400,80 +363,35 @@ internal static class NodeOperations
         return true;
     }
 
-    public static async Task<ReadOnlyMemory<byte>> GetParentFolderHashKeyAsync(
-        ProtonDriveClient client, NodeUid uid, CancellationToken cancellationToken)
-    {
-        var (node, _, _, _) = await GetNodeMetadataAsync(client, uid, cancellationToken).ConfigureAwait(false);
-
-        if (node.ParentUid is not { } parentUid)
-        {
-            throw new InvalidOperationException("Root node does not have a parent folder");
-        }
-
-        var (_, hashKey) = await FolderOperations.GetKeyAndHashKeyAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
-
-        return hashKey;
-    }
-
-    // TODO: move to dedicated class for cryptography
-    public static void GetNameParameters(
-        string name,
-        PgpPrivateKey parentFolderKey,
-        ReadOnlySpan<byte> parentFolderHashKey,
-        PgpSessionKey nameSessionKey,
-        PgpPrivateKey signingKey,
-        out ArraySegment<byte> encryptedName,
-        out ArraySegment<byte> nameHashDigest)
-    {
-        var maxNameByteLength = Encoding.UTF8.GetMaxByteCount(name.Length);
-        var nameBytes = MemoryPolicy.GetRentedHeapMemoryIfTooLargeForStack<byte>(maxNameByteLength, out var nameHeapMemoryOwner)
-            ? nameHeapMemoryOwner.Memory.Span
-            : stackalloc byte[maxNameByteLength];
-
-        using (nameHeapMemoryOwner)
-        {
-            var nameByteLength = Encoding.UTF8.GetBytes(name, nameBytes);
-            nameBytes = nameBytes[..nameByteLength];
-
-            encryptedName = PgpEncrypter.EncryptAndSignText(name, new EncryptionSecrets(parentFolderKey, nameSessionKey), signingKey);
-
-            nameHashDigest = HMACSHA256.HashData(parentFolderHashKey, nameBytes);
-        }
-    }
-
     private static async ValueTask<FolderNode?> GetFreshExistingMyFilesFolderAsync(ProtonDriveClient client, CancellationToken cancellationToken)
     {
         var (volumeDto, shareDto, linkDetailsDto) = await client.Api.Shares.GetMyFilesShareAsync(cancellationToken).ConfigureAwait(false);
 
         await client.Cache.SetMainVolumeIdAsync(volumeDto.Id, cancellationToken).ConfigureAwait(false);
 
-        var nodeUid = new NodeUid(volumeDto.Id, linkDetailsDto.Link.Id);
-
-        var shareAndKey = await ShareCrypto.DecryptShareAsync(
+        var decryptedShare = await ShareOperations.DecryptShareAsync(
             client,
             shareDto.Id,
+            creationTime: null,
+            shareDto.MembershipAddressId,
             shareDto.Key,
             shareDto.Passphrase,
-            shareDto.MembershipAddressId,
-            nodeUid,
-            ShareType.Main,
+            shareDto.PassphraseSignature,
+            shareDto.CreatorEmailAddress,
             cancellationToken).ConfigureAwait(false);
 
-        var (share, shareKey) = shareAndKey;
+        var shareSecrets = decryptedShare.Secrets;
 
-        await client.Cache.SetShareKeyAsync(share.Id, shareKey, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetShareAsync(shareDto.Id, shareSecrets, cancellationToken).ConfigureAwait(false);
 
         var conversionResult = await DtoToMetadataConverter.ConvertDtoToNodeMetadataAsync(
             client,
             volumeDto.Id,
             linkDetailsDto,
-            shareKey,
+            shareSecrets,
             cancellationToken).ConfigureAwait(false);
 
-        await client.Cache.SetNodeOperationDataAsync(
-            conversionResult.Metadata.Node.Uid,
-            conversionResult.Metadata.OperationData,
-            cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
 
         return conversionResult.Metadata.GetFolderNodeOrThrow();
     }

@@ -3,6 +3,8 @@ using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Sdk;
+using ProtoFailureReason = Proton.Drive.Sdk.CExports.SignatureVerificationFailureReason;
+using SdkFailureReason = Proton.Drive.Sdk.Nodes.SignatureVerificationFailureReason;
 
 namespace Proton.Drive.Sdk.CExports;
 
@@ -439,9 +441,31 @@ internal static class InteropConversionExtensions
                     // TODO change message to be a DriveError
                     authorResult.Error.Message = error.FlattenMessage();
                 }
+
+                if (error.Reason is { } reason)
+                {
+                    authorResult.Error.Reason = reason.ToInterop();
+                }
             }
 
             return authorResult;
+        }
+    }
+
+    extension(SdkFailureReason reason)
+    {
+        public ProtoFailureReason ToInterop()
+        {
+            return reason switch
+            {
+                SdkFailureReason.NotSigned => ProtoFailureReason.NotSigned,
+                SdkFailureReason.VerificationKeysUnavailable => ProtoFailureReason.VerificationKeysUnavailable,
+                SdkFailureReason.NoVerificationKeys => ProtoFailureReason.NoVerificationKeys,
+                SdkFailureReason.InvalidSignature => ProtoFailureReason.InvalidSignature,
+                SdkFailureReason.VerificationError => ProtoFailureReason.VerificationError,
+                SdkFailureReason.DecryptionFailed => ProtoFailureReason.DecryptionFailed,
+                _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Unknown reason"),
+            };
         }
     }
 

@@ -223,3 +223,21 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.required_suffix = 
 dotnet_naming_style.begins_with_i.word_separator = 
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+# Banned API analyzer (client/cs/src/Proton.Drive.Sdk/BannedSymbols.txt): business code reaches cryptography only through IDriveCryptography.
+# A banned symbol is an error. The exemptions below are the only places where it is allowed.
+
+[client/cs/src/Proton.Drive.Sdk/**.cs]
+dotnet_diagnostic.RS0030.severity = error
+
+[client/cs/src/Proton.Drive.Sdk.CExports/**.cs]
+dotnet_diagnostic.RS0030.severity = error
+
+# Permanent: the cryptography layer itself.
+[client/cs/src/Proton.Drive.Sdk/Cryptography/**.cs]
+dotnet_diagnostic.RS0030.severity = none
+
+# Permanent: the one file that fetches keys from the account client and builds key values. It does no cryptography.
+[client/cs/src/Proton.Drive.Sdk/Account/AccountKeyProvider.cs]
+dotnet_diagnostic.RS0030.severity = none
+

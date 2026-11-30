@@ -1,13 +1,12 @@
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
+using Proton.Drive.Sdk.Cryptography;
 
 namespace Proton.Drive.Sdk.Nodes.Download;
 
 internal sealed partial class DownloadState(
     RevisionUid uid,
-    PgpPrivateKey nodeKey,
-    PgpSessionKey contentKey,
+    ContentReadingSecrets secrets,
     BlockListingRevisionDto revisionDto,
     long? claimedSize,
     long queueToken,
@@ -24,10 +23,7 @@ internal sealed partial class DownloadState(
     public BlockListingRevisionDto RevisionDto { get; } = revisionDto;
     public long? ClaimedSize { get; } = claimedSize;
     public long QueueToken { get; } = queueToken;
-
-    // The keys do not belong to this class, do not dispose them
-    public PgpPrivateKey NodeKey { get; } = nodeKey;
-    public PgpSessionKey ContentKey { get; } = contentKey;
+    public ContentReadingSecrets Secrets { get; } = secrets;
 
     public bool IsResumable { get; set; } = true;
 

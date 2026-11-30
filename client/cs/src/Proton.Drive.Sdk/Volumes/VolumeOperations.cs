@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Api.Volumes;
@@ -22,11 +21,13 @@ internal static class VolumeOperations
     {
         var defaultAddress = await client.Account.GetCurrentUserDefaultAddressAsync(cancellationToken).ConfigureAwait(false);
 
-        var addressKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(defaultAddress.Id, cancellationToken).ConfigureAwait(false);
+        var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(defaultAddress.Id, cancellationToken).ConfigureAwait(false);
+
+        var creationPayload = client.Cryptography.Volume.PrepareVolumeCreation(signingKey, NodeNameEncoding.GetBytes(RootFolderName));
 
         var addressKeyId = defaultAddress.GetPrimaryKey().AddressKeyId;
 
-        var request = GetCreationRequest(defaultAddress.Id, addressKeyId, addressKey, out var rootShareKey, out var rootFolderOperationData);
+        var request = GetCreationRequest(defaultAddress.Id, addressKeyId, creationPayload);
 
         var response = await client.Api.Volumes.CreateVolumeAsync(request, cancellationToken).ConfigureAwait(false);
 
@@ -49,9 +50,11 @@ internal static class VolumeOperations
             Errors = [],
         };
 
+        var rootFolderSecrets = new FileOrFolderSecrets(null, creationPayload.RootShare.RootFolderSecrets);
+
         await client.Cache.SetMainVolumeIdAsync(volume.Id, cancellationToken).ConfigureAwait(false);
-        await client.Cache.SetShareKeyAsync(volume.RootShareId, rootShareKey, cancellationToken).ConfigureAwait(false);
-        await client.Cache.SetNodeOperationDataAsync(volume.RootFolderId, rootFolderOperationData, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetShareAsync(volume.RootShareId, creationPayload.RootShare.ShareSecrets, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetNodeAsync(volume.RootFolderId, rootFolderSecrets, cancellationToken).ConfigureAwait(false);
 
         return (volume, share, rootFolder);
     }
@@ -89,11 +92,13 @@ internal static class VolumeOperations
     {
         var defaultAddress = await client.Account.GetCurrentUserDefaultAddressAsync(cancellationToken).ConfigureAwait(false);
 
-        var addressKey = await client.Account.GetAddressPrimaryPrivateKeyAsync(defaultAddress.Id, cancellationToken).ConfigureAwait(false);
+        var signingKey = await client.AccountKeyProvider.GetAddressSigningKeyAsync(defaultAddress.Id, cancellationToken).ConfigureAwait(false);
+
+        var creationPayload = client.Cryptography.Volume.PreparePhotosVolumeCreation(signingKey, NodeNameEncoding.GetBytes(RootFolderName));
 
         var addressKeyId = defaultAddress.GetPrimaryKey().AddressKeyId;
 
-        var request = GetPhotosVolumeCreationRequest(defaultAddress.Id, addressKeyId, addressKey, out var rootShareKey, out var rootFolderOperationData);
+        var request = GetPhotosVolumeCreationRequest(defaultAddress.Id, addressKeyId, creationPayload);
 
         var response = await client.Api.Photos.CreateVolumeAsync(request, cancellationToken).ConfigureAwait(false);
 
@@ -116,9 +121,11 @@ internal static class VolumeOperations
             Errors = [],
         };
 
+        var rootFolderSecrets = new FileOrFolderSecrets(null, creationPayload.RootShare.RootFolderSecrets);
+
         await client.Cache.SetPhotosVolumeIdAsync(volume.Id, cancellationToken).ConfigureAwait(false);
-        await client.Cache.SetShareKeyAsync(volume.RootShareId, rootShareKey, cancellationToken).ConfigureAwait(false);
-        await client.Cache.SetNodeOperationDataAsync(volume.RootFolderId, rootFolderOperationData, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetShareAsync(volume.RootShareId, creationPayload.RootShare.ShareSecrets, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetNodeAsync(volume.RootFolderId, rootFolderSecrets, cancellationToken).ConfigureAwait(false);
 
         return (volume, share, rootFolder);
     }
@@ -213,130 +220,45 @@ internal static class VolumeOperations
         }
     }
 
-    private static VolumeCreationRequest GetCreationRequest(
-        AddressId addressId,
-        AddressKeyId addressKeyId,
-        PgpPrivateKey addressKey,
-        out PgpPrivateKey rootShareKey,
-        out FolderOperationData rootFolderOperationData)
+    private static VolumeCreationRequest GetCreationRequest(AddressId addressId, AddressKeyId addressKeyId, VolumeCreationPayload creationPayload)
     {
-        rootShareKey = CryptoGenerator.GeneratePrivateKey();
-
-        var rootFolderKey = CryptoGenerator.GeneratePrivateKey();
-        var rootFolderPassphraseSessionKey = CryptoGenerator.GenerateSessionKey();
-        var rootFolderNameSessionKey = CryptoGenerator.GenerateSessionKey();
-        var rootFolderHashKey = CryptoGenerator.GenerateFolderHashKey();
-
-        rootFolderOperationData = new FolderOperationData
-        {
-            ParentUid = null,
-            Key = rootFolderKey,
-            PassphraseSessionKey = rootFolderPassphraseSessionKey,
-            NameSessionKey = rootFolderNameSessionKey,
-            HashKey = rootFolderHashKey,
-        };
-
-        Span<byte> sharePassphraseBuffer = stackalloc byte[CryptoGenerator.PassphraseBufferRequiredLength];
-        var sharePassphrase = CryptoGenerator.GeneratePassphrase(sharePassphraseBuffer);
-        var lockedShareKey = rootShareKey.Lock(sharePassphrase);
-
-        var encryptedSharePassphrase = addressKey.EncryptAndSign(sharePassphrase, addressKey, out var sharePassphraseSignature);
-
-        Span<byte> folderPassphraseBuffer = stackalloc byte[CryptoGenerator.PassphraseBufferRequiredLength];
-        var folderPassphrase = CryptoGenerator.GeneratePassphrase(folderPassphraseBuffer);
-
-        var lockedFolderKey = rootFolderKey.Lock(folderPassphrase);
-
-        var folderPassphraseEncryptionSecrets = new EncryptionSecrets(rootShareKey, rootFolderPassphraseSessionKey);
-        var encryptedFolderPassphrase = PgpEncrypter.EncryptAndSign(
-            folderPassphrase,
-            folderPassphraseEncryptionSecrets,
-            addressKey,
-            out var folderPassphraseSignature);
-
-        var nameEncryptionSecrets = new EncryptionSecrets(rootShareKey, rootFolderNameSessionKey);
-        var encryptedName = PgpEncrypter.EncryptAndSignText(RootFolderName, nameEncryptionSecrets, addressKey);
-
-        var encryptedHashKey = rootFolderKey.EncryptAndSign(rootFolderHashKey, addressKey);
-
         return new VolumeCreationRequest
         {
             AddressId = addressId,
             AddressKeyId = addressKeyId,
-            ShareKey = lockedShareKey,
-            SharePassphrase = encryptedSharePassphrase,
-            SharePassphraseSignature = sharePassphraseSignature,
-            FolderName = encryptedName,
-            FolderKey = lockedFolderKey,
-            FolderPassphrase = encryptedFolderPassphrase,
-            FolderPassphraseSignature = folderPassphraseSignature,
-            FolderHashKey = encryptedHashKey,
+            ShareKey = creationPayload.RootShare.ShareKey,
+            SharePassphrase = creationPayload.RootShare.SharePassphrase,
+            SharePassphraseSignature = creationPayload.RootShare.SharePassphraseSignature,
+            FolderName = creationPayload.RootShare.FolderName,
+            FolderKey = creationPayload.RootShare.FolderKey,
+            FolderPassphrase = creationPayload.RootShare.FolderPassphrase,
+            FolderPassphraseSignature = creationPayload.RootShare.FolderPassphraseSignature,
+            FolderHashKey = creationPayload.RootShare.FolderHashKey,
         };
     }
 
     private static PhotosVolumeCreationRequest GetPhotosVolumeCreationRequest(
         AddressId addressId,
         AddressKeyId addressKeyId,
-        PgpPrivateKey addressKey,
-        out PgpPrivateKey rootShareKey,
-        out FolderOperationData rootFolderOperationData)
+        PhotosVolumeCreationPayload creationPayload)
     {
-        rootShareKey = CryptoGenerator.GeneratePrivateKey();
-
-        var rootFolderKey = CryptoGenerator.GeneratePrivateKey();
-        var rootFolderPassphraseSessionKey = CryptoGenerator.GenerateSessionKey();
-        var rootFolderNameSessionKey = CryptoGenerator.GenerateSessionKey();
-        var rootFolderHashKey = CryptoGenerator.GenerateFolderHashKey();
-
-        rootFolderOperationData = new FolderOperationData
-        {
-            ParentUid = null,
-            Key = rootFolderKey,
-            PassphraseSessionKey = rootFolderPassphraseSessionKey,
-            NameSessionKey = rootFolderNameSessionKey,
-            HashKey = rootFolderHashKey,
-        };
-
-        Span<byte> sharePassphraseBuffer = stackalloc byte[CryptoGenerator.PassphraseBufferRequiredLength];
-        var sharePassphrase = CryptoGenerator.GeneratePassphrase(sharePassphraseBuffer);
-        var lockedShareKey = rootShareKey.Lock(sharePassphrase);
-
-        var encryptedSharePassphrase = addressKey.EncryptAndSign(sharePassphrase, addressKey, out var sharePassphraseSignature);
-
-        Span<byte> folderPassphraseBuffer = stackalloc byte[CryptoGenerator.PassphraseBufferRequiredLength];
-        var folderPassphrase = CryptoGenerator.GeneratePassphrase(folderPassphraseBuffer);
-
-        var lockedFolderKey = rootFolderKey.Lock(folderPassphrase);
-
-        var folderPassphraseEncryptionSecrets = new EncryptionSecrets(rootShareKey, rootFolderPassphraseSessionKey);
-        var encryptedFolderPassphrase = PgpEncrypter.EncryptAndSign(
-            folderPassphrase,
-            folderPassphraseEncryptionSecrets,
-            addressKey,
-            out var folderPassphraseSignature);
-
-        var nameEncryptionSecrets = new EncryptionSecrets(rootShareKey, rootFolderNameSessionKey);
-        var encryptedName = PgpEncrypter.EncryptAndSignText(RootFolderName, nameEncryptionSecrets, addressKey);
-
-        var encryptedHashKey = rootFolderKey.EncryptAndSign(rootFolderHashKey, addressKey);
-
         return new PhotosVolumeCreationRequest
         {
             Share = new PhotosVolumeShareCreationParameters
             {
                 AddressId = addressId,
                 AddressKeyId = addressKeyId,
-                Key = lockedShareKey,
-                Passphrase = encryptedSharePassphrase,
-                PassphraseSignature = sharePassphraseSignature,
+                Key = creationPayload.RootShare.ShareKey,
+                Passphrase = creationPayload.RootShare.SharePassphrase,
+                PassphraseSignature = creationPayload.RootShare.SharePassphraseSignature,
             },
             Link = new PhotosVolumeLinkCreationParameters
             {
-                Name = encryptedName,
-                NodeKey = lockedFolderKey,
-                NodePassphrase = encryptedFolderPassphrase,
-                NodePassphraseSignature = folderPassphraseSignature,
-                NodeHashKey = encryptedHashKey,
+                Name = creationPayload.RootShare.FolderName,
+                NodeKey = creationPayload.RootShare.FolderKey,
+                NodePassphrase = creationPayload.RootShare.FolderPassphrase,
+                NodePassphraseSignature = creationPayload.RootShare.FolderPassphraseSignature,
+                NodeHashKey = creationPayload.RootShare.FolderHashKey,
             },
         };
     }

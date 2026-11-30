@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Microsoft.IO;
-using Proton.Cryptography.Pgp;
+using Proton.Drive.Sdk.Account;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Shares;
 using Proton.Drive.Sdk.Caching;
@@ -58,17 +58,21 @@ public sealed partial class ProtonDriveClient
         Proton.Sdk.Storage.IBinaryKeyValueStore? searchIndexStore = null,
 #endif
         Func<ProtonDriveClient, INodeProvider>? nodeProviderFactory = null,
-        HttpClient? defaultApiHttpClient = null)
+        HttpClient? defaultApiHttpClient = null,
+        IDriveCryptography? cryptography = null)
     {
         Uid = uid ?? Guid.NewGuid().ToString();
         _defaultApiHttpClient = defaultApiHttpClient;
 
         Account = accountClient;
+        AccountKeyProvider = new AccountKeyProvider(accountClient);
+        Cryptography = cryptography ?? new DriveCryptography();
         Api = api;
         Cache = cache;
         BlockVerifierFactory = blockVerifierFactory;
         Telemetry = telemetry;
         FeatureFlagProvider = featureFlagProvider;
+        ShareVerificationReporter = new ShareVerificationReporter(this);
 
         NodeProvider = nodeProviderFactory?.Invoke(this) ?? new NodeProvider(this, api.Links.GetDetailsAsync);
 
@@ -81,8 +85,6 @@ public sealed partial class ProtonDriveClient
         BlockDownloader = new BlockDownloader(this);
         ThumbnailBlockDownloader = new BlockDownloader(this);
         RevisionUploadBackendFactory = new RevisionUploadBackendFactory(this);
-
-        PgpConfiguration.DefaultAeadStreamingChunkLength = PgpDefaults.AeadStreamingChunkLength;
 
 #if PROTON_DRIVE_SEARCH
         _searchIndexStore = searchIndexStore;
@@ -103,23 +105,27 @@ public sealed partial class ProtonDriveClient
             searchIndexStore: parameters.SearchIndexStore,
 #endif
             nodeProviderFactory: null,
-            defaultApiHttpClient: parameters.DefaultApiHttpClient)
+            defaultApiHttpClient: parameters.DefaultApiHttpClient,
+            cryptography: parameters.Cryptography)
     {
     }
 
     internal static RecyclableMemoryStreamManager MemoryStreamManager { get; } =
-        new(new RecyclableMemoryStreamManager.Options { BlockSize = PgpDefaults.MinimumDecryptionInputLength });
+        new(new RecyclableMemoryStreamManager.Options { BlockSize = DriveCryptography.MinimumBufferBlockSize });
 
     internal HttpClient? DefaultApiHttpClient => _defaultApiHttpClient;
 
     internal string Uid { get; }
 
     internal IProtonAccountClient Account { get; }
+    internal AccountKeyProvider AccountKeyProvider { get; }
+    internal IDriveCryptography Cryptography { get; }
     internal IDriveApiClients Api { get; }
     internal IDriveCache Cache { get; }
     internal IBlockVerifierFactory BlockVerifierFactory { get; }
     internal ITelemetry Telemetry { get; }
     internal IFeatureFlagProvider FeatureFlagProvider { get; }
+    internal ShareVerificationReporter ShareVerificationReporter { get; }
 
     internal INodeProvider NodeProvider { get; }
 
@@ -380,6 +386,7 @@ public sealed partial class ProtonDriveClient
         IFeatureFlagProvider FeatureFlagProvider,
         ITelemetry Telemetry,
         HttpClient DefaultApiHttpClient,
+        IDriveCryptography Cryptography,
 #if PROTON_DRIVE_SEARCH
         Proton.Sdk.Storage.IBinaryKeyValueStore? SearchIndexStore = null,
 #endif
@@ -402,14 +409,17 @@ public sealed partial class ProtonDriveClient
 
             var api = new DriveApiClients(defaultHttpClient, storageHttpClient);
 
+            var cryptography = new DriveCryptography();
+
             return new CreationParameters(
                 accountClient,
                 api,
                 new DriveCache(cacheRepository),
-                new BlockVerifierFactory(defaultHttpClient),
+                new BlockVerifierFactory(defaultHttpClient, cryptography),
                 featureFlagProvider,
                 telemetry,
                 defaultHttpClient,
+                cryptography,
 #if PROTON_DRIVE_SEARCH
                 options?.SearchIndexStore,
 #endif

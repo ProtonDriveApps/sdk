@@ -1,6 +1,6 @@
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api.Files;
+using Proton.Drive.Sdk.Cryptography;
 
 namespace Proton.Drive.Sdk.Nodes.Upload;
 
@@ -11,10 +11,7 @@ internal sealed record NewRevisionUploadBackendRequest(
     NodeUid FileUid,
     RevisionId CurrentRevisionId,
     RevisionCreationRequest RevisionCreationRequest,
-    FileOperationData FileSecrets,
-    PgpPrivateKey FileKey,
-    PgpSessionKey ContentKey,
-    PgpPrivateKey SigningKey,
+    RevisionDraftSecrets DraftSecrets,
     Address MembershipAddress,
     Func<RevisionCreationRequest, CancellationToken, ValueTask<RevisionUid>> CreateDraftAsync,
     Func<RevisionUid, CancellationToken, ValueTask> DeleteDraftAsync);

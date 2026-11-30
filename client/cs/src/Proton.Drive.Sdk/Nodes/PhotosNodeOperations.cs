@@ -27,33 +27,29 @@ internal static class PhotosNodeOperations
 
             await client.Cache.SetPhotosVolumeIdAsync(volumeDto.Id, cancellationToken).ConfigureAwait(false);
 
-            var nodeUid = new NodeUid(volumeDto.Id, linkDetailsDto.Link.Id);
-
-            var shareAndKey = await ShareCrypto.DecryptShareAsync(
+            var decryptedShare = await ShareOperations.DecryptShareAsync(
                 client,
                 shareDto.Id,
+                creationTime: null,
+                shareDto.MembershipAddressId,
                 shareDto.Key,
                 shareDto.Passphrase,
-                shareDto.MembershipAddressId,
-                nodeUid,
-                ShareType.Photos,
+                shareDto.PassphraseSignature,
+                shareDto.CreatorEmailAddress,
                 cancellationToken).ConfigureAwait(false);
 
-            var (share, shareKey) = shareAndKey;
+            var shareSecrets = decryptedShare.Secrets;
 
-            await client.Cache.SetShareKeyAsync(share.Id, shareKey, cancellationToken).ConfigureAwait(false);
+            await client.Cache.SetShareAsync(shareDto.Id, shareSecrets, cancellationToken).ConfigureAwait(false);
 
             var conversionResult = await DtoToMetadataConverter.ConvertDtoToNodeMetadataAsync(
                 client,
                 volumeDto.Id,
                 linkDetailsDto,
-                shareKey,
+                shareSecrets,
                 cancellationToken).ConfigureAwait(false);
 
-            await client.Cache.SetNodeOperationDataAsync(
-                conversionResult.Metadata.Node.Uid,
-                conversionResult.Metadata.OperationData,
-                cancellationToken).ConfigureAwait(false);
+            await client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
 
             return conversionResult.Metadata.GetFolderNodeOrThrow();
         }

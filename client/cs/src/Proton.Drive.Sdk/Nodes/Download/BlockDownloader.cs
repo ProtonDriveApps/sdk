@@ -1,9 +1,6 @@
 using System.Net;
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Polly;
-using Proton.Cryptography.Pgp;
-using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Resilience;
 using Proton.Sdk.Api;
 
@@ -14,21 +11,24 @@ internal sealed partial class BlockDownloader
     private readonly ProtonDriveClient _client;
     private readonly ILogger _logger;
 
-    internal BlockDownloader(ProtonDriveClient client)
+    public BlockDownloader(ProtonDriveClient client)
     {
         _client = client;
         _logger = client.Telemetry.GetLogger("Block downloader");
     }
 
     // Returns null when the block is gone; download URLs are short-lived, so a 404 usually just means the token expired.
-    internal delegate ValueTask<(string BareUrl, string Token)?> RefreshTransferTarget(CancellationToken cancellationToken);
+    public delegate ValueTask<(string BareUrl, string Token)?> RefreshTransferTarget(CancellationToken cancellationToken);
+
+    // Opens the plaintext stream of an encrypted block, through the cryptography of the file the block belongs to.
+    public delegate Stream DecryptBlock(Stream encryptedBlock);
 
     public async ValueTask<ReadOnlyMemory<byte>> DownloadAsync(
         RevisionUid revisionUid,
         int index,
         string bareUrl,
         string token,
-        PgpSessionKey contentKey,
+        DecryptBlock decryptBlock,
         Stream outputStream,
         RefreshTransferTarget? refreshTransferTargetAsync,
         CancellationToken cancellationToken)
@@ -60,31 +60,24 @@ internal sealed partial class BlockDownloader
                 })
             .ExecuteAsync(ExecuteDownloadAsync).ConfigureAwait(false);
 
-        async Task<byte[]> ExecuteDownloadAsync()
+        async Task<ReadOnlyMemory<byte>> ExecuteDownloadAsync()
         {
-            try
+            var blobStream = await _client.Api.Storage.GetBlobStreamAsync(blockBareUrl, blockToken, cancellationToken).ConfigureAwait(false);
+
+            await using (blobStream.ConfigureAwait(false))
             {
-                using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                using var ciphertextHash = _client.Cryptography.Revision.CreateBlockCiphertextHash();
 
-                var blobStream = await _client.Api.Storage.GetBlobStreamAsync(blockBareUrl, blockToken, cancellationToken).ConfigureAwait(false);
+                var hashedBlobStream = ciphertextHash.GetHashingReadStream(blobStream);
 
-                var hashingStream = new HashingReadStream(blobStream, sha256);
+                var plaintextStream = decryptBlock(hashedBlobStream);
 
-                await using (hashingStream.ConfigureAwait(false))
+                await using (plaintextStream.ConfigureAwait(false))
                 {
-                    var decryptingStream = contentKey.OpenDecryptingStream(hashingStream);
-
-                    await using (decryptingStream.ConfigureAwait(false))
-                    {
-                        await decryptingStream.CopyToAsync(outputStream, cancellationToken).ConfigureAwait(false);
-                    }
+                    await plaintextStream.CopyToAsync(outputStream, cancellationToken).ConfigureAwait(false);
                 }
 
-                return sha256.GetCurrentHash();
-            }
-            catch (CryptographicException e)
-            {
-                throw new FileContentsDecryptionException(e);
+                return ciphertextHash.GetSha256Digest();
             }
         }
     }

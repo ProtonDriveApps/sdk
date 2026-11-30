@@ -2,22 +2,24 @@ using Proton.Cryptography.Pgp;
 
 namespace Proton.Sdk.Cryptography;
 
-public readonly struct PgpArmoredPublicKey(PgpPublicKey unarmored) : IPgpArmoredBlock<PgpArmoredPublicKey>
+/// <summary>
+/// An armored PGP public key, as the text that the API carries.
+/// </summary>
+/// <param name="armoredText">The ASCII armored text, which is not decoded or checked when it is held.</param>
+public readonly struct PgpArmoredPublicKey(ReadOnlyMemory<byte> armoredText) : IPgpArmoredBlock<PgpArmoredPublicKey>
 {
-    public PgpPublicKey Unarmored { get; } = unarmored;
+    public ReadOnlyMemory<byte> ArmoredText { get; } = armoredText;
 
-    public static implicit operator PgpArmoredPublicKey(PgpPublicKey publicKey) => new(publicKey);
-    public static implicit operator PgpPublicKey(PgpArmoredPublicKey block) => block.Unarmored;
-
-    static PgpArmoredPublicKey IPgpArmoredBlock<PgpArmoredPublicKey>.Create(ReadOnlySpan<byte> armoredBytes)
+    static PgpArmoredPublicKey IPgpArmoredBlock<PgpArmoredPublicKey>.Create(ReadOnlyMemory<byte> armoredText)
     {
-        return new PgpArmoredPublicKey(PgpPublicKey.Import(armoredBytes, PgpEncoding.AsciiArmor));
+        return new PgpArmoredPublicKey(armoredText);
     }
 
-    int IPgpArmoredBlock<PgpArmoredPublicKey>.GetExportRequiredBufferLength() => 4096;
-
-    int IPgpArmoredBlock<PgpArmoredPublicKey>.Export(Span<byte> outputBuffer)
+    /// <summary>
+    /// Parses the armored text into a public key, and raises the error of the library when it cannot be parsed.
+    /// </summary>
+    public PgpPublicKey Decode()
     {
-        return Unarmored.Export(outputBuffer, PgpEncoding.AsciiArmor);
+        return PgpPublicKey.Import(ArmoredText.Span, PgpEncoding.AsciiArmor);
     }
 }

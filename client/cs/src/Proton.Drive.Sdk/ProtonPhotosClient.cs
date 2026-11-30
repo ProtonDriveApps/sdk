@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Shares;
 using Proton.Drive.Sdk.Caching;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Events;
 using Proton.Drive.Sdk.Http;
 using Proton.Drive.Sdk.Nodes;
@@ -38,17 +39,19 @@ public sealed class ProtonPhotosClient
         var storageApiHttpClient = httpClientFactoryDecorator.CreateClientWithTimeout(
             creationParameters?.StorageApiTimeoutSecondsOverride ?? ProtonDriveDefaults.StorageApiTimeoutSeconds);
         var api = new DriveApiClients(defaultApiHttpClient, storageApiHttpClient);
+        var cryptography = new DriveCryptography();
 
         DriveClient = new ProtonDriveClient(
             accountClient,
             api,
             new DriveCache(cacheRepository),
-            new BlockVerifierFactory(defaultApiHttpClient),
+            new BlockVerifierFactory(defaultApiHttpClient, cryptography),
             featureFlagProvider,
             telemetry,
             creationParameters?.Uid,
             creationParameters?.DegreeOfBlockTransferParallelismOverride,
-            nodeProviderFactory: client => new NodeProvider(client, api.Photos.GetDetailsAsync));
+            nodeProviderFactory: client => new NodeProvider(client, api.Photos.GetDetailsAsync),
+            cryptography: cryptography);
     }
 
     internal ProtonPhotosClient(ProtonDriveClient driveClient)

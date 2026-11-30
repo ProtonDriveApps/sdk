@@ -1,10 +1,14 @@
-using System.Buffers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Proton.Sdk.Cryptography;
 
 namespace Proton.Sdk.Serialization;
 
+/// <summary>
+/// Reads and writes an armored block as the JSON string of its armored text. The text is copied as it is: nothing is decoded, parsed or
+/// checked.
+/// </summary>
+/// <typeparam name="T">The type of the armored block.</typeparam>
 public sealed class PgpArmoredBlockJsonConverter<T> : JsonConverter<T>
     where T : IPgpArmoredBlock<T>
 {
@@ -18,36 +22,17 @@ public sealed class PgpArmoredBlockJsonConverter<T> : JsonConverter<T>
 
         if (reader.HasUnescapedValueSpan)
         {
-            return T.Create(reader.ValueSpan);
+            return T.Create(reader.ValueSpan.ToArray());
         }
 
-        var unescapedValueBuffer = ArrayPool<byte>.Shared.Rent(reader.GetValueLength());
+        var unescapedValue = new byte[reader.GetValueLength()];
+        var unescapedValueLength = reader.CopyString(unescapedValue);
 
-        try
-        {
-            var unescapedValueLength = reader.CopyString(unescapedValueBuffer);
-
-            return T.Create(unescapedValueBuffer.AsSpan()[..unescapedValueLength]);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(unescapedValueBuffer);
-        }
+        return T.Create(unescapedValue.AsMemory(0, unescapedValueLength));
     }
 
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(value.GetExportRequiredBufferLength());
-
-        try
-        {
-            var numberOfBytesWritten = value.Export(buffer);
-
-            writer.WriteStringValue(buffer.AsSpan()[..numberOfBytesWritten]);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
+        writer.WriteStringValue(value.ArmoredText.Span);
     }
 }

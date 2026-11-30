@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Nodes.Upload;
 using Proton.Drive.Sdk.Nodes.Upload.Verification;
@@ -15,9 +15,7 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
     private const int MaxBlockVerificationRetries = 1;
 
     private readonly ProtonDriveClient _client;
-    private readonly PgpPrivateKey _fileKey;
-    private readonly PgpSessionKey _contentKey;
-    private readonly PgpPrivateKey _signingKey;
+    private readonly RevisionDraftSecrets _draftSecrets;
     private readonly IBlockVerifier _blockVerifier;
     private readonly NewFileSmallUploadParameters? _newFile;
     private readonly RevisionUid? _currentRevisionUid;
@@ -29,19 +27,17 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
 
     private SmallRevisionUploadBackend(
         ProtonDriveClient client,
-        PgpPrivateKey fileKey,
-        PgpSessionKey contentKey,
-        PgpPrivateKey signingKey,
+        RevisionDraftSecrets draftSecrets,
         ReadOnlyMemory<byte> contentKeyPacket,
         NewFileSmallUploadParameters? newFile,
         RevisionUid? currentRevisionUid,
         ILogger logger)
     {
         _client = client;
-        _fileKey = fileKey;
-        _contentKey = contentKey;
-        _signingKey = signingKey;
-        _blockVerifier = new SmallFileUploadBlockVerifier(fileKey, contentKeyPacket);
+        _draftSecrets = draftSecrets;
+        _blockVerifier = new BlockVerifier(
+            client.Cryptography.Revision.PrepareSmallUploadBlockVerification(draftSecrets, contentKeyPacket),
+            client.Cryptography);
         _newFile = newFile;
         _currentRevisionUid = currentRevisionUid;
         _logger = logger;
@@ -55,19 +51,15 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
 
     public static SmallRevisionUploadBackend ForNewFile(
         ProtonDriveClient client,
-        PgpPrivateKey fileKey,
-        PgpSessionKey contentKey,
-        PgpPrivateKey signingKey,
+        RevisionDraftSecrets draftSecrets,
         VolumeId parentVolumeId,
         FileCreationRequest fileCreationRequest,
-        FileOperationData fileSecrets,
+        FileOrFolderSecrets fileSecrets,
         ILogger logger)
     {
         return new SmallRevisionUploadBackend(
             client,
-            fileKey,
-            contentKey,
-            signingKey,
+            draftSecrets,
             fileCreationRequest.ContentKeyPacket,
             new NewFileSmallUploadParameters(parentVolumeId, fileCreationRequest, fileSecrets),
             currentRevisionUid: null,
@@ -77,17 +69,13 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
     public static SmallRevisionUploadBackend ForRevision(
         ProtonDriveClient client,
         RevisionUid currentRevisionUid,
-        PgpPrivateKey fileKey,
-        PgpSessionKey contentKey,
-        PgpPrivateKey signingKey,
+        RevisionDraftSecrets draftSecrets,
         ReadOnlyMemory<byte> contentKeyPacket,
         ILogger logger)
     {
         return new SmallRevisionUploadBackend(
             client,
-            fileKey,
-            contentKey,
-            signingKey,
+            draftSecrets,
             contentKeyPacket,
             newFile: null,
             currentRevisionUid,
@@ -105,19 +93,17 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
             throw new SmallUploadNotApplicableException("Small upload supports exactly one content block");
         }
 
-        var (encryptionResult, verificationToken) = await ContentEncryptionOperations.EncryptAndVerifyContentBlockAsync(
-            _fileKey,
-            _contentKey,
-            _signingKey,
+        var (blockUploadPayload, verificationToken) = await VerifiedBlockEncryption.EncryptAndVerifyAsync(
+            _client.Cryptography.Revision,
+            _draftSecrets,
             plainData,
-            _contentKey.IsAead() ? PgpProfile.ProtonAead : PgpProfile.Proton,
             _blockVerifier,
             MaxBlockVerificationRetries,
             retryHelped => RecordBlockVerificationErrorAsync(retryHelped, cancellationToken),
             onRetry: null,
             cancellationToken).ConfigureAwait(false);
 
-        var encryptedStream = encryptionResult.EncryptedContentStream;
+        var encryptedStream = blockUploadPayload.EncryptedContentStream;
         await using (encryptedStream.ConfigureAwait(false))
         {
             encryptedStream.Seek(0, SeekOrigin.Begin);
@@ -126,26 +112,23 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
 
             _contentBlock = new ContentBlock(
                 encryptedContent,
-                encryptionResult.EncryptedSignature,
+                blockUploadPayload.EncryptedSignature,
                 verificationToken.AsReadOnlyMemory());
 
             onProgress?.Invoke(plainData.Stream.Length);
 
-            return new BlockUploadResult((int)plainData.Stream.Length, encryptedContent.Length, encryptionResult.Sha256Digest);
+            return new BlockUploadResult((int)plainData.Stream.Length, encryptedContent.Length, blockUploadPayload.Sha256Digest);
         }
     }
 
     public async ValueTask<BlockUploadResult> UploadThumbnailBlockAsync(Thumbnail thumbnail, CancellationToken cancellationToken)
     {
-        var encryptionResult = await ContentEncryptionOperations.EncryptThumbnailAsync(
-            ProtonDriveClient.MemoryStreamManager,
-            _contentKey,
-            _signingKey,
-            _contentKey.IsAead() ? PgpProfile.ProtonAead : PgpProfile.Proton,
+        var thumbnailUploadPayload = await _client.Cryptography.Revision.PrepareThumbnailUploadAsync(
+            _draftSecrets,
             thumbnail.Content,
             cancellationToken).ConfigureAwait(false);
 
-        var encryptedStream = encryptionResult.EncryptedThumbnailStream;
+        var encryptedStream = thumbnailUploadPayload.EncryptedThumbnailStream;
         await using (encryptedStream.ConfigureAwait(false))
         {
             var encryptedBytes = encryptedStream.ToArray();
@@ -158,7 +141,7 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
                 _thumbnailBlocks[(int)thumbnail.Type] = encryptedThumbnail;
             }
 
-            return new BlockUploadResult(0, encryptedBytes.Length, encryptionResult.Sha256Digest);
+            return new BlockUploadResult(0, encryptedBytes.Length, thumbnailUploadPayload.Sha256Digest);
         }
     }
 
@@ -213,7 +196,7 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
             var nodeUid = new NodeUid(newFile.ParentVolumeId, response.LinkId);
             var revisionUid = new RevisionUid(nodeUid, response.RevisionId);
 
-            await _client.Cache.SetNodeOperationDataAsync(nodeUid, newFile.FileSecrets, cancellationToken).ConfigureAwait(false);
+            await _client.Cache.SetNodeAsync(nodeUid, newFile.FileSecrets, cancellationToken).ConfigureAwait(false);
 
             return new UploadResult(nodeUid, revisionUid);
         }
@@ -285,5 +268,5 @@ internal sealed partial class SmallRevisionUploadBackend : IRevisionUploadBacken
         PgpArmoredMessage EncryptedSignature,
         ReadOnlyMemory<byte> VerificationToken);
 
-    private sealed record NewFileSmallUploadParameters(VolumeId ParentVolumeId, FileCreationRequest FileCreationRequest, FileOperationData FileSecrets);
+    private sealed record NewFileSmallUploadParameters(VolumeId ParentVolumeId, FileCreationRequest FileCreationRequest, FileOrFolderSecrets FileSecrets);
 }

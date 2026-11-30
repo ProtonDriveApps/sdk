@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Proton.Drive.Sdk.Api.Files;
+using Proton.Drive.Sdk.Cryptography;
 
 namespace Proton.Drive.Sdk.Nodes;
 
@@ -7,16 +8,16 @@ internal static class FileOperations
 {
     private const int MaxThumbnailIdsPerRequest = 30;
 
-    public static async ValueTask<FileOperationData> GetOperationDataAsync(ProtonDriveClient client, NodeUid uid, CancellationToken cancellationToken)
+    public static async ValueTask<FileSecrets> GetSecretsAsync(ProtonDriveClient client, NodeUid uid, CancellationToken cancellationToken)
     {
-        var nodeOperationData = await NodeOperations.GetOperationDataAsync(client, uid, cancellationToken).ConfigureAwait(false);
+        var secrets = await NodeOperations.GetSecretsAsync(client, uid, cancellationToken).ConfigureAwait(false);
 
-        if (nodeOperationData is not FileOperationData fileOperationData)
+        if (!secrets.FileOrFolder.TryGetFirst(out var fileSecrets))
         {
             throw new InvalidOperationException($"Node {uid} is not a file.");
         }
 
-        return fileOperationData;
+        return fileSecrets;
     }
 
     public static async IAsyncEnumerable<FileThumbnail> EnumerateThumbnailsAsync(
@@ -146,20 +147,20 @@ internal static class FileOperations
             var outputStream = new MemoryStream(initialBufferLength);
             await using (outputStream.ConfigureAwait(false))
             {
-                var operationData = await GetOperationDataAsync(client, revisionUid.NodeUid, cancellationToken).ConfigureAwait(false);
+                var fileSecrets = await GetSecretsAsync(client, revisionUid.NodeUid, cancellationToken).ConfigureAwait(false);
 
-                var contentKey = operationData.ContentKey
-                    ?? throw new InvalidOperationException($"Content key not available for file {revisionUid.NodeUid}");
+                var thumbnailSecrets = client.Cryptography.Revision.GetThumbnailDecryptionSecretsOrThrow(fileSecrets, revisionUid.NodeUid);
 
                 await client.ThumbnailBlockDownloader.DownloadAsync(
                     revisionUid,
                     index: 0,
                     block.BareUrl,
                     block.Token,
-                    contentKey,
+                    encryptedBlock => client.Cryptography.Revision.DecryptThumbnail(thumbnailSecrets, encryptedBlock),
                     outputStream,
                     refreshTransferTargetAsync: null,
                     cancellationToken).ConfigureAwait(false);
+
                 var thumbnailData = outputStream.TryGetBuffer(out var outputBuffer) ? outputBuffer : outputStream.ToArray();
 
                 return new FileThumbnail(revisionUid.NodeUid, (ReadOnlyMemory<byte>)thumbnailData);

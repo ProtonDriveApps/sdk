@@ -1,5 +1,5 @@
 using System.Net;
-using System.Security.Cryptography;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Http;
 using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
@@ -23,7 +23,7 @@ internal static class TelemetryErrorResolver
             // Download errors
             NodeKeyAndSessionKeyMismatchException or SessionKeyAndDataPacketMismatchException => DownloadError.IntegrityError,
             FileContentsDecryptionException => DownloadError.DecryptionError,
-            CryptographicException => DownloadError.DecryptionError,
+            _ when DriveCryptography.IsCryptographicFailure(exception) => DownloadError.DecryptionError,
 
             HttpRequestException { HttpRequestError: HttpRequestError.InvalidResponse or HttpRequestError.ResponseEnded } => DownloadError.ServerError,
             HttpRequestException { StatusCode: HttpStatusCode.RequestTimeout } => DownloadError.ServerError,

@@ -1,12 +1,11 @@
 using System.Collections.ObjectModel;
 using Microsoft.Extensions.Logging;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Api.Folders;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Api.Shares;
-using Proton.Drive.Sdk.Nodes.Cryptography;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Telemetry;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
@@ -19,7 +18,7 @@ internal static partial class DtoToMetadataConverter
         ProtonDriveClient client,
         VolumeId volumeId,
         LinkDetailsDto linkDetailsDto,
-        PgpPrivateKey passphraseDecryptionKey,
+        NodeDecryptionSecrets secrets,
         CancellationToken cancellationToken)
     {
         var conversionResult = linkDetailsDto.Link.Type switch
@@ -30,7 +29,7 @@ internal static partial class DtoToMetadataConverter
                     volumeId,
                     linkDetailsDto,
                     linkDetailsDto.Folder ?? throw new InvalidOperationException("Node is a folder, but folder properties are missing"),
-                    passphraseDecryptionKey,
+                    secrets,
                     cancellationToken).ConfigureAwait(false)),
 
             LinkType.File => NodeMetadataConversionResult.FromFile(
@@ -38,7 +37,7 @@ internal static partial class DtoToMetadataConverter
                     client,
                     volumeId,
                     linkDetailsDto,
-                    passphraseDecryptionKey,
+                    secrets,
                     cancellationToken).ConfigureAwait(false)),
 
             LinkType.Album => NodeMetadataConversionResult.FromFolder(
@@ -47,7 +46,7 @@ internal static partial class DtoToMetadataConverter
                     volumeId,
                     linkDetailsDto,
                     linkDetailsDto.Album ?? throw new InvalidOperationException("Node is an album, but album properties are missing"),
-                    passphraseDecryptionKey,
+                    secrets,
                     cancellationToken).ConfigureAwait(false)),
 
             // FIXME: handle other existing node types, and determine a way for forward compatibility or degraded result in case a new node type is introduced
@@ -71,7 +70,7 @@ internal static partial class DtoToMetadataConverter
         ProtonDriveClient client,
         VolumeId volumeId,
         LinkDetailsDto linkDetailsDto,
-        PgpPrivateKey passphraseDecryptionKey,
+        NodeDecryptionSecrets secrets,
         CancellationToken cancellationToken)
     {
         var linkDto = linkDetailsDto.Link;
@@ -99,17 +98,28 @@ internal static partial class DtoToMetadataConverter
         var uid = new NodeUid(volumeId, linkDto.Id);
         var parentUid = linkDto.ParentId is not null ? (NodeUid?)new NodeUid(uid.VolumeId, linkDto.ParentId.Value) : null;
 
-        var (directRole, membership) = await BuildMembershipInfoAsync(client, volumeId, membershipDto, cancellationToken).ConfigureAwait(false);
+        var (role, directRole) = await GetRolesAsync(client, volumeId, membershipDto, cancellationToken).ConfigureAwait(false);
 
-        var decryptionResult = await NodeCrypto
-            .DecryptFileAsync(client.Account, linkDto, fileDto, activeRevisionDto, passphraseDecryptionKey, cancellationToken).ConfigureAwait(false);
+        var verificationKeys = await client.AccountKeyProvider.GetFileVerificationKeysAsync(
+            activeRevisionDto.SignatureEmailAddress,
+            linkDto.SignatureEmailAddress,
+            linkDto.NameSignatureEmailAddress,
+            hasMembership: membershipDto is not null,
+            membershipDto?.InviterEmailAddress,
+            cancellationToken).ConfigureAwait(false);
 
-        NodeOperations.ValidateName(decryptionResult.Link.Name, out _, out var nameResult, out var nameSessionKey);
+        var decryptedFile = client.Cryptography.Node.DecryptFile(linkDto, fileDto, activeRevisionDto, secrets, membershipDto, verificationKeys);
+
+        var membership = BuildMembership(role, membershipDto, decryptedFile.Link.InvitationAuthor);
+
+        NodeOperations.ValidateName(DecodeName(decryptedFile.Link.Name), out var nameResult);
+
+        var extendedAttributesResult = ExtendedAttributesReader.Read(decryptedFile.ExtendedAttributes);
 
         ExtendedAttributes? extendedAttributes = null;
-        if (decryptionResult.ExtendedAttributes.TryGetValue(out var extendedAttributesOutput))
+        if (extendedAttributesResult.TryGetValue(out var readExtendedAttributes))
         {
-            extendedAttributes = extendedAttributesOutput.Data;
+            extendedAttributes = readExtendedAttributes;
         }
 
         var thumbnails = activeRevisionDto.Thumbnails.Select(dto => new ThumbnailHeader(dto.Id, (ThumbnailType)dto.Type)).ToList().AsReadOnly();
@@ -118,14 +128,14 @@ internal static partial class DtoToMetadataConverter
 
         return BuildFileMetadata(
             linkDetailsDto,
-            decryptionResult,
+            decryptedFile,
             nameResult,
-            nameSessionKey,
             uid,
             parentUid,
             linkDto,
             fileDto,
             activeRevisionDto,
+            extendedAttributesResult,
             extendedAttributes,
             modificationTimeResult,
             thumbnails,
@@ -140,7 +150,7 @@ internal static partial class DtoToMetadataConverter
         VolumeId volumeId,
         LinkDetailsDto linkDetailsDto,
         FolderDto folderDto,
-        PgpPrivateKey parentKey,
+        NodeDecryptionSecrets secrets,
         CancellationToken cancellationToken)
     {
         var linkDto = linkDetailsDto.Link;
@@ -149,17 +159,31 @@ internal static partial class DtoToMetadataConverter
         var uid = new NodeUid(volumeId, linkDto.Id);
         var parentUid = linkDto.ParentId is not null ? (NodeUid?)new NodeUid(uid.VolumeId, linkDto.ParentId.Value) : null;
 
-        var (directRole, membership) = await BuildMembershipInfoAsync(client, volumeId, membershipDto, cancellationToken).ConfigureAwait(false);
+        var (role, directRole) = await GetRolesAsync(client, volumeId, membershipDto, cancellationToken).ConfigureAwait(false);
 
-        var decryptionResult = await NodeCrypto.DecryptFolderAsync(client.Account, linkDto, folderDto.HashKey, parentKey, cancellationToken)
-            .ConfigureAwait(false);
+        var verificationKeys = await client.AccountKeyProvider.GetFolderVerificationKeysAsync(
+            linkDto.SignatureEmailAddress,
+            linkDto.NameSignatureEmailAddress,
+            hasMembership: membershipDto is not null,
+            membershipDto?.InviterEmailAddress,
+            cancellationToken).ConfigureAwait(false);
 
-        NodeOperations.ValidateName(decryptionResult.Link.Name, out _, out var nameResult, out var nameSessionKey);
+        var decryptedFolder = client.Cryptography.Node.DecryptFolder(
+            linkDto,
+            folderDto.HashKey,
+            folderDto.ExtendedAttributes,
+            secrets,
+            membershipDto,
+            verificationKeys);
+
+        var membership = BuildMembership(role, membershipDto, decryptedFolder.Link.InvitationAuthor);
+
+        NodeOperations.ValidateName(DecodeName(decryptedFolder.Link.Name), out var nameResult);
 
         return BuildFolderMetadata(
-            decryptionResult,
+            decryptedFolder,
             nameResult,
-            nameSessionKey,
+            ExtendedAttributesReader.Read(decryptedFolder.ExtendedAttributes),
             uid,
             parentUid,
             linkDto,
@@ -169,19 +193,24 @@ internal static partial class DtoToMetadataConverter
             membership);
     }
 
+    private static Result<string, DecryptionError> DecodeName(Result<ReadOnlyMemory<byte>, DecryptionError> name)
+    {
+        return name.TryGetValueElseError(out var nameBytes, out var error) ? NodeNameEncoding.GetString(nameBytes) : error;
+    }
+
     private static async ValueTask<FolderMetadataConversionResult> ConvertAlbumMetadataAsync(
         ProtonDriveClient client,
         VolumeId volumeId,
         LinkDetailsDto linkDetailsDto,
         AlbumDto albumDto,
-        PgpPrivateKey parentKey,
+        NodeDecryptionSecrets secrets,
         CancellationToken cancellationToken)
     {
         // Albums decrypt like folders; the album metadata (photo count, cover photo, last activity time)
         // comes from the link details and is layered onto an AlbumNode.
         var folderDto = new FolderDto { HashKey = albumDto.HashKey, ExtendedAttributes = albumDto.ExtendedAttributes };
 
-        var folderResult = await ConvertFolderMetadataAsync(client, volumeId, linkDetailsDto, folderDto, parentKey, cancellationToken)
+        var folderResult = await ConvertFolderMetadataAsync(client, volumeId, linkDetailsDto, folderDto, secrets, cancellationToken)
             .ConfigureAwait(false);
 
         var coverPhotoUid = albumDto.CoverLinkId is { } coverLinkId ? new NodeUid(volumeId, coverLinkId) : (NodeUid?)null;
@@ -198,14 +227,14 @@ internal static partial class DtoToMetadataConverter
 
     private static FileMetadataConversionResult BuildFileMetadata(
         LinkDetailsDto linkDetailsDto,
-        FileDecryptionResult decryptionResult,
+        DecryptedFile decryptedFile,
         Result<string, ProtonDriveError> nameResult,
-        PgpSessionKey? nameSessionKey,
         NodeUid uid,
         NodeUid? parentUid,
         LinkDto linkDto,
         FileDto fileDto,
         ActiveRevisionDto activeRevisionDto,
+        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
         ExtendedAttributes? extendedAttributes,
         Result<DateTimeOffset, ProtonDriveError>? modificationTimeResult,
         ReadOnlyCollection<ThumbnailHeader> thumbnails,
@@ -215,21 +244,10 @@ internal static partial class DtoToMetadataConverter
         Membership? membership)
     {
         var (nodeErrors, failedDecryptionFields) = CollectFileDecryptionFailures(
-            decryptionResult,
+            decryptedFile,
+            extendedAttributesResult,
             nameResult,
             modificationTimeResult);
-
-        var nodeAuthor = decryptionResult.Link.Passphrase.Merge(
-            x => decryptionResult.Link.NodeAuthorshipClaim.ToAuthorshipResult(x.AuthorshipVerificationFailure),
-            error => new SignatureVerificationError(decryptionResult.Link.NodeAuthorshipClaim.Author, "Passphrase decryption failed", error));
-
-        var nameAuthor = decryptionResult.Link.Name.Merge(
-            x => decryptionResult.Link.NameAuthorshipClaim.ToAuthorshipResult(x.AuthorshipVerificationFailure),
-            error => new SignatureVerificationError(decryptionResult.Link.NameAuthorshipClaim.Author, "Name decryption failed", error));
-
-        var contentAuthor = decryptionResult.ContentKey.Merge(
-            x => decryptionResult.ContentAuthorshipClaim.ToAuthorshipResult(x.AuthorshipVerificationFailure),
-            error => new SignatureVerificationError(decryptionResult.ContentAuthorshipClaim.Author, "Content key decryption failed", error));
 
         var activeRevision = new Revision
         {
@@ -242,11 +260,11 @@ internal static partial class DtoToMetadataConverter
             ClaimedDigests = new FileContentDigests
             {
                 Sha1 = extendedAttributes?.Common?.Digests?.Sha1,
-                Sha1Verified = decryptionResult.ExtendedAttributes.IsSuccess && (activeRevisionDto.ChecksumVerified ?? false),
+                Sha1Verified = extendedAttributesResult.IsSuccess && (activeRevisionDto.ChecksumVerified ?? false),
             },
             Thumbnails = thumbnails,
             ClaimedAdditionalMetadata = additionalMetadata,
-            ContentAuthor = contentAuthor,
+            ContentAuthor = decryptedFile.ContentAuthor,
         };
 
         var ownedBy = MapOwnedBy(linkDto.OwnedBy);
@@ -260,8 +278,8 @@ internal static partial class DtoToMetadataConverter
                 Uid = uid,
                 ParentUid = parentUid,
                 Name = nameResult,
-                NameAuthor = nameAuthor,
-                KeyAuthor = nodeAuthor,
+                NameAuthor = decryptedFile.Link.NameAuthor,
+                KeyAuthor = decryptedFile.Link.KeyAuthor,
                 CreationTime = linkDto.CreationTime,
                 TrashTime = linkDto.TrashTime,
                 MediaType = fileDto.MediaType,
@@ -285,8 +303,8 @@ internal static partial class DtoToMetadataConverter
                 Uid = uid,
                 ParentUid = parentUid,
                 Name = nameResult,
-                NameAuthor = nameAuthor,
-                KeyAuthor = nodeAuthor,
+                NameAuthor = decryptedFile.Link.NameAuthor,
+                KeyAuthor = decryptedFile.Link.KeyAuthor,
                 CreationTime = linkDto.CreationTime,
                 TrashTime = linkDto.TrashTime,
                 MediaType = fileDto.MediaType,
@@ -301,81 +319,30 @@ internal static partial class DtoToMetadataConverter
                 Errors = nodeErrors,
             };
 
-        var operationData = new FileOperationData
-        {
-            ParentUid = parentUid,
-            Key = decryptionResult.Link.NodeKey.Merge(x => (PgpPrivateKey?)x, _ => null),
-            PassphraseSessionKey = decryptionResult.Link.Passphrase.Merge(x => (PgpSessionKey?)x.SessionKey, _ => null),
-            NameSessionKey = nameSessionKey,
-            ContentKey = decryptionResult.ContentKey.Merge(x => (PgpSessionKey?)x.Data, _ => null),
-            PassphraseForAnonymousMove = decryptionResult.Link.Passphrase.Merge(
-                x => decryptionResult.Link.NodeAuthorshipClaim.Author == Author.Anonymous ? (ReadOnlyMemory<byte>?)x.Data : null,
-                _ => null),
-        };
-
         return new FileMetadataConversionResult(
-            new FileMetadata(node, operationData, membershipDto?.ShareId, linkDto.NameHashDigest),
+            new FileMetadata(node, decryptedFile.Secrets, membershipDto?.ShareId, linkDto.NameHashDigest),
             failedDecryptionFields);
     }
 
     private static (List<ProtonDriveError> NodeErrors, Dictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields) CollectFileDecryptionFailures(
-        FileDecryptionResult decryptionResult,
+        DecryptedFile decryptedFile,
+        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
         Result<string, ProtonDriveError> nameResult,
         Result<DateTimeOffset, ProtonDriveError>? modificationTimeResult)
     {
-        Dictionary<EncryptedField, ProtonDriveError> failedDecryptionFields = [];
-        List<ProtonDriveError> nodeErrors = [];
-
-        if (decryptionResult.Link.Passphrase.TryGetError(out var passphraseError))
-        {
-            nodeErrors.Add(passphraseError);
-
-            if (passphraseError is DecryptionError)
-            {
-                failedDecryptionFields.Add(EncryptedField.NodeKey, passphraseError);
-            }
-        }
-        else if (decryptionResult.Link.NodeKey.TryGetError(out var nodeKeyError))
-        {
-            nodeErrors.Add(nodeKeyError);
-
-            if (nodeKeyError is DecryptionError)
-            {
-                failedDecryptionFields.Add(EncryptedField.NodeKey, nodeKeyError);
-            }
-        }
-        else if (decryptionResult.ContentKey.TryGetError(out var contentKeyError))
-        {
-            failedDecryptionFields.Add(EncryptedField.NodeContentKey, contentKeyError);
-        }
-
-        if (nameResult.TryGetError(out var nameError))
-        {
-            failedDecryptionFields.Add(EncryptedField.NodeName, nameError);
-        }
-
-        if (modificationTimeResult?.TryGetError(out var modificationTimeError) == true)
-        {
-            nodeErrors.Add(new ExtendedAttributesDeserializationError("Could not read item's modification time", modificationTimeError));
-        }
-
-        if (decryptionResult.ExtendedAttributes.TryGetError(out var extendedAttributesError))
-        {
-            nodeErrors.Add(extendedAttributesError);
-
-            if (extendedAttributesError is DecryptionError)
-            {
-                failedDecryptionFields.Add(EncryptedField.NodeExtendedAttributes, extendedAttributesError);
-            }
-        }
-
-        return (nodeErrors, failedDecryptionFields);
+        return CollectDecryptionFailures(
+            decryptedFile.Link.KeyDecryptionError,
+            decryptedFile.ContentKeyDecryptionError,
+            EncryptedField.NodeContentKey,
+            extendedAttributesResult,
+            nameResult,
+            modificationTimeResult);
     }
 
     private static FolderMetadataConversionResult BuildFolderMetadata(
-        FolderDecryptionResult decryptionResult,
+        DecryptedFolder decryptedFolder,
         Result<string, ProtonDriveError> nameResult,
-        PgpSessionKey? nameSessionKey,
+        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
         NodeUid uid,
         NodeUid? parentUid,
         LinkDto linkDto,
@@ -384,29 +351,15 @@ internal static partial class DtoToMetadataConverter
         MemberRole directRole,
         Membership? membership)
     {
-        var (nodeErrors, failedDecryptionFields) = CollectFolderDecryptionFailures(decryptionResult, nameResult);
-
-        var nodeAuthorFromPassphrase = decryptionResult.Link.Passphrase.Merge(
-            x => decryptionResult.Link.NodeAuthorshipClaim.ToAuthorshipResult(x.AuthorshipVerificationFailure),
-            _ => new SignatureVerificationError(decryptionResult.Link.NodeAuthorshipClaim.Author, "Passphrase decryption failed"));
-
-        var nodeAuthorFromHashKey = decryptionResult.HashKey.Merge(
-            x => decryptionResult.Link.NodeAuthorshipClaim.ToAuthorshipResult(x.AuthorshipVerificationFailure),
-            _ => new SignatureVerificationError(decryptionResult.Link.NodeAuthorshipClaim.Author, "Hash key decryption failed"));
-
-        var nodeAuthor = nodeAuthorFromHashKey.IsFailure ? nodeAuthorFromHashKey : nodeAuthorFromPassphrase;
-
-        var nameAuthor = decryptionResult.Link.Name.Merge(
-            x => decryptionResult.Link.NameAuthorshipClaim.ToAuthorshipResult(x.AuthorshipVerificationFailure),
-            _ => new SignatureVerificationError(decryptionResult.Link.NameAuthorshipClaim.Author, "Name decryption failed"));
+        var (nodeErrors, failedDecryptionFields) = CollectFolderDecryptionFailures(decryptedFolder, extendedAttributesResult, nameResult);
 
         var node = new FolderNode
         {
             Uid = uid,
             ParentUid = parentUid,
             Name = nameResult,
-            NameAuthor = nameAuthor,
-            KeyAuthor = nodeAuthor,
+            NameAuthor = decryptedFolder.Link.NameAuthor,
+            KeyAuthor = decryptedFolder.Link.KeyAuthor,
             CreationTime = linkDto.CreationTime,
             TrashTime = linkDto.TrashTime,
             OwnedBy = MapOwnedBy(linkDto.OwnedBy),
@@ -418,64 +371,78 @@ internal static partial class DtoToMetadataConverter
             Errors = nodeErrors,
         };
 
-        var operationData = new FolderOperationData
-        {
-            ParentUid = parentUid,
-            Key = decryptionResult.Link.NodeKey.Merge(x => (PgpPrivateKey?)x, _ => null),
-            PassphraseSessionKey = decryptionResult.Link.Passphrase.Merge(x => (PgpSessionKey?)x.SessionKey, _ => null),
-            NameSessionKey = nameSessionKey,
-            HashKey = decryptionResult.HashKey.Merge(x => (ReadOnlyMemory<byte>?)x.Data, _ => null),
-            PassphraseForAnonymousMove = decryptionResult.Link.Passphrase.Merge(
-                x => decryptionResult.Link.NodeAuthorshipClaim.Author == Author.Anonymous ? (ReadOnlyMemory<byte>?)x.Data : null,
-                _ => null),
-        };
-
         return new FolderMetadataConversionResult(
-            new FolderMetadata(node, operationData, membershipDto?.ShareId, linkDto.NameHashDigest),
+            new FolderMetadata(node, decryptedFolder.Secrets, membershipDto?.ShareId, linkDto.NameHashDigest),
             failedDecryptionFields);
     }
 
     private static (List<ProtonDriveError> NodeErrors, Dictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields) CollectFolderDecryptionFailures(
-        FolderDecryptionResult decryptionResult,
+        DecryptedFolder decryptedFolder,
+        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
         Result<string, ProtonDriveError> nameResult)
+    {
+        return CollectDecryptionFailures(
+            decryptedFolder.Link.KeyDecryptionError,
+            decryptedFolder.HashKeyDecryptionError,
+            EncryptedField.NodeHashKey,
+            extendedAttributesResult,
+            nameResult,
+            modificationTimeResult: null);
+    }
+
+    // The same rule for every kind of node: the decryption error of the key, otherwise the decryption error of each part that depends on the
+    // key, then the errors of reading what was decrypted. Only decryption errors are recorded as decryption failures, for the key, the name and
+    // the parts that depend on the key; an invalid name and the reading errors are not.
+    private static (List<ProtonDriveError> NodeErrors, Dictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields) CollectDecryptionFailures(
+        DecryptionError? keyError,
+        DecryptionError? keyDependentPartError,
+        EncryptedField keyDependentPartField,
+        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
+        Result<string, ProtonDriveError> nameResult,
+        Result<DateTimeOffset, ProtonDriveError>? modificationTimeResult)
     {
         Dictionary<EncryptedField, ProtonDriveError> failedDecryptionFields = [];
         List<ProtonDriveError> nodeErrors = [];
-
-        if (decryptionResult.Link.Passphrase.TryGetError(out var passphraseError))
-        {
-            nodeErrors.Add(passphraseError);
-
-            if (passphraseError is DecryptionError)
-            {
-                failedDecryptionFields.Add(EncryptedField.NodeKey, passphraseError);
-            }
-        }
-        else if (decryptionResult.Link.NodeKey.TryGetError(out var nodeKeyError))
-        {
-            nodeErrors.Add(nodeKeyError);
-
-            if (nodeKeyError is DecryptionError)
-            {
-                failedDecryptionFields.Add(EncryptedField.NodeKey, nodeKeyError);
-            }
-        }
-        else if (decryptionResult.HashKey.TryGetError(out var hashKeyError))
-        {
-            nodeErrors.Add(hashKeyError);
-
-            failedDecryptionFields.Add(EncryptedField.NodeHashKey, hashKeyError);
-        }
 
         if (nameResult.TryGetError(out var nameError) && nameError is DecryptionError)
         {
             failedDecryptionFields.Add(EncryptedField.NodeName, nameError);
         }
 
+        if (keyError is not null)
+        {
+            // What depends on the key was not decrypted, and has no error of its own.
+            nodeErrors.Add(keyError);
+            failedDecryptionFields.Add(EncryptedField.NodeKey, keyError);
+
+            return (nodeErrors, failedDecryptionFields);
+        }
+
+        if (keyDependentPartError is not null)
+        {
+            nodeErrors.Add(keyDependentPartError);
+            failedDecryptionFields.Add(keyDependentPartField, keyDependentPartError);
+        }
+
+        if (extendedAttributesResult.TryGetError(out var extendedAttributesError))
+        {
+            nodeErrors.Add(extendedAttributesError);
+
+            if (extendedAttributesError is DecryptionError)
+            {
+                failedDecryptionFields.Add(EncryptedField.NodeExtendedAttributes, extendedAttributesError);
+            }
+        }
+
+        if (modificationTimeResult?.TryGetError(out var modificationTimeError) == true)
+        {
+            nodeErrors.Add(new ExtendedAttributesDeserializationError("Could not read item's modification time", modificationTimeError));
+        }
+
         return (nodeErrors, failedDecryptionFields);
     }
 
-    private static async Task<(MemberRole DirectRole, Membership? Membership)> BuildMembershipInfoAsync(
+    private static async Task<(MemberRole Role, MemberRole DirectRole)> GetRolesAsync(
         ProtonDriveClient client,
         VolumeId volumeId,
         ShareMembershipSummaryDto? membershipDto,
@@ -486,26 +453,31 @@ internal static partial class DtoToMetadataConverter
 
         var isOnOwnVolume = await VolumeOperations.IsOwnVolumeAsync(client, volumeId, cancellationToken).ConfigureAwait(false);
 
-        var directRole = isOnOwnVolume ? MemberRole.Admin : role;
+        return (role, isOnOwnVolume ? MemberRole.Admin : role);
+    }
 
-        Membership? membership = null;
-        if (membershipDto is not null)
+    private static Membership? BuildMembership(
+        MemberRole role,
+        ShareMembershipSummaryDto? membershipDto,
+        Result<Author, SignatureVerificationError>? invitationAuthor)
+    {
+        if (membershipDto is null)
         {
-            var inviterClaim = await AuthorshipClaim.CreateAsync(client.Account, membershipDto.InviterEmailAddress, cancellationToken).ConfigureAwait(false);
-            var verificationFailure = NodeCrypto.VerifyMembershipInviter(
-                membershipDto.MemberSharePassphraseKeyPacket,
-                membershipDto.InviterSharePassphraseKeyPacketSignature,
-                inviterClaim);
-
-            membership = new Membership
-            {
-                Role = role,
-                InviteTime = membershipDto.InviteTime,
-                SharedBy = inviterClaim.ToAuthorshipResult(verificationFailure),
-            };
+            return null;
         }
 
-        return (directRole, membership);
+        // The decryption verifies the inviter of every membership that it is given.
+        if (invitationAuthor is not { } sharedBy)
+        {
+            throw new InvalidOperationException("The decryption did not verify the inviter of the membership");
+        }
+
+        return new Membership
+        {
+            Role = role,
+            InviteTime = membershipDto.InviteTime,
+            SharedBy = sharedBy,
+        };
     }
 
     private static MemberRole MapMemberRole(ILogger logger, ShareMemberPermissions? permissions)

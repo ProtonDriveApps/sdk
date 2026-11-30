@@ -384,6 +384,19 @@ message FolderNode {
 message SignatureVerificationError {
     Author claimed_author = 1; // optional - preserves error context
     string message = 2; // optional
+    SignatureVerificationFailureReason reason = 3; // optional - unspecified when the error has no reason
+}
+
+// Why the author of some data could not be verified. The number of a value is also the secondary code of the data integrity error
+// of a download whose manifest could not be verified.
+enum SignatureVerificationFailureReason {
+    SIGNATURE_VERIFICATION_FAILURE_REASON_UNSPECIFIED = 0;
+    SIGNATURE_VERIFICATION_FAILURE_REASON_NOT_SIGNED = 1;
+    SIGNATURE_VERIFICATION_FAILURE_REASON_VERIFICATION_KEYS_UNAVAILABLE = 2;
+    SIGNATURE_VERIFICATION_FAILURE_REASON_NO_VERIFICATION_KEYS = 3;
+    SIGNATURE_VERIFICATION_FAILURE_REASON_INVALID_SIGNATURE = 4;
+    SIGNATURE_VERIFICATION_FAILURE_REASON_VERIFICATION_ERROR = 5;
+    SIGNATURE_VERIFICATION_FAILURE_REASON_DECRYPTION_FAILED = 6;
 }
 
 message AuthorResult {

@@ -6,7 +6,7 @@ namespace Proton.Drive.Sdk.Nodes;
 
 internal interface INodeProvider
 {
-    IAsyncEnumerable<(T Item, Result<NodeOperationData, Exception> Result)> EnumerateNodeOperationDataAsync<T>(
+    IAsyncEnumerable<(T Item, Result<FileOrFolderSecrets, Exception> Result)> EnumerateNodeSecretsAsync<T>(
         VolumeId volumeId,
         IEnumerable<(T Item, LinkId LinkId)> itemLinkIdPairs,
         CancellationToken cancellationToken);

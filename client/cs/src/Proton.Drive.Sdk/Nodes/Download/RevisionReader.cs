@@ -1,8 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
-using Microsoft.IO;
-using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
+using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Http;
 using Proton.Drive.Sdk.IO;
 using Proton.Sdk.Api;
@@ -20,7 +19,7 @@ internal sealed partial class RevisionReader
     private readonly int _blockPageSize;
     private readonly ILogger _logger;
 
-    internal RevisionReader(
+    public RevisionReader(
         ProtonDriveClient client,
         DownloadState state,
         int blockPageSize = DefaultBlockPageSize)
@@ -35,45 +34,21 @@ internal sealed partial class RevisionReader
     {
         try
         {
-            var revisionDto = _state.RevisionDto;
-            var downloadedBlockDigests = _state.GetDownloadedBlockDigests();
+            await DownloadBlocks(
+                contentOutputStream,
+                downloaded => onProgress(downloaded, _state.ClaimedSize),
+                cancellationToken).ConfigureAwait(false);
 
-            var manifestStream = ProtonDriveClient.MemoryStreamManager.GetStream();
+            var manifestFailureReason = await VerifyManifestAsync(cancellationToken).ConfigureAwait(false);
 
-            await using (manifestStream)
+            if (manifestFailureReason is { } reason)
             {
-                if (revisionDto.Thumbnails is { } thumbnails)
-                {
-                    foreach (var sha256Digest in thumbnails.OrderBy(t => t.Type).Select(x => x.HashDigest))
-                    {
-                        manifestStream.Write(sha256Digest.Span);
-                    }
-                }
+                LogFailedManifestVerification(_state.Uid, reason);
 
-                foreach (var digest in downloadedBlockDigests)
-                {
-                    manifestStream.Write(digest.Span);
-                }
-
-                await DownloadBlocks(
-                    contentOutputStream,
-                    downloaded => onProgress(downloaded, _state.ClaimedSize),
-                    manifestStream,
-                    cancellationToken).ConfigureAwait(false);
-
-                manifestStream.Seek(0, SeekOrigin.Begin);
-
-                var manifestVerificationStatus = await VerifyManifestAsync(manifestStream, cancellationToken).ConfigureAwait(false);
-
-                if (manifestVerificationStatus is not PgpVerificationStatus.Ok)
-                {
-                    LogFailedManifestVerification(_state.Uid, manifestVerificationStatus);
-
-                    throw new CompletedDownloadManifestVerificationException("Cannot verify the author uploaded this file");
-                }
-
-                _state.SetIsCompleted();
+                throw new CompletedDownloadManifestVerificationException(reason);
             }
+
+            _state.SetIsCompleted();
         }
         catch (Exception ex) when (!IsResumableError(ex))
         {
@@ -93,7 +68,6 @@ internal sealed partial class RevisionReader
     private async ValueTask DownloadBlocks(
         Stream contentOutputStream,
         Action<long> onProgress,
-        RecyclableMemoryStream manifestStream,
         CancellationToken cancellationToken)
     {
         var startBlockIndex = _state.GetNextBlockIndexToDownload();
@@ -112,7 +86,7 @@ internal sealed partial class RevisionReader
                     {
                         if (downloadTasks.Count > 0)
                         {
-                            await WriteNextBlockToOutputAsync(downloadTasks, contentOutputStream, manifestStream, onProgress, cancellationToken)
+                            await WriteNextBlockToOutputAsync(downloadTasks, contentOutputStream, onProgress, cancellationToken)
                                 .ConfigureAwait(false);
                         }
 
@@ -131,7 +105,7 @@ internal sealed partial class RevisionReader
 
             while (downloadTasks.Count > 0)
             {
-                await WriteNextBlockToOutputAsync(downloadTasks, contentOutputStream, manifestStream, onProgress, cancellationToken)
+                await WriteNextBlockToOutputAsync(downloadTasks, contentOutputStream, onProgress, cancellationToken)
                     .ConfigureAwait(false);
             }
         }
@@ -176,7 +150,6 @@ internal sealed partial class RevisionReader
     private async Task WriteNextBlockToOutputAsync(
         Queue<Task<BlockDownloadResult>> downloadTasks,
         Stream outputStream,
-        Stream manifestStream,
         Action<long> onProgress,
         CancellationToken cancellationToken)
     {
@@ -216,7 +189,6 @@ internal sealed partial class RevisionReader
 
                     _state.AddNumberOfBytesWritten(plaintextStream.Length);
                     _state.AddDownloadedBlockDigest(blockDigest);
-                    manifestStream.Write(blockDigest.Span);
 
                     _client.DownloadQueue.DecreaseFileRemainingBlockCount(_state.QueueToken, 1);
 
@@ -264,7 +236,7 @@ internal sealed partial class RevisionReader
                 block.Index,
                 block.BareUrl,
                 block.Token,
-                _state.ContentKey,
+                encryptedBlock => _client.Cryptography.Revision.DecryptBlock(_state.Secrets, encryptedBlock),
                 blockOutputStream,
                 ct => GetBlockTransferTargetAsync(block.Index, ct),
                 cancellationToken).ConfigureAwait(false);
@@ -390,32 +362,36 @@ internal sealed partial class RevisionReader
         }
     }
 
-    private async Task<PgpVerificationStatus> VerifyManifestAsync(Stream manifestStream, CancellationToken cancellationToken)
+    private async Task<SignatureVerificationFailureReason?> VerifyManifestAsync(CancellationToken cancellationToken)
     {
-        if (_state.RevisionDto.ManifestSignature is not { } manifestSignature)
+        var revisionDto = _state.RevisionDto;
+
+        // Only a revision whose manifest is signed has a signer to get the keys of.
+        var signerKeys = revisionDto.ManifestSignature is not null
+            ? await _client.AccountKeyProvider.GetAuthorKeysAsync(revisionDto.SignatureEmailAddress, cancellationToken).ConfigureAwait(false)
+            : (AuthorKeys?)null;
+
+        var digests = new List<ReadOnlyMemory<byte>>();
+
+        if (revisionDto.Thumbnails is { } thumbnails)
         {
-            return PgpVerificationStatus.NotSigned;
+            digests.AddRange(thumbnails.OrderBy(t => t.Type).Select(x => x.HashDigest));
         }
 
-        var verificationKeys = string.IsNullOrEmpty(_state.RevisionDto.SignatureEmailAddress)
-            ? [_state.NodeKey.ToPublic()]
-            : await _client.Account.GetAddressPublicKeysAsync(_state.RevisionDto.SignatureEmailAddress, cancellationToken).ConfigureAwait(false);
+        digests.AddRange(_state.GetDownloadedBlockDigests());
 
-        if (verificationKeys.Count == 0)
-        {
-            return PgpVerificationStatus.NoVerifier;
-        }
-
-        var verificationResult = new PgpKeyRing(verificationKeys).Verify(manifestStream, manifestSignature.Unarmored.Span);
-
-        return verificationResult.Status;
+        return _client.Cryptography.Revision.VerifyRevisionManifest(
+            _state.Secrets,
+            digests.ToArray(),
+            revisionDto.ManifestSignature,
+            signerKeys);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Missing block #{BlockIndex} on revision \"{RevisionUid}\"")]
     private partial void LogMissingBlock(int blockIndex, RevisionUid revisionUid);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Manifest verification failed for revision \"{RevisionUid}\": {VerificationStatus}")]
-    private partial void LogFailedManifestVerification(RevisionUid revisionUid, PgpVerificationStatus verificationStatus);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Manifest verification failed for revision \"{RevisionUid}\": {Reason}")]
+    private partial void LogFailedManifestVerification(RevisionUid revisionUid, SignatureVerificationFailureReason reason);
 
     private readonly record struct BlockDownloadResult(Stream Stream, ReadOnlyMemory<byte> Sha256Digest);
 }

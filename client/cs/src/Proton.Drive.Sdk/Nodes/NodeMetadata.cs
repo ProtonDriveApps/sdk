@@ -1,62 +1,92 @@
 using System.Diagnostics.CodeAnalysis;
 using Proton.Drive.Sdk.Api.Shares;
+using Proton.Drive.Sdk.Cryptography;
 
 namespace Proton.Drive.Sdk.Nodes;
 
 internal readonly struct NodeMetadata
 {
-    private readonly Either<(FileNode Node, FileOperationData OperationData), (FolderNode Node, FolderOperationData OperationData)> _nodeAndOperationData;
+    private readonly Either<(FileNode Node, FileSecrets Secrets), (FolderNode Node, FolderSecrets Secrets)> _nodeAndSecrets;
 
-    public NodeMetadata(FileNode node, FileOperationData operationData, ShareId? membershipShareId, ReadOnlyMemory<byte> nameHashDigest)
+    public NodeMetadata(FileNode node, FileSecrets secrets, ShareId? membershipShareId, ReadOnlyMemory<byte> nameHashDigest)
     {
-        _nodeAndOperationData = (node, operationData);
+        _nodeAndSecrets = (node, secrets);
         MembershipShareId = membershipShareId;
         NameHashDigest = nameHashDigest;
     }
 
-    public NodeMetadata(FolderNode node, FolderOperationData operationData, ShareId? membershipShareId, ReadOnlyMemory<byte> nameHashDigest)
+    public NodeMetadata(FolderNode node, FolderSecrets secrets, ShareId? membershipShareId, ReadOnlyMemory<byte> nameHashDigest)
     {
-        _nodeAndOperationData = (node, operationData);
+        _nodeAndSecrets = (node, secrets);
         MembershipShareId = membershipShareId;
         NameHashDigest = nameHashDigest;
     }
 
     public Node Node
-        => _nodeAndOperationData.TryGetFirstElseSecond(out var file, out var folder) ? file.Node : folder.Node;
+    {
+        get
+        {
+            return _nodeAndSecrets.TryGetFirstElseSecond(out var file, out var folder) ? file.Node : folder.Node;
+        }
+    }
 
-    public NodeOperationData OperationData
-        => _nodeAndOperationData.TryGetFirstElseSecond(out var file, out var folder) ? file.OperationData : folder.OperationData;
+    /// <summary>
+    /// The secrets of the node and the identifier of its parent.
+    /// </summary>
+    public FileOrFolderSecrets Secrets
+    {
+        get
+        {
+            Either<FileSecrets, FolderSecrets> fileOrFolder = _nodeAndSecrets.TryGetFirstElseSecond(out var file, out var folder)
+                ? file.Secrets
+                : folder.Secrets;
+
+            return new FileOrFolderSecrets(ParentUid, fileOrFolder);
+        }
+    }
+
+    public NodeUid? ParentUid
+    {
+        get
+        {
+            return Node.ParentUid;
+        }
+    }
 
     public ShareId? MembershipShareId { get; }
     public ReadOnlyMemory<byte> NameHashDigest { get; }
 
-    public static NodeMetadata FromFile(FileMetadata m) => new(m.Node, m.OperationData, m.MembershipShareId, m.NameHashDigest);
-    public static NodeMetadata FromFolder(FolderMetadata m) => new(m.Node, m.OperationData, m.MembershipShareId, m.NameHashDigest);
+    public static NodeMetadata FromFile(FileMetadata m) => new(m.Node, m.Secrets, m.MembershipShareId, m.NameHashDigest);
+    public static NodeMetadata FromFolder(FolderMetadata m) => new(m.Node, m.Secrets, m.MembershipShareId, m.NameHashDigest);
 
     public bool TryGetFileElseFolder(
         [MaybeNullWhen(false)] out FileNode fileNode,
-        [MaybeNullWhen(false)] out FileOperationData fileOperationData,
+        out FileSecrets fileSecrets,
         [MaybeNullWhen(true)] out FolderNode folderNode,
-        [MaybeNullWhen(true)] out FolderOperationData folderOperationData)
+        out FolderSecrets folderSecrets)
     {
-        if (!_nodeAndOperationData.TryGetFirstElseSecond(out var file, out var folder))
+        if (!_nodeAndSecrets.TryGetFirstElseSecond(out var file, out var folder))
         {
-            (folderNode, folderOperationData) = folder;
+            (folderNode, folderSecrets) = folder;
             fileNode = null;
-            fileOperationData = null;
+
+            // The secrets of the branch that is not taken are never used.
+            fileSecrets = default;
             return false;
         }
 
-        (fileNode, fileOperationData) = file;
+        (fileNode, fileSecrets) = file;
         folderNode = null;
-        folderOperationData = null;
+
+        // The secrets of the branch that is not taken are never used.
+        folderSecrets = default;
         return true;
     }
 
-    public void Deconstruct(out Node node, out NodeOperationData operationData, out ShareId? membershipShareId, out ReadOnlyMemory<byte> nameHashDigest)
+    public void Deconstruct(out Node node, out FileOrFolderSecrets secrets, out ShareId? membershipShareId, out ReadOnlyMemory<byte> nameHashDigest)
     {
         node = Node;
-        operationData = OperationData;
+        secrets = Secrets;
         membershipShareId = MembershipShareId;
         nameHashDigest = NameHashDigest;
     }
