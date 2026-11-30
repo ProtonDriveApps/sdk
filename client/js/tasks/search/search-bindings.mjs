@@ -24,7 +24,7 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceDir = path.resolve(__dirname, '../../../..');
 const crateDir = path.join(workspaceDir, 'incubating/search/proton-drive-sdk-search');
-const cryptoCrateDir = path.join(workspaceDir, 'incubating/crypto_v2/proton-drive-crypto');
+const cryptoCrateDir = path.join(workspaceDir, 'incubating/crypto/proton-drive-crypto');
 const vendorDir = path.resolve(__dirname, '../../src/search/vendor');
 const runtimeDir = path.resolve(__dirname, '../../node_modules/@boltffi/runtime');
 
