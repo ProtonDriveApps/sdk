@@ -14,6 +14,21 @@
       "Cannot share root folder": [
         "Não é possível partilhar a pasta principal."
       ],
+      "Cannot verify the author of this file": [
+        "Não é possível verificar o autor deste ficheiro"
+      ],
+      "Copying item to a non-folder is not allowed": [
+        "Não é permitido copiar o item para um destino que não seja uma pasta"
+      ],
+      "Could not load sharing details": [
+        "Não foi possível carregar os detalhes de partilha"
+      ],
+      "Could not unlock the parent folder": [
+        "Não foi possível desbloquear a pasta fonte"
+      ],
+      "Could not unlock this item": [
+        "Não fo possível desbloquear este item"
+      ],
       "Creating files in non-folders is not allowed": [
         "Não é permitido criar ficheiros em itens que não sejam pastas."
       ],
@@ -47,6 +62,12 @@
       "File download failed due to empty response": [
         "Erro na transferência do ficheiro devido a uma resposta vazia"
       ],
+      "File has no revision": [
+        "O ficheiro não tem revisão"
+      ],
+      "Image preview not found": [
+        "Pré-visualização não encontrada"
+      ],
       "Invalid URL": [
         "URL inválido"
       ],
@@ -58,6 +79,9 @@
       ],
       "Legacy public link cannot be updated. Please re-create a new public link.": [
         "Não é possível atualizar a ligação pública antiga. Cria uma nova ligação pública."
+      ],
+      "Missing inviter email": [
+        "Falta o ''e-mail'' de quem convidou"
       ],
       "Missing signature": [
         "Assinatura em falta"
@@ -81,8 +105,23 @@
       "Name must not be empty": [
         "O nome não pode estar vazio."
       ],
+      "No file data was received. Please try again.": [
+        "Não foram recebidos os dados do ficheiro. Por favor, tente novamente."
+      ],
       "Operation aborted": [
         "Operação cancelada"
+      ],
+      "Operation failed, try again later": [
+        "Operação falhou, tente novamente mais tarde"
+      ],
+      "Part of the file appears to be corrupted": [
+        "Parte do ficheiro parece ester corrompida"
+      ],
+      "Photo is already in the target album": [
+        "A fotografia já está no álbum de destino"
+      ],
+      "Photo not found": [
+        "Fotografia não encontrada"
       ],
       "Renaming root item is not allowed": [
         "Não é permitido alterar o nome do item principal."
@@ -90,17 +129,41 @@
       "Request aborted": [
         "Solicitação cancelada"
       ],
+      "Signature is missing": [
+        "A assinatura está em falta"
+      ],
       "Signature verification failed": [
         "Erro ao verificar a assinatura"
       ],
       "Signature verification for ${ signatureType } failed": [
         "Erro na verificação de assinatura para ${ signatureType }"
       ],
+      "Some file parts failed to upload. Please try again.": [
+        "Não foi possível enviar algumas partes do ficheiro. Por favor, tente novamente."
+      ],
       "Something went wrong": [
         "Ocorreu um erro."
       ],
       "Something went wrong. Please try again.": [
         "Ocorreu um erro. Tente novamente mais tarde."
+      ],
+      "The uploaded file does not match the original. Please try again.": [
+        "O ficheiro enviado não corresponde ao original. Por favor, tente novamente."
+      ],
+      "This file has missing crypto material": [
+        "Este ficheiro tem material de criptomoeda em falta"
+      ],
+      "This file has no version available to download": [
+        "O ficheiro não tem versão disponível para transferir"
+      ],
+      "This file version could not be uploaded": [
+        "Não foi possível enviar esta versão do ficheiro"
+      ],
+      "This item is no longer shared": [
+        "Este item já não é partilhado"
+      ],
+      "This item is not shared": [
+        "Este item não é partilhado"
       ],
       "Too many server errors, please try again later": [
         "Demasiados erros do servidor. Tente novamente mais tarde."
@@ -116,6 +179,12 @@
       ],
       "Verification keys for ${ signatureType } are not available": [
         "As chaves de verificação para ${ signatureType } não estão disponíveis."
+      ],
+      "You can update a public link for your own files only": [
+        "Pode atualizar uma hiperligação pública apenas para os seus próprios ficheiros "
+      ],
+      "You do not have access to this item": [
+        "Não tem acesso a este item"
       ]
     },
     "Property": {
