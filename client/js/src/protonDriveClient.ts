@@ -871,12 +871,19 @@ export class ProtonDriveClient {
      *
      * The output is not sorted and the order of the invitations is not guaranteed.
      *
+     * When `nodeUid` is provided, only the invitations that grant access to
+     * that node are returned: invitations to the node itself or to any of its
+     * parent folders. The `node` of each invitation is the shared node, which
+     * can be a parent folder of the requested node.
+     *
+     * @param nodeUid - Node entity or its UID string to filter the invitations by.
      * @param signal - Signal to abort the operation.
      * @returns An async generator of the invitations.
      */
-    async *iterateInvitations(signal?: AbortSignal): AsyncGenerator<ProtonInvitationWithNode> {
-        this.logger.info('Iterating invitations');
-        yield* this.sharing.access.iterateInvitations(signal);
+    async *iterateInvitations(nodeUid?: NodeOrUid, signal?: AbortSignal): AsyncGenerator<ProtonInvitationWithNode> {
+        const uid = nodeUid !== undefined ? getUid(nodeUid) : undefined;
+        this.logger.info(uid ? `Iterating invitations for ${uid}` : 'Iterating invitations');
+        yield* this.sharing.access.iterateInvitations(uid, signal);
     }
 
     /**

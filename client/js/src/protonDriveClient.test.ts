@@ -89,4 +89,52 @@ describe('ProtonDriveClient', () => {
             expect(searchServiceProvider.start).toHaveBeenCalledTimes(1);
         });
     });
+
+    describe('iterateInvitations', () => {
+        let client: ProtonDriveClient;
+        let iterateInvitations: jest.SpyInstance;
+
+        beforeEach(() => {
+            client = new ProtonDriveClient({
+                // @ts-expect-error No need to implement all methods for mocking
+                httpClient: {},
+                entitiesCache: new MemoryCache(),
+                cryptoCache: new MemoryCache(),
+                // @ts-expect-error No need to implement all methods for mocking
+                account: {},
+                // @ts-expect-error No need to implement all methods for mocking
+                openPGPCryptoModule: {},
+                // @ts-expect-error No need to implement all methods for mocking
+                srpModule: {},
+                telemetry: getMockTelemetry(),
+            });
+            iterateInvitations = jest
+                .spyOn(client['sharing'].access, 'iterateInvitations')
+                .mockImplementation(async function* () {});
+        });
+
+        it('filters by the UID of the given node entity', async () => {
+            // Arrange
+            const signal = new AbortController().signal;
+            const node = { uid: 'volumeId~nodeId' };
+
+            // Act
+            // @ts-expect-error No need to implement all fields for mocking
+            await Array.fromAsync(client.iterateInvitations(node, signal));
+
+            // Assert
+            expect(iterateInvitations).toHaveBeenCalledWith('volumeId~nodeId', signal);
+        });
+
+        it('does not filter without a node', async () => {
+            // Arrange
+            const signal = new AbortController().signal;
+
+            // Act
+            await Array.fromAsync(client.iterateInvitations(undefined, signal));
+
+            // Assert
+            expect(iterateInvitations).toHaveBeenCalledWith(undefined, signal);
+        });
+    });
 });

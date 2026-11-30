@@ -43,6 +43,9 @@ type GetSharedAlbumsResponse =
 type GetInvitationsResponse =
     drivePaths['/drive/v2/shares/invitations']['get']['responses']['200']['content']['application/json'];
 
+type GetUserLinkAccessResponse =
+    drivePaths['/drive/v2/user-link-access']['get']['responses']['200']['content']['application/json'];
+
 type GetInvitationDetailsResponse =
     drivePaths['/drive/v2/shares/invitations/{invitationID}']['get']['responses']['200']['content']['application/json'];
 
@@ -242,16 +245,10 @@ export class SharingAPIService {
                 signal,
             );
             for (const invitation of response.Invitations) {
-                const invitationUid = makeInvitationUid(invitation.ShareID, invitation.InvitationID);
-
-                if (!this.shareTargetTypes.includes(invitation.ShareTargetType)) {
-                    this.logger.warn(
-                        `Unsupported share target type ${invitation.ShareTargetType} for invitation ${invitationUid}`,
-                    );
-                    continue;
+                const invitationUid = this.getSupportedInvitationUid(invitation);
+                if (invitationUid) {
+                    yield invitationUid;
                 }
-
-                yield invitationUid;
             }
 
             if (!response.More || !response.AnchorID) {
@@ -259,6 +256,47 @@ export class SharingAPIService {
             }
             anchor = response.AnchorID;
         }
+    }
+
+    /**
+     * Iterates the pending invitations of the current user that grant access
+     * to the given node, either directly or via one of its ancestors.
+     *
+     * Unlike `iterateInvitationUids`, the API does not filter by share target
+     * type, so it is filtered here.
+     */
+    async *iterateNodeInvitationUids(nodeUid: string, signal?: AbortSignal): AsyncGenerator<string> {
+        const { volumeId, nodeId } = splitNodeUid(nodeUid);
+        const params = new URLSearchParams({ VolumeID: volumeId, LinkID: nodeId });
+        const response = await this.apiService.get<GetUserLinkAccessResponse>(
+            `drive/v2/user-link-access?${params.toString()}`,
+            signal,
+        );
+        for (const invitation of response.Invitations || []) {
+            const invitationUid = this.getSupportedInvitationUid(invitation);
+            if (invitationUid) {
+                yield invitationUid;
+            }
+        }
+    }
+
+    /**
+     * Returns the invitation UID, or undefined when the share target type of
+     * the invitation is not supported by the client.
+     */
+    private getSupportedInvitationUid(invitation: {
+        ShareID: string;
+        InvitationID: string;
+        ShareTargetType: ShareTargetType;
+    }): string | undefined {
+        const invitationUid = makeInvitationUid(invitation.ShareID, invitation.InvitationID);
+        if (!this.shareTargetTypes.includes(invitation.ShareTargetType)) {
+            this.logger.warn(
+                `Unsupported share target type ${invitation.ShareTargetType} for invitation ${invitationUid}`,
+            );
+            return undefined;
+        }
+        return invitationUid;
     }
 
     async getInvitation(invitationUid: string): Promise<EncryptedInvitationWithNode> {

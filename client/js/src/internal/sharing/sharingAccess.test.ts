@@ -45,6 +45,9 @@ describe('SharingAccess', () => {
             iterateInvitationUids: jest.fn().mockImplementation(async function* () {
                 yield 'invitationUid';
             }),
+            iterateNodeInvitationUids: jest.fn().mockImplementation(async function* () {
+                yield 'nodeInvitationUid';
+            }),
             getInvitation: jest.fn().mockResolvedValue({
                 uid: 'invitationUid',
                 node: { uid: 'volumeId~nodeUid' },
@@ -235,6 +238,41 @@ describe('SharingAccess', () => {
                 inviteeEmail: 'invitee-email',
                 role: MemberRole.Viewer,
             });
+        });
+
+        it('should load invitations from the node endpoint when a node is given', async () => {
+            // Arrange
+            const signal = new AbortController().signal;
+
+            // Act
+            const result = await Array.fromAsync(sharingAccess.iterateInvitations('volumeId~nodeUid', signal));
+
+            // Assert
+            expect(result).toHaveLength(1);
+            expect(apiService.iterateNodeInvitationUids).toHaveBeenCalledWith('volumeId~nodeUid', signal);
+            expect(apiService.iterateInvitationUids).not.toHaveBeenCalled();
+            expect(apiService.getInvitation).toHaveBeenCalledWith('nodeInvitationUid');
+        });
+
+        it('should pass the signal to the listing of all invitations when no node is given', async () => {
+            // Arrange
+            const signal = new AbortController().signal;
+
+            // Act
+            await Array.fromAsync(sharingAccess.iterateInvitations(undefined, signal));
+
+            // Assert
+            expect(apiService.iterateInvitationUids).toHaveBeenCalledWith(signal);
+            expect(apiService.iterateNodeInvitationUids).not.toHaveBeenCalled();
+        });
+
+        it('should not iterate all invitations when the given node UID is empty', async () => {
+            // Act
+            await Array.fromAsync(sharingAccess.iterateInvitations(''));
+
+            // Assert
+            expect(apiService.iterateNodeInvitationUids).toHaveBeenCalledWith('', undefined);
+            expect(apiService.iterateInvitationUids).not.toHaveBeenCalled();
         });
 
         it('should yield decryptable invitations before throwing error', async () => {

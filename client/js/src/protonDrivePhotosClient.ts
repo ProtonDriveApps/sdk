@@ -470,7 +470,7 @@ export class ProtonDrivePhotosClient {
      */
     async *iterateInvitations(signal?: AbortSignal): AsyncGenerator<ProtonInvitationWithNode> {
         this.logger.info('Iterating invitations');
-        yield* this.sharing.access.iterateInvitations(signal);
+        yield* this.sharing.access.iterateInvitations(undefined, signal);
     }
 
     /**

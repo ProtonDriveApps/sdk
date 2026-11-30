@@ -144,9 +144,14 @@ export class SharingAccess {
         }
     }
 
-    async *iterateInvitations(signal?: AbortSignal): AsyncGenerator<ProtonInvitationWithNode> {
+    async *iterateInvitations(nodeUid?: string, signal?: AbortSignal): AsyncGenerator<ProtonInvitationWithNode> {
+        const invitationUids =
+            nodeUid !== undefined
+                ? this.apiService.iterateNodeInvitationUids(nodeUid, signal)
+                : this.apiService.iterateInvitationUids(signal);
+
         const errors: unknown[] = [];
-        for await (const invitationUid of this.apiService.iterateInvitationUids(signal)) {
+        for await (const invitationUid of invitationUids) {
             let invitation: ProtonInvitationWithNode;
             try {
                 const encryptedInvitation = await this.apiService.getInvitation(invitationUid);
