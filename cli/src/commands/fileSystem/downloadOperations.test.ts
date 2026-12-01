@@ -1,3 +1,4 @@
+import type { Stats } from 'node:fs';
 import { lstat, mkdir, rm, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -74,18 +75,18 @@ function mockCaseInsensitiveEntries(names: string[]): void {
     lstatMock.mockImplementation(statEntry);
 }
 
-function mockDirStat(): Awaited<ReturnType<typeof stat>> {
+function mockDirStat(): Stats {
     return {
         isDirectory: () => true,
         isFile: () => false,
-    } as Awaited<ReturnType<typeof stat>>;
+    } as Stats;
 }
 
-function mockFileStat(): Awaited<ReturnType<typeof stat>> {
+function mockFileStat(): Stats {
     return {
         isDirectory: () => false,
         isFile: () => true,
-    } as Awaited<ReturnType<typeof stat>>;
+    } as Stats;
 }
 
 function mockFileNode(
