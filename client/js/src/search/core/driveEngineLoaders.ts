@@ -57,13 +57,7 @@ export class DriveSearchEngineLoader {
 
     private async loadDriveSearchEngine(): Promise<DriveSearchEngine> {
         await this.wasm.init();
-        const driveSearchEngine = DriveSearchEngine.new(
-            this.storage,
-            this.http,
-            generateCsprngSeed(),
-            unixClock(),
-            CLIENT_UID,
-        );
+        const driveSearchEngine = DriveSearchEngine.new(this.storage, this.http, unixClock(), CLIENT_UID);
         if (!driveSearchEngine) {
             throw new Error('Failed to construct DriveSearchEngine');
         }
@@ -110,10 +104,4 @@ export class DriveExtractEngineLoader {
 /** wasm has no clock of its own; the drive engines read seconds since the Unix epoch. */
 function unixClock() {
     return { now: () => BigInt(Math.floor(Date.now() / 1000)) };
-}
-
-/* The client needs to provide a random generator for the drive search engine. */
-function generateCsprngSeed(): bigint {
-    const bytes = crypto.getRandomValues(new Uint8Array(8));
-    return new DataView(bytes.buffer).getBigUint64(0);
 }

@@ -17,7 +17,6 @@ internal static class SearchEngineFactory
         var searchEngine = new DriveSearchEngine(
             searchStorage,
             searchHttpClient,
-            DriveSearchDefaults.CsprngSeed,
             time: null,
             client.Uid);
 
