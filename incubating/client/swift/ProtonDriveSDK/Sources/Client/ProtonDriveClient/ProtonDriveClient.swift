@@ -524,6 +524,7 @@ extension ProtonDriveClient {
         try await cancelOperation(identifier: .getMyFilesRootFolder(cancellationToken))
     }
 
+    /// Returns `nil` when no node exists for the UID.
     public func getNode(nodeUid: SDKNodeUid, cancellationToken: UUID) async throws -> DriveNode? {
         let cancellationTokenSource = try await createCancellationTokenSource(.getNode(cancellationToken), logger)
         defer {

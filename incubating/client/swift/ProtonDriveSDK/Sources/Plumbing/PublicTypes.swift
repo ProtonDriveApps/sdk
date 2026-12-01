@@ -341,7 +341,9 @@ public struct AlbumNode: Sendable {
 
 // FIXME: Preserve distinction between verified and claimed email addresses to match original interface.
 public struct Author: Sendable {
+    /// `nil` for an anonymous user or an unverified author with no claimed email.
     public let emailAddress: String?
+    /// Non-nil when the signature could not be verified; the message can be empty.
     public let signatureVerificationError: String?
 
     public init(emailAddress: String?, signatureVerificationError: String?) {
@@ -352,10 +354,10 @@ public struct Author: Sendable {
     init(result: Proton_Drive_Sdk_AuthorResult) {
         switch result.result {
         case .value(let author):
-            self.emailAddress = author.emailAddress
+            self.emailAddress = author.hasEmailAddress ? author.emailAddress : nil
             self.signatureVerificationError = nil
         case .error(let error):
-            self.emailAddress = error.claimedAuthor.emailAddress
+            self.emailAddress = error.hasClaimedAuthor && error.claimedAuthor.hasEmailAddress ? error.claimedAuthor.emailAddress : nil
             self.signatureVerificationError = error.message
         case .none:
             self.emailAddress = nil
@@ -497,7 +499,7 @@ public struct FileNode: Sendable {
         self.parentUid = sdkFileNode.hasParentUid ? .init(sdkCompatibleIdentifier: sdkFileNode.parentUid) : nil
         self.name = StringResultParser().parse(sdkFileNode.name)
         self.creationTime = sdkFileNode.creationTime.timeIntervalSince1970
-        self.trashTime = sdkFileNode.trashTime.timeIntervalSince1970
+        self.trashTime = sdkFileNode.hasTrashTime ? sdkFileNode.trashTime.timeIntervalSince1970 : nil
         self.nameAuthor = Author(result: sdkFileNode.nameAuthor)
         self.keyAuthor = Author(result: sdkFileNode.keyAuthor)
         self.ownedBy = OwnedBy(result: sdkFileNode.ownedBy)

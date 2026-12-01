@@ -112,15 +112,25 @@ let sdkResponseCallbackWithState: CCallback = { stateHandle, responseArray in
         return
     }
 
-    let response = Proton_Drive_Sdk_Response(byteArray: responseArray)
-
     do {
+        let response: Proton_Drive_Sdk_Response
+        do {
+            response = try Proton_Drive_Sdk_Response(serializedBytes: Data(byteArray: responseArray))
+        } catch {
+            throw ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Could not decode the SDK response: \(error)"))
+        }
+
         switch response.result {
-        case nil: // empty response. Might be expected, might be not expected
-            guard let voidBox = box as? any Resumable<Void> else {
-                throw ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Received unexpected state in the response. We expected Resumable<Google_Protobuf_Int64Value>, we got \(type(of: box))"))
+        case nil: // empty response: no result, or no node for a request whose result is optional
+            switch box {
+            case let voidBox as any Resumable<Void>:
+                voidBox.resume()
+            case let optionalNodeBox as any Resumable<Proton_Drive_Sdk_Node?>:
+                optionalNodeBox.resume(returning: nil)
+            default:
+                let expected = "Resumable<Void> or Resumable<Proton_Drive_Sdk_Node?>"
+                throw ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Received an empty response. Expected \(expected), got \(type(of: box))"))
             }
-            voidBox.resume()
 
         case .value(let value) where value.isA(Google_Protobuf_Empty.self):
             guard let voidResultBox = box as? any Resumable<Void> else {

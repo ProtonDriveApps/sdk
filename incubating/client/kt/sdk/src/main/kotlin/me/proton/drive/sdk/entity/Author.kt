@@ -1,5 +1,6 @@
 package me.proton.drive.sdk.entity
 
 data class Author(
-    val emailAddress: String,
+    /** The author's email address, or `null` for an anonymous user or an unverified author with no claimed email. */
+    val emailAddress: String?,
 )

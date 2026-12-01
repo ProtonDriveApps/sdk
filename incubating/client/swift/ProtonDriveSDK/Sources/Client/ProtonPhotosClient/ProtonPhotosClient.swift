@@ -512,6 +512,7 @@ extension ProtonPhotosClient {
     /// Fetches a single node (photo, album, or folder) by its UID.
     ///
     /// Album nodes are returned as `DriveNode.album` carrying the album metadata.
+    /// Returns `nil` when no node exists for the UID.
     public func getNode(nodeUid: SDKNodeUid, cancellationToken: UUID) async throws -> DriveNode? {
         let cancellationTokenSource = try await createCancellationTokenSource(.getNode(cancellationToken), logger)
         defer {
