@@ -1,5 +1,11 @@
 # Changelog
 
+## js/v0.25.0 (2026-12-01)
+
+### Features
+- Filter invitations by node
+
+
 ## js/v0.24.0 (2026-11-19)
 
 ### Features
