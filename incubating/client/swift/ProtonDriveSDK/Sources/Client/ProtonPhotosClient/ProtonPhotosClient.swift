@@ -6,7 +6,7 @@ public actor ProtonPhotosClient: Sendable, ProtonSDKClient {
     private var clientHandle: ObjectHandle = 0
     nonisolated(unsafe) var sdkClientProvider: SDKClientProvider!
     private var downloadsManager: PhotoDownloadsManager!
-    private var uploadManager: PhotoUploadsManager!
+    var uploadManager: PhotoUploadsManager!
     private var thumbnailsManager: DownloadThumbnailsManager!
 
     let accountClient: AccountClientProtocol
@@ -625,8 +625,12 @@ extension ProtonPhotosClient {
 
 // MARK: - Upload
 extension ProtonPhotosClient {
-    /// - Parameter modificationTime: ISO 8601 date and time with UTC offset, e.g. `2026-10-21T09:55:00+08:00`.
-    ///   Seconds and the offset (`Z` or `±hh:mm`) are required; any other format makes the call throw.
+    /// - Parameters:
+    ///   - modificationTime: ISO 8601 date and time with UTC offset, e.g. `2026-10-21T09:55:00+08:00`.
+    ///     Seconds and the offset (`Z` or `±hh:mm`) are required; any other format makes the call throw.
+    ///   - overrideExistingDraft: When another client has an unfinished upload with the same name, which may still be running, the upload
+    ///     fails with a name-conflict error whose `NodeNameConflictErrorData.isFileDraft` is `true`. `true` deletes that unfinished upload;
+    ///     pass it only after the user chose to replace it rather than upload under another name.
     public func uploadPhoto(
         name: String,
         fileURL: URL,
@@ -638,6 +642,7 @@ extension ProtonPhotosClient {
         thumbnails: [ThumbnailData],
         tags: [Int],
         additionalMetadata: [AdditionalMetadata],
+        overrideExistingDraft: Bool = false,
         expectedSHA1: Data? = nil,
         cancellationToken: UUID,
         progressCallback: @escaping ProgressCallback,
@@ -654,6 +659,7 @@ extension ProtonPhotosClient {
             thumbnails: thumbnails,
             tags: tags,
             additionalMetadata: additionalMetadata,
+            overrideExistingDraft: overrideExistingDraft,
             expectedSHA1: expectedSHA1,
             cancellationToken: cancellationToken,
             progressCallback: progressCallback
@@ -678,8 +684,12 @@ extension ProtonPhotosClient {
         )
     }
 
-    /// - Parameter modificationTime: ISO 8601 date and time with UTC offset, e.g. `2026-10-21T09:55:00+08:00`.
-    ///   Seconds and the offset (`Z` or `±hh:mm`) are required; any other format makes the call throw.
+    /// - Parameters:
+    ///   - modificationTime: ISO 8601 date and time with UTC offset, e.g. `2026-10-21T09:55:00+08:00`.
+    ///     Seconds and the offset (`Z` or `±hh:mm`) are required; any other format makes the call throw.
+    ///   - overrideExistingDraft: When another client has an unfinished upload with the same name, which may still be running, the upload
+    ///     fails with a name-conflict error whose `NodeNameConflictErrorData.isFileDraft` is `true`. `true` deletes that unfinished upload;
+    ///     pass it only after the user chose to replace it rather than upload under another name.
     public func uploadOperation(
         name: String,
         fileURL: URL,
@@ -691,6 +701,7 @@ extension ProtonPhotosClient {
         thumbnails: [ThumbnailData],
         tags: [Int],
         additionalMetadata: [AdditionalMetadata],
+        overrideExistingDraft: Bool = false,
         expectedSHA1: Data? = nil,
         cancellationToken: UUID,
         progressCallback: @escaping ProgressCallback
@@ -714,6 +725,7 @@ extension ProtonPhotosClient {
             thumbnails: thumbnails,
             tags: mappedTags,
             additionalMetadata: additionalMetadata,
+            overrideExistingDraft: overrideExistingDraft,
             expectedSHA1: expectedSHA1,
             cancellationToken: cancellationToken,
             progressCallback: progressCallback

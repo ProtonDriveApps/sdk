@@ -181,6 +181,8 @@ private struct StringResultParser {
 public struct FolderNode: Sendable {
     public let uid: SDKNodeUid
     public let parentUid: SDKNodeUid?
+    /// Event scope of the node's tree; pass it to the events API
+    public let treeEventScopeId: String
     public let name: Result<String, ProtonDriveSDKDriveError>
     /// Created on server
     public let creationTime: TimeInterval
@@ -217,6 +219,7 @@ public struct FolderNode: Sendable {
     {
         self.uid = uid
         self.parentUid = parentUid
+        self.treeEventScopeId = uid.volumeID
         self.name = name
         self.creationTime = creationTime
         self.trashTime = trashTime
@@ -236,6 +239,7 @@ public struct FolderNode: Sendable {
         }
         self.uid = uid
         self.parentUid = sdkFolderNode.hasParentUid ? .init(sdkCompatibleIdentifier: sdkFolderNode.parentUid) : nil
+        self.treeEventScopeId = sdkFolderNode.treeEventScopeID
         self.name = StringResultParser().parse(sdkFolderNode.name)
         self.creationTime = sdkFolderNode.creationTime.timeIntervalSince1970
         self.trashTime = sdkFolderNode.hasTrashTime ? sdkFolderNode.trashTime.timeIntervalSince1970 : nil
@@ -253,6 +257,8 @@ public struct FolderNode: Sendable {
 public struct AlbumNode: Sendable {
     public let uid: SDKNodeUid
     public let parentUid: SDKNodeUid?
+    /// Event scope of the node's tree; pass it to the events API
+    public let treeEventScopeId: String
     public let name: Result<String, ProtonDriveSDKDriveError>
     /// Created on server
     public let creationTime: TimeInterval
@@ -298,6 +304,7 @@ public struct AlbumNode: Sendable {
     {
         self.uid = uid
         self.parentUid = parentUid
+        self.treeEventScopeId = uid.volumeID
         self.name = name
         self.creationTime = creationTime
         self.trashTime = trashTime
@@ -320,6 +327,7 @@ public struct AlbumNode: Sendable {
         }
         self.uid = uid
         self.parentUid = sdkAlbumNode.hasParentUid ? .init(sdkCompatibleIdentifier: sdkAlbumNode.parentUid) : nil
+        self.treeEventScopeId = sdkAlbumNode.treeEventScopeID
         self.name = StringResultParser().parse(sdkAlbumNode.name)
         self.creationTime = sdkAlbumNode.creationTime.timeIntervalSince1970
         self.trashTime = sdkAlbumNode.hasTrashTime ? sdkAlbumNode.trashTime.timeIntervalSince1970 : nil
@@ -434,6 +442,8 @@ public struct Membership: Sendable {
 public struct FileNode: Sendable {
     public let uid: SDKNodeUid
     public let parentUid: SDKNodeUid?
+    /// Event scope of the node's tree; pass it to the events API
+    public let treeEventScopeId: String
     public let name: Result<String, ProtonDriveSDKDriveError>
     public let creationTime: TimeInterval
     public let trashTime: TimeInterval?
@@ -475,6 +485,7 @@ public struct FileNode: Sendable {
                 errors: [ProtonDriveSDKDriveError]) {
         self.uid = uid
         self.parentUid = parentUid
+        self.treeEventScopeId = uid.volumeID
         self.name = name
         self.creationTime = creationTime
         self.trashTime = trashTime
@@ -497,6 +508,7 @@ public struct FileNode: Sendable {
         }
         self.uid = uid
         self.parentUid = sdkFileNode.hasParentUid ? .init(sdkCompatibleIdentifier: sdkFileNode.parentUid) : nil
+        self.treeEventScopeId = sdkFileNode.treeEventScopeID
         self.name = StringResultParser().parse(sdkFileNode.name)
         self.creationTime = sdkFileNode.creationTime.timeIntervalSince1970
         self.trashTime = sdkFileNode.hasTrashTime ? sdkFileNode.trashTime.timeIntervalSince1970 : nil
@@ -517,6 +529,8 @@ public struct FileNode: Sendable {
 public struct PhotoNode: Sendable {
     public let uid: SDKNodeUid
     public let parentUid: SDKNodeUid?
+    /// Event scope of the node's tree; pass it to the events API
+    public let treeEventScopeId: String
     public let name: Result<String, ProtonDriveSDKDriveError>
     public let creationTime: TimeInterval
     public let trashTime: TimeInterval?
@@ -543,6 +557,10 @@ public struct PhotoNode: Sendable {
     public let captureTime: TimeInterval
     /// UIDs of the albums the photo belongs to
     public let albumUids: [SDKNodeUid]
+    /// Tags of the photo; tags this version does not know are left out
+    public let tags: [PhotoTag]
+    /// UIDs of related photos, such as the other parts of a burst, a live photo or a motion photo
+    public let relatedPhotoUids: [SDKNodeUid]
 
     public init(uid: SDKNodeUid,
                 parentUid: SDKNodeUid?,
@@ -564,6 +582,7 @@ public struct PhotoNode: Sendable {
                 albumUids: [SDKNodeUid]) {
         self.uid = uid
         self.parentUid = parentUid
+        self.treeEventScopeId = uid.volumeID
         self.name = name
         self.creationTime = creationTime
         self.trashTime = trashTime
@@ -580,6 +599,8 @@ public struct PhotoNode: Sendable {
         self.errors = errors
         self.captureTime = captureTime
         self.albumUids = albumUids
+        self.tags = []
+        self.relatedPhotoUids = []
     }
 
     init(sdkPhotoNode: Proton_Drive_Sdk_PhotoNode) throws {
@@ -588,6 +609,7 @@ public struct PhotoNode: Sendable {
         }
         self.uid = uid
         self.parentUid = sdkPhotoNode.hasParentUid ? .init(sdkCompatibleIdentifier: sdkPhotoNode.parentUid) : nil
+        self.treeEventScopeId = sdkPhotoNode.treeEventScopeID
         self.name = StringResultParser().parse(sdkPhotoNode.name)
         self.creationTime = sdkPhotoNode.creationTime.timeIntervalSince1970
         self.trashTime = sdkPhotoNode.hasTrashTime ? sdkPhotoNode.trashTime.timeIntervalSince1970 : nil
@@ -604,6 +626,8 @@ public struct PhotoNode: Sendable {
         self.errors = sdkPhotoNode.errors.map { ProtonDriveSDKDriveError(error: $0) }
         self.captureTime = sdkPhotoNode.captureTime.timeIntervalSince1970
         self.albumUids = sdkPhotoNode.albumUids.compactMap { SDKNodeUid(sdkCompatibleIdentifier: $0) }
+        self.tags = sdkPhotoNode.tags.compactMap { PhotoTag(rawValue: $0.rawValue) }
+        self.relatedPhotoUids = sdkPhotoNode.relatedPhotoUids.compactMap { SDKNodeUid(sdkCompatibleIdentifier: $0) }
     }
 }
 

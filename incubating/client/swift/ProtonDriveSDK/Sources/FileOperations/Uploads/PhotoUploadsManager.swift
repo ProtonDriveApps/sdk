@@ -4,13 +4,19 @@ import SwiftProtobuf
 /// Handles photo upload operations for ProtonDrive
 actor PhotoUploadsManager {
 
+    typealias UploaderRequestSender = @Sendable (Proton_Drive_Sdk_DrivePhotosClientGetPhotoUploaderRequest) async throws -> ObjectHandle
+
     private let clientHandle: ObjectHandle
     private let logger: Logger?
+    private let sendUploaderRequest: UploaderRequestSender
     private var activeUploads: [UUID: CancellationTokenSource] = [:]
 
-    init(clientHandle: ObjectHandle, logger: Logger?) {
+    init(clientHandle: ObjectHandle, logger: Logger?, sendUploaderRequest: UploaderRequestSender? = nil) {
         self.clientHandle = clientHandle
         self.logger = logger
+        self.sendUploaderRequest = sendUploaderRequest ?? { request in
+            try await SDKRequestHandler.send(request, logger: logger)
+        }
     }
 
     deinit {
@@ -30,6 +36,7 @@ actor PhotoUploadsManager {
         thumbnails: [ThumbnailData],
         tags: [Proton_Drive_Sdk_PhotoTag],
         additionalMetadata: [AdditionalMetadata],
+        overrideExistingDraft: Bool,
         expectedSHA1: Data? = nil,
         cancellationToken: UUID,
         progressCallback: @escaping ProgressCallback
@@ -48,6 +55,7 @@ actor PhotoUploadsManager {
             mainPhotoUid: mainPhotoUid,
             tags: tags,
             additionalMetadata: additionalMetadata,
+            overrideExistingDraft: overrideExistingDraft,
             cancellationHandle: cancellationHandle
         )
 
@@ -156,6 +164,7 @@ actor PhotoUploadsManager {
         mainPhotoUid: SDKNodeUid?,
         tags: [Proton_Drive_Sdk_PhotoTag],
         additionalMetadata: [AdditionalMetadata],
+        overrideExistingDraft: Bool,
         cancellationHandle: ObjectHandle
     ) async throws -> ObjectHandle {
         let uploaderRequest = Proton_Drive_Sdk_DrivePhotosClientGetPhotoUploaderRequest.with {
@@ -173,10 +182,11 @@ actor PhotoUploadsManager {
                 }
                 metadata.tags = tags
             }
+            $0.overrideExistingDraftByOtherClient = overrideExistingDraft
             $0.cancellationTokenSourceHandle = Int64(cancellationHandle)
         }
 
-        let uploaderHandle: ObjectHandle = try await SDKRequestHandler.send(uploaderRequest, logger: logger)
+        let uploaderHandle = try await sendUploaderRequest(uploaderRequest)
         assert(uploaderHandle != 0)
         return uploaderHandle
     }
