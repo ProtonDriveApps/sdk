@@ -370,7 +370,7 @@ export abstract class NodeAPIServiceBase<
                 {
                     Name: newNode.encryptedName,
                     NameSignatureEmail: newNode.nameSignatureEmail,
-                    Hash: newNode.hash,
+                    Hash: newNode.hash || null,
                     OriginalHash: originalNode.hash || null,
                 },
                 signal,
@@ -888,9 +888,9 @@ export function linkToEncryptedNodeBaseMetadata(
                   acceptedByAddressId: link.Membership.AddressID,
                   base64MemberSharePassphraseKeyPacket: link.Membership.MemberSharePassphraseKeyPacket,
                   armoredInviterSharePassphraseKeyPacketSignature:
-                      link.Membership.InviterSharePassphraseKeyPacketSignature,
+                      link.Membership.InviterSharePassphraseKeyPacketSignature || undefined,
                   armoredInviteeSharePassphraseSessionKeySignature:
-                      link.Membership.InviteeSharePassphraseSessionKeySignature,
+                      link.Membership.InviteeSharePassphraseSessionKeySignature || undefined,
               }
             : undefined,
     };

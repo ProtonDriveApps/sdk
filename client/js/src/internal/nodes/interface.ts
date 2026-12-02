@@ -76,8 +76,8 @@ export interface EncryptedNodeCrypto {
         inviterEmail: string;
         acceptedByAddressId: string;
         base64MemberSharePassphraseKeyPacket: string;
-        armoredInviterSharePassphraseKeyPacketSignature: string;
-        armoredInviteeSharePassphraseSessionKeySignature: string;
+        armoredInviterSharePassphraseKeyPacketSignature?: string;
+        armoredInviteeSharePassphraseSessionKeySignature?: string;
     };
 }
 

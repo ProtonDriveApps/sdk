@@ -513,6 +513,54 @@ describe('nodesCryptoService', () => {
             });
         });
 
+        describe('should decrypt with missing membership signatures', () => {
+            it('on membership', async () => {
+                encryptedNode.encryptedCrypto.membership!.armoredInviterSharePassphraseKeyPacketSignature = undefined;
+
+                const result = await cryptoService.decryptNode(encryptedNode, parentKey);
+                verifyResult(result, {
+                    membership: {
+                        role: MemberRole.Admin,
+                        inviteTime: new Date(1234567890000),
+                        sharedBy: {
+                            ok: false,
+                            error: {
+                                claimedAuthor: 'inviterEmail',
+                                error: 'Failed to load the membership data',
+                            },
+                        },
+                        acceptedBy: { ok: true, value: 'acceptedEmail' },
+                    },
+                });
+                expect(account.getPublicKeys).not.toHaveBeenCalledWith('inviterEmail');
+                expect(driveCrypto.verifyInvitation).not.toHaveBeenCalled();
+                expect(telemetry.recordMetric).not.toHaveBeenCalled();
+            });
+
+            it('on membership acceptance', async () => {
+                encryptedNode.encryptedCrypto.membership!.armoredInviteeSharePassphraseSessionKeySignature = undefined;
+
+                const result = await cryptoService.decryptNode(encryptedNode, parentKey);
+                verifyResult(result, {
+                    membership: {
+                        role: MemberRole.Admin,
+                        inviteTime: new Date(1234567890000),
+                        sharedBy: { ok: true, value: 'inviterEmail' },
+                        acceptedBy: {
+                            ok: false,
+                            error: {
+                                error: 'Failed to load the membership data',
+                            },
+                        },
+                    },
+                });
+                expect(account.getOwnAddress).not.toHaveBeenCalled();
+                expect(account.getPublicKeys).not.toHaveBeenCalledWith('acceptedEmail');
+                expect(driveCrypto.verifyAcceptInvitation).not.toHaveBeenCalled();
+                expect(telemetry.recordMetric).not.toHaveBeenCalled();
+            });
+        });
+
         describe('should decrypt with decryption issues', () => {
             it('on node key', async () => {
                 const error = new Error('Decryption error');

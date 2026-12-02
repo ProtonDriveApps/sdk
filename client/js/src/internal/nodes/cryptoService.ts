@@ -427,6 +427,14 @@ export class NodesCryptoService {
             });
         }
 
+        const armoredInviterSignature = membershipCrypto.armoredInviterSharePassphraseKeyPacketSignature;
+        if (!armoredInviterSignature) {
+            return resultError({
+                claimedAuthor: membershipCrypto.inviterEmail,
+                error: c('Error').t`Failed to load the membership data`,
+            });
+        }
+
         let inviterEmailKeys: PublicKey[] | undefined;
         try {
             inviterEmailKeys = await this.account.getPublicKeys(membershipCrypto.inviterEmail);
@@ -441,7 +449,7 @@ export class NodesCryptoService {
         try {
             const { verified, verificationErrors } = await this.driveCrypto.verifyInvitation(
                 membershipCrypto.base64MemberSharePassphraseKeyPacket,
-                { armored: membershipCrypto.armoredInviterSharePassphraseKeyPacketSignature },
+                { armored: armoredInviterSignature },
                 inviterEmailKeys || [],
             );
 

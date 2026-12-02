@@ -859,6 +859,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drive/v2/volumes/{volumeID}/links/{linkID}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move link
+         * @description Move a file or folder. Client must provide new values for fields encrypted with parent NodeKey.
+         *
+         *     Clients moving a file or folder MUST reuse the existing session keys
+         *     for the name and passphrase as these are also used by shares pointing
+         *     to the link. The passphrase should NOT be changed, reusing same session key as previously.
+         */
+        put: operations["put_drive-v2-volumes-{volumeID}-links-{linkID}-move"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drive/shares/{shareID}/links/{linkID}/move": {
         parameters: {
             query?: never;
@@ -877,29 +901,6 @@ export interface paths {
          *     to the link. The passphrase should NOT be changed, reusing same session key as previously.
          */
         put: operations["put_drive-shares-{shareID}-links-{linkID}-move"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/drive/v2/volumes/{volumeID}/links/{linkID}/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Move link (v2)
-         * @description Move a file or folder. Client must provide new values for fields encrypted with parent NodeKey.
-         *     Clients moving a file or folder MUST reuse the existing session keys
-         *     for the name and passphrase as these are also used by shares pointing
-         *     to the link. The passphrase should NOT be changed,reusing same session key as previously
-         */
-        put: operations["put_drive-v2-volumes-{volumeID}-links-{linkID}-move"];
         post?: never;
         delete?: never;
         options?: never;
@@ -984,6 +985,27 @@ export interface paths {
          */
         put: operations["put_drive-shares-{shareID}-links-{linkID}-rename"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/v3/volumes/{volumeID}/links/hybrid-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set hybrid folder keys
+         * @description Turns existing V1 folders into hybrid ones by setting their hybrid folder key, which allows them
+         *     to hold children of both crypto versions. The hybrid folder key can only be set once per folder.
+         */
+        post: operations["post_drive-v3-volumes-{volumeID}-links-hybrid-keys"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1960,110 +1982,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/drive/urls/{token}/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create anonymous document.
-         * @deprecated
-         * @description Create a new anonymous proton document.
-         */
-        post: operations["post_drive-urls-{token}-documents"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/drive/urls/{token}/links/fetch_metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fetch links metadata using token
-         * @deprecated
-         * @description This endpoint is a sibling of /drive/volumes/{volumeID}/links/fetch_metadata, but using token
-         *     instead of volumeID. Is meant to be used in public sharing.
-         */
-        post: operations["post_drive-urls-{token}-links-fetch_metadata"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/drive/urls/{token}/links/{linkID}/rename": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Rename entry
-         * @deprecated
-         * @description Rename a file or folder. Client must provide new values for fields linked to name.
-         *
-         *     Clients renaming a file or folder MUST reuse the existing session key
-         *     for the name as it is also used by shares pointing to the link.
-         */
-        put: operations["put_drive-urls-{token}-links-{linkID}-rename"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/drive/urls/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Shared File Information.
-         * @deprecated
-         */
-        get: operations["get_drive-urls-{token}"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/drive/volumes/{volumeID}/urls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List ShareURLs in a volume */
-        get: operations["get_drive-volumes-{volumeID}-urls"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/drive/shares/{shareID}/urls": {
         parameters: {
             query?: never;
@@ -2079,6 +1997,23 @@ export interface paths {
         put?: never;
         /** Share by URL */
         post: operations["post_drive-shares-{shareID}-urls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares/{shareID}/urls/delete_multiple": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete multiple Share URLs */
+        post: operations["post_drive-shares-{shareID}-urls-delete_multiple"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2106,17 +2041,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/drive/shares/{shareID}/urls/delete_multiple": {
+    "/drive/volumes/{volumeID}/urls": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List ShareURLs in a volume */
+        get: operations["get_drive-volumes-{volumeID}-urls"];
         put?: never;
-        /** Delete multiple Share URLs */
-        post: operations["post_drive-shares-{shareID}-urls-delete_multiple"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2271,6 +2206,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drive/unauth/volumes/{volumeID}/revisions/thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the thumbnails of file revisions by revision IDs and thumbnail type.
+         * @description See /drive/volumes/{volumeID}/revisions/thumbnails for full documentation
+         */
+        post: operations["post_drive-unauth-volumes-{volumeID}-revisions-thumbnails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drive/unauth/volumes/{volumeID}/thumbnails": {
         parameters: {
             query?: never;
@@ -2282,7 +2237,10 @@ export interface paths {
         put?: never;
         /**
          * Fetch thumbnails by IDs.
+         * @deprecated
          * @description See /drive/volumes/{volumeID}/thumbnails for full documentation
+         *
+         *     Deprecated: use POST /drive/unauth/volumes/{volumeID}/revisions/thumbnails to fetch them by RevisionID and Type.
          */
         post: operations["post_drive-unauth-volumes-{volumeID}-thumbnails"];
         delete?: never;
@@ -2528,7 +2486,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/drive/shares/{shareID}/map": {
+    "/drive/search/extraction-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get extraction queue */
+        post: operations["post_drive-search-extraction-queue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/search/initialize": {
         parameters: {
             query?: never;
             header?: never;
@@ -2536,13 +2511,65 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search map
-         * @deprecated
-         * @description Used only for search on web that does not scale. Should be replaced by better version in the future.
+         * Get search key
+         * @description Retrieves the current search key so the client can initialize the search module before fetching or uploading
+         *     extracted data
          */
-        get: operations["get_drive-shares-{shareID}-map"];
+        get: operations["get_drive-search-initialize"];
         put?: never;
-        post?: never;
+        /**
+         * Initialize search
+         * @description It stores a new searchKey to be used to index all search content. Only accepted once; in case of password reset,
+         *     it can be called again to store a new key
+         */
+        post: operations["post_drive-search-initialize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/search/extracted-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List extracted search data
+         * @description Returns the stored extracted data of the requested context to build a local search index, at most 50 items per
+         *     page. RecentlyAccessed covers the 100 most recently accessed nodes the user can still access, most recent first.
+         */
+        get: operations["get_drive-search-extracted-data"];
+        put?: never;
+        /**
+         * Submit extracted search data
+         * @description Stores encrypted extracted data per node and extractor. Each item is accepted or rejected on its own, and the
+         *     response holds one entry per item in request order.
+         */
+        post: operations["post_drive-search-extracted-data"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/search/extraction-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report extraction issues
+         * @description Reports nodes the client failed to extract, so they are not endlessly re-queued to a failing client and
+         *     problems can be triaged. Issues are tracked per node and extractor; a later report overwrites the previous one.
+         */
+        post: operations["post_drive-search-extraction-issues"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2670,23 +2697,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/drive/migrations/shareaccesswithnode": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Migrate legacy Shares */
-        post: operations["post_drive-migrations-shareaccesswithnode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/drive/migrations/shareaccesswithnode/unmigrated": {
         parameters: {
             query?: never;
@@ -2702,6 +2712,23 @@ export interface paths {
         get: operations["get_drive-migrations-shareaccesswithnode-unmigrated"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/migrations/shareaccesswithnode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Migrate legacy Shares */
+        post: operations["post_drive-migrations-shareaccesswithnode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3110,6 +3137,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drive/volumes/{volumeID}/revisions/thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the thumbnails of file revisions by revision IDs and thumbnail type.
+         * @description Returns one result per distinct revision ID, at most 150 per request. Active and obsolete revisions of active or
+         *     trashed files are served; draft revisions and draft files are not. Revisions of trashed files, and of files under
+         *     a trashed folder, are only resolved for the volume owner. A revision that does not exist, is a draft, is deleted,
+         *     cannot be read by the caller or has no thumbnail of the requested type gets the same not found error.
+         */
+        post: operations["post_drive-volumes-{volumeID}-revisions-thumbnails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drive/volumes/{volumeID}/thumbnails": {
         parameters: {
             query?: never;
@@ -3119,7 +3169,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fetch thumbnails by IDs. */
+        /**
+         * Fetch thumbnails by IDs.
+         * @deprecated
+         * @description Deprecated: use POST /drive/volumes/{volumeID}/revisions/thumbnails to fetch them by RevisionID and Type.
+         */
         post: operations["post_drive-volumes-{volumeID}-thumbnails"];
         delete?: never;
         options?: never;
@@ -3325,11 +3379,6 @@ export interface components {
         };
         /** @description An encrypted ID */
         Id: string;
-        /**
-         * Format: hex
-         * @description Hex encoded binary data
-         */
-        HexBinaryString: string;
         /** @description An armored PGP Message */
         PGPMessage: string;
         /** @description An armored PGP Signature */
@@ -3341,18 +3390,25 @@ export interface components {
         AddressEmail: string;
         AlbumPhotoLinkDataDto: {
             LinkID: components["schemas"]["Id"];
-            /** @description Name Hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Name Hash. Hex encoded binary data
+             */
+            Hash: string;
+            /** @description Name must be unchanged. Only the new key packet should be sent. */
             Name: components["schemas"]["PGPMessage"];
             /**
              * Format: email
              * @description Email address used for signing name
              */
             NameSignatureEmail: string;
-            /** @description Passphrase should be unchanged, reusing same session key as previously */
+            /** @description Passphrase must be unchanged. Only the new key packet should be sent. */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Photo content hash */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Photo content hash. Hex encoded binary data
+             */
+            ContentHash: string;
             /** @description Nullable; Node Passphrase Signature. Required when moving an anonymous Link. It must be signed by the SignatureEmail address. */
             NodePassphraseSignature?: components["schemas"]["PGPSignature"] | null;
             /**
@@ -3368,8 +3424,11 @@ export interface components {
         PGPPrivateKey: string;
         AlbumLinkDto: {
             Name: components["schemas"]["PGPMessage"];
-            /** @description Album name hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Album name hash. Hex encoded binary data
+             */
+            Hash: string;
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
             /** @description Signature email address used to sign passphrase and name */
@@ -3402,18 +3461,29 @@ export interface components {
              */
             Code: 1000;
         };
-        /**
-         * Format: byte
-         * @description Base64 encoded binary data
-         */
-        BinaryString: string;
         CreateFolderCryptoV2Dto: {
-            /** @default null */
-            XAttr: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            XAttr: string | null;
             ParentLinkID: components["schemas"]["Id"];
-            NodeKey: components["schemas"]["BinaryString"];
-            Name: components["schemas"]["BinaryString"];
-            NameHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            NodeKey: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Name: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            NameHash: string;
         };
         /** @description Address ID */
         AddressID: string;
@@ -3424,8 +3494,11 @@ export interface components {
             Key: components["schemas"]["PGPPrivateKey"];
             Passphrase: components["schemas"]["PGPMessage"];
             PassphraseSignature: components["schemas"]["PGPSignature"];
-            /** @description User's encrypted AddressKeyID. Must be the primary key from the AddressID */
-            AddressKeyID?: components["schemas"]["LongId"] | null;
+            /**
+             * @description User's encrypted AddressKeyID. Must be the primary key from the AddressID
+             * @default null
+             */
+            AddressKeyID: components["schemas"]["LongId"] | null;
         };
         LinkDataDto: {
             /** @description Root folder name */
@@ -3487,7 +3560,7 @@ export interface components {
         };
         FindDuplicatesInput: {
             /** @description List of Name HMACs to check */
-            NameHashes: components["schemas"]["HexBinaryString"][];
+            NameHashes: string[];
         };
         /**
          * @description <p>Can be null if the Link was deleted</p><details><summary>See values descriptions</summary><table><tr><th>Value</th><th>Description</th></tr><tr><td>0</td><td>Draft</td></tr><tr><td>1</td><td>Active</td></tr><tr><td>2</td><td>Trashed</td></tr></table></details>
@@ -3495,12 +3568,18 @@ export interface components {
          */
         LinkState: 0 | 1 | 2;
         FoundDuplicate: {
-            /** @description NameHash of the found duplicate */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description ContentHash of the found duplicate */
-            ContentHash: components["schemas"]["HexBinaryString"] | null;
+            /**
+             * Format: hex
+             * @description NameHash of the found duplicate. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description ContentHash of the found duplicate. Hex encoded binary data
+             */
+            ContentHash: string | null;
             /** @description Can be null if the Link was deleted */
-            LinkState: components["schemas"]["LinkState"];
+            LinkState: components["schemas"]["LinkState"] | null;
             /** @description Client defined UID for the draft. Null if no ClientUID passed, or Revision was already committed. */
             ClientUID: string | null;
             /** @description LinkID, null if deleted */
@@ -3580,14 +3659,32 @@ export interface components {
         ListPhotosAlbumRelatedPhotoItemResponseDto: {
             LinkID: components["schemas"]["Id"];
             CaptureTime: number;
-            Hash: components["schemas"]["HexBinaryString"];
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            ContentHash: string;
         };
         ListPhotosAlbumItemResponseDto: {
             LinkID: components["schemas"]["Id"];
+            /** @description ID of the active revision of the photo */
+            RevisionID: components["schemas"]["Id"];
             CaptureTime: number;
-            Hash: components["schemas"]["HexBinaryString"];
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            ContentHash: string;
             RelatedPhotos: components["schemas"]["ListPhotosAlbumRelatedPhotoItemResponseDto"][];
             AddedTime: number;
             IsChildOfAlbum: boolean;
@@ -3611,15 +3708,22 @@ export interface components {
             Name: components["schemas"]["PGPMessage"];
             /** @description Node passphrase, reusing same session key as previously. */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description Current name hash before move operation. Used to prevent race conditions. */
-            OriginalHash: components["schemas"]["HexBinaryString"];
             /**
-             * @description Optional, when transferring an Album-Link, required when transferring photos. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]
+             * Format: hex
+             * @description Name hash. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Current name hash before move operation. Used to prevent race conditions.. Hex encoded binary data
+             */
+            OriginalHash: string;
+            /**
+             * Format: hex
+             * @description Optional, when transferring an Album-Link, required when transferring photos. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]. Hex encoded binary data
              * @default null
              */
-            ContentHash: components["schemas"]["HexBinaryString"] | null;
+            ContentHash: string | null;
             /**
              * @description Node Passphrase Signature. Required when moving an anonymous Link. It must be signed by the SignatureEmail address.
              * @default null
@@ -3665,13 +3769,21 @@ export interface components {
         };
         AlbumLinkUpdateDto: {
             Name?: components["schemas"]["PGPMessage"] | null;
-            Hash?: components["schemas"]["HexBinaryString"] | null;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            Hash?: string | null;
             /**
              * Format: email
              * @description Signature email address used to sign passphrase and name
              */
             NameSignatureEmail?: components["schemas"]["AddressEmail"] | null;
-            OriginalHash?: components["schemas"]["HexBinaryString"] | null;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            OriginalHash?: string | null;
             /** @description Extended attributes encrypted with link key */
             XAttr?: components["schemas"]["PGPMessage"] | null;
         };
@@ -3694,6 +3806,10 @@ export interface components {
         BookmarkShareURLState: 1 | 3;
         BookmarkShareURLResponseDto: {
             UserID: components["schemas"]["LongId"];
+            /**
+             * Format: base32
+             * @description Base32 (Crockford) encoded binary data
+             */
             Token: string;
             ShareURLID: components["schemas"]["Id"];
             EncryptedUrlPassword: components["schemas"]["PGPMessage"] | null;
@@ -3727,19 +3843,30 @@ export interface components {
             Token: string | null;
         };
         TokenResponseDto: {
+            /**
+             * Format: base32
+             * @description Base32 (Crockford) encoded binary data
+             */
             Token: string;
             /** @description Types: Folder - 1, File - 2} */
             LinkType: components["schemas"]["NodeType"];
             VolumeID: components["schemas"]["Id"];
             LinkID: components["schemas"]["Id"];
-            SharePasswordSalt: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SharePasswordSalt: string;
             SharePassphrase: components["schemas"]["PGPMessage"];
             ShareKey: components["schemas"]["PGPPrivateKey"];
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodeKey: components["schemas"]["PGPPrivateKey"];
             Name: components["schemas"]["PGPMessage"];
-            /** @description Base64 encoded content key packet. Null for folders */
-            ContentKeyPacket: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded content key packet. Null for folders. Base64 encoded binary data
+             */
+            ContentKeyPacket: string | null;
             MIMEType: string;
             /**
              * @description Permission bitfield, cannot exceed the owner's permissions. Valid permissions:
@@ -3797,8 +3924,11 @@ export interface components {
             Key: components["schemas"]["PGPPrivateKey"];
             Passphrase: components["schemas"]["PGPMessage"];
             PassphraseSignature: components["schemas"]["PGPSignature"];
-            /** @description User's encrypted AddressKeyID. Must be the primary key from the AddressID */
-            AddressKeyID?: components["schemas"]["LongId"] | null;
+            /**
+             * @description User's encrypted AddressKeyID. Must be the primary key from the AddressID
+             * @default null
+             */
+            AddressKeyID: components["schemas"]["LongId"] | null;
             /**
              * @deprecated
              * @default null
@@ -3909,7 +4039,11 @@ export interface components {
          */
         DocumentType: 1 | 2;
         CreateDocumentDto: {
-            ContentKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentKeyPacket: string;
             ManifestSignature: components["schemas"]["PGPSignature"];
             /**
              * @description Unencrypted signature of the content session key (plain text of the ContentKeyPacket), signed with the NodeKey.
@@ -3919,8 +4053,11 @@ export interface components {
             /** @description Document=1, Sheet=2 */
             DocumentType?: components["schemas"]["DocumentType"];
             Name: components["schemas"]["PGPMessage"];
-            /** @description File/folder name hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description File/folder name hash. Hex encoded binary data
+             */
+            Hash: string;
             ParentLinkID: components["schemas"]["Id"];
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
@@ -3950,9 +4087,21 @@ export interface components {
             /** @description Document=1, Sheet=2 */
             DocumentType?: components["schemas"]["DocumentType"];
             ParentLinkID: components["schemas"]["Id"];
-            NodeKey: components["schemas"]["BinaryString"];
-            Name: components["schemas"]["BinaryString"];
-            NameHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            NodeKey: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Name: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            NameHash: string;
         };
         /** @description An encrypted ID */
         ShortId: string;
@@ -3972,6 +4121,10 @@ export interface components {
         EventType: 0 | 1 | 2 | 3;
         /** Thumbnail */
         ThumbnailTransformer: {
+            /**
+             * @deprecated
+             * @description Deprecated: fetch thumbnails by RevisionID and Type with POST /drive/volumes/{volumeID}/revisions/thumbnails
+             */
             ThumbnailID: string;
             /** @enum {integer} */
             Type: 1 | 2 | 3;
@@ -4281,11 +4434,8 @@ export interface components {
              * @default null
              */
             ContextShareID: components["schemas"]["Id"] | null;
-            /**
-             * @description If a file was moved to a different context share, this shows the old, origin share
-             * @default null
-             */
-            FromContextShareID: components["schemas"]["Id"];
+            /** @description If a file was moved to a different context share, this shows the old, origin share */
+            FromContextShareID?: components["schemas"]["Id"];
             /**
              * @description Optional event data
              * @default null
@@ -4389,8 +4539,11 @@ export interface components {
              */
             XAttr: components["schemas"]["PGPMessage"] | null;
             Name: components["schemas"]["PGPMessage"];
-            /** @description File/folder name hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description File/folder name hash. Hex encoded binary data
+             */
+            Hash: string;
             ParentLinkID: components["schemas"]["Id"];
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
@@ -4443,7 +4596,7 @@ export interface components {
             Code: 1000;
         };
         CheckAvailableHashesRequestDto: {
-            Hashes: components["schemas"]["HexBinaryString"][];
+            Hashes: string[];
             /**
              * @description Client UID list to filter pending drafts with. If not provided, all conflicting draft hashes will be returned in `PendingHashes`
              * @default null
@@ -4451,13 +4604,17 @@ export interface components {
             ClientUID: string[] | null;
         };
         PendingHashResponseDto: {
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            Hash: string;
             RevisionID: components["schemas"]["Id"];
             LinkID: components["schemas"]["Id"];
             ClientUID: string | null;
         };
         AvailableHashesResponseDto: {
-            AvailableHashes: components["schemas"]["HexBinaryString"][];
+            AvailableHashes: string[];
             /** @description Hashes of existing drafts excluding the ones of provided ClientUIDs */
             PendingHashes: components["schemas"]["PendingHashResponseDto"][];
             /**
@@ -4473,14 +4630,23 @@ export interface components {
             Name: components["schemas"]["PGPMessage"];
             /** @description Node passphrase, reusing same session key as previously. */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ] */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Name hash. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]. Hex encoded binary data
+             */
+            ContentHash: string;
         };
         PhotosDto: {
-            /** @description Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ] */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]. Hex encoded binary data
+             */
+            ContentHash: string;
             /** @default [] */
             RelatedPhotos: components["schemas"]["RelatedPhotoDto"][];
         };
@@ -4489,8 +4655,11 @@ export interface components {
             Name: components["schemas"]["PGPMessage"];
             /** @description Node passphrase, reusing same session key as previously. */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Name hash. Hex encoded binary data
+             */
+            Hash: string;
             /** @description Volume ID to copy to. */
             TargetVolumeID: components["schemas"]["Id"];
             /** @description New parent link ID to copy to. */
@@ -4597,7 +4766,11 @@ export interface components {
             ModifyTime: number;
             TrashTime: number | null;
             Name: components["schemas"]["PGPMessage"];
-            NameHash: components["schemas"]["HexBinaryString"] | null;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            NameHash: string | null;
             NodeKey: components["schemas"]["PGPPrivateKey"];
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
@@ -4615,7 +4788,11 @@ export interface components {
         PhotoDto: {
             CaptureTime: number;
             MainPhotoLinkID: components["schemas"]["Id"] | null;
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            ContentHash: string;
             RelatedPhotosLinkIDs: components["schemas"]["Id"][];
         };
         /**
@@ -4624,9 +4801,14 @@ export interface components {
          */
         ThumbnailType: 1 | 2 | 3;
         ThumbnailDto: {
+            /** @description Deprecated: fetch thumbnails by RevisionID and Type with POST /drive/volumes/{volumeID}/revisions/thumbnails */
             ThumbnailID: components["schemas"]["Id"];
             Type: components["schemas"]["ThumbnailType"];
-            Hash: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Hash: string;
             EncryptedSize: number;
         };
         ActiveRevisionDto: {
@@ -4653,7 +4835,11 @@ export interface components {
             ActiveRevision: components["schemas"]["ActiveRevisionDto"] | null;
             /** @description The sum of all revision sizes (blocks + thumbnails) excluding zero-rated ones. So this reflects the consumed storage quota rather than the actual encrypted size. */
             TotalEncryptedSize: number;
-            ContentKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentKeyPacket: string;
             MediaType?: string | null;
             ContentKeyPacketSignature?: components["schemas"]["PGPSignature"] | null;
         };
@@ -4677,12 +4863,15 @@ export interface components {
             InviteTime: number;
             /** Format: email */
             InviterEmail: string;
-            /** @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key */
-            MemberSharePassphraseKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key. Base64 encoded binary data
+             */
+            MemberSharePassphraseKeyPacket: string;
             /** @description PGP signature of the member key packet (encrypted) by inviter */
-            InviterSharePassphraseKeyPacketSignature: components["schemas"]["PGPSignature"];
+            InviterSharePassphraseKeyPacketSignature?: components["schemas"]["PGPSignature"] | null;
             /** @description Signature of the share passphrase's session key with the private key of the user (invitee). */
-            InviteeSharePassphraseSessionKeySignature: components["schemas"]["PGPSignature"];
+            InviteeSharePassphraseSessionKeySignature?: components["schemas"]["PGPSignature"] | null;
             SharePassphrase: components["schemas"]["PGPMessage"];
             SharePassphraseSignature: components["schemas"]["PGPSignature"];
             /** Format: email */
@@ -4761,18 +4950,23 @@ export interface components {
             Name: components["schemas"]["PGPMessage"];
             /** @description Node passphrase, reusing same session key as previously. The data packet may be omitted; the existing one is reused. */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
             /**
-             * @description Current name hash before move operation. Used to prevent race conditions.
+             * Format: hex
+             * @description Name hash. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Current name hash before move operation. Used to prevent race conditions.. Hex encoded binary data
              * @default null
              */
-            OriginalHash: components["schemas"]["HexBinaryString"] | null;
+            OriginalHash: string | null;
             /**
-             * @description Optional, except when moving a Photo-Link. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]
+             * Format: hex
+             * @description Optional, except when moving a Photo-Link. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]. Hex encoded binary data
              * @default null
              */
-            ContentHash: components["schemas"]["HexBinaryString"] | null;
+            ContentHash: string | null;
             /**
              * @description Node Passphrase Signature. Required when moving an anonymous Link. It must be signed by the SignatureEmail address.
              * @default null
@@ -4801,8 +4995,11 @@ export interface components {
             Name: components["schemas"]["PGPMessage"];
             /** @description Node passphrase, reusing same session key as previously. */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Name hash. Hex encoded binary data
+             */
+            Hash: string;
             ParentLinkID: components["schemas"]["Id"];
             /**
              * Format: email
@@ -4818,50 +5015,17 @@ export interface components {
              */
             SignatureAddress: components["schemas"]["AddressEmail"] | null;
             /**
-             * @description Current name hash before move operation. Used to prevent race conditions.
+             * Format: hex
+             * @description Current name hash before move operation. Used to prevent race conditions.. Hex encoded binary data
              * @default null
              */
-            OriginalHash: components["schemas"]["HexBinaryString"] | null;
+            OriginalHash: string | null;
             /**
-             * @deprecated
-             * @description Deprecated: Target ShareID (for move between shares/devices). Determined on the backend automatically
+             * Format: hex
+             * @description Optional, except when moving a Photo-Link. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]. Hex encoded binary data
              * @default null
              */
-            NewShareID: components["schemas"]["Id"] | null;
-            /**
-             * @description Optional, except when moving a Photo-Link. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]
-             * @default null
-             */
-            ContentHash: components["schemas"]["HexBinaryString"] | null;
-            /**
-             * @description Node Passphrase Signature. Required when moving an anonymous Link. It must be signed by the SignatureEmail address.
-             * @default null
-             */
-            NodePassphraseSignature: components["schemas"]["PGPSignature"] | null;
-            /**
-             * Format: email
-             * @description Signature email address used for the NodePassphraseSignature.
-             * @default null
-             */
-            SignatureEmail: components["schemas"]["AddressEmail"] | null;
-        };
-        MoveLinkV2RequestDto: {
-            /** @description Name, reusing same session key as previously. */
-            Name: components["schemas"]["PGPMessage"];
-            /** @description Node passphrase, reusing same session key as previously. */
-            NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            ParentLinkID: components["schemas"]["Id"];
-            /** @description Current name hash before move operation. Used to prevent race conditions. */
-            OriginalHash: components["schemas"]["HexBinaryString"];
-            /** @description Signature email address used for signing name */
-            NameSignatureEmail: components["schemas"]["AddressEmail"];
-            /**
-             * @description Optional, except when moving a Photo-Link. Photo content hash, hmacsha256 of sha1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]
-             * @default null
-             */
-            ContentHash: components["schemas"]["HexBinaryString"] | null;
+            ContentHash: string | null;
             /**
              * @description Node Passphrase Signature. Required when moving an anonymous Link. It must be signed by the SignatureEmail address.
              * @default null
@@ -4877,8 +5041,11 @@ export interface components {
         RenameLinkRequestDto: {
             /** @description Name, reusing same session key as previously. */
             Name: components["schemas"]["PGPMessage"];
-            /** @description Name hash; ignored/nullable for root-links */
-            Hash?: string | null;
+            /**
+             * @description Name hash; ignored/nullable for root-links
+             * @default null
+             */
+            Hash: string | null;
             /**
              * Format: email
              * @description Signature email address used for signing name; Required when not passing `SignatureAddress`
@@ -4903,6 +5070,15 @@ export interface components {
              */
             MIMEType: string | null;
         };
+        SetHybridFolderKeyItemDto: {
+            /** @description The folder or album the hybrid folder key is set on */
+            LinkID: components["schemas"]["Id"];
+            /** @description V2 symmetric node key encrypted and signed with the V1 node key. It can only be set once. */
+            HybridFolderKey: components["schemas"]["PGPMessage"];
+        };
+        SetHybridFolderKeysRequestDto: {
+            Links: components["schemas"]["SetHybridFolderKeyItemDto"][];
+        };
         UpdateMissingHashKeyItemDto: {
             LinkID: components["schemas"]["Id"];
             VolumeID: components["schemas"]["Id"];
@@ -4914,19 +5090,23 @@ export interface components {
         CommitRevisionPhotoDto: {
             /** @description Photo capture timestamp (in seconds), use negative values for times before 1970 */
             CaptureTime: number;
-            /** @description Photo content hash, lowercase hex representation of HMAC SHA256 of SHA1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ] */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Photo content hash, lowercase hex representation of HMAC SHA256 of SHA1 content using parent folder's hash key [ lower_hex(hmacSha256(folder hash key, lower_hex(sha1(plain content)))) ]. Hex encoded binary data
+             */
+            ContentHash: string;
             /**
              * @description Main photo LinkID reference. Pass null if none.
              * @default null
              */
             MainPhotoLinkID: components["schemas"]["Id"] | null;
             /**
+             * Format: byte
              * @deprecated
-             * @description Deprecated: Clients persist exif information in xAttr instead
+             * @description Deprecated: Clients persist exif information in xAttr instead. Base64 encoded binary data
              * @default null
              */
-            Exif: components["schemas"]["BinaryString"] | null;
+            Exif: string | null;
             /**
              * @description List of tags to be assigned to the photo
              * @default null
@@ -4982,16 +5162,28 @@ export interface components {
             ChecksumVerified: boolean;
         };
         CommitRevisionCryptoV2Dto: {
-            ManifestHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            ManifestHash: string;
             /**
              * Format: email
              * @description Address used to sign the manifest. Is null for anonymous users. Must be the address in the membership of the context share.
              */
             SignatureEmail: components["schemas"]["AddressEmail"] | null;
             ManifestSignature: components["schemas"]["PGPSignature"] | null;
-            Salt: components["schemas"]["BinaryString"];
-            /** @default null */
-            XAttr: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Salt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            XAttr: string | null;
             /** @default null */
             Photo: components["schemas"]["CommitRevisionPhotoDto"] | null;
             /**
@@ -5002,7 +5194,11 @@ export interface components {
         };
         CreateFileDto: {
             MIMEType: string;
-            ContentKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentKeyPacket: string;
             /**
              * @description Unencrypted signature of the content session key (plain text of the ContentKeyPacket), signed with the NodeKey.
              * @default null
@@ -5019,8 +5215,11 @@ export interface components {
              */
             IntendedUploadSize: number | null;
             Name: components["schemas"]["PGPMessage"];
-            /** @description File/folder name hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description File/folder name hash. Hex encoded binary data
+             */
+            Hash: string;
             ParentLinkID: components["schemas"]["Id"];
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
@@ -5060,9 +5259,21 @@ export interface components {
              */
             IntendedUploadSize: number | null;
             ParentLinkID: components["schemas"]["Id"];
-            NodeKey: components["schemas"]["BinaryString"];
-            Name: components["schemas"]["BinaryString"];
-            NameHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            NodeKey: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Name: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            NameHash: string;
         };
         CreateRevisionRequestDto: {
             /** @default null */
@@ -5114,9 +5325,14 @@ export interface components {
          */
         RevisionState: 0 | 1 | 2;
         ThumbnailResponseDto: {
+            /** @description Deprecated: fetch thumbnails by RevisionID and Type with POST /drive/volumes/{volumeID}/revisions/thumbnails */
             ThumbnailID: components["schemas"]["Id"];
             Type: components["schemas"]["ThumbnailType"];
-            Hash: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Hash: string;
             Size: number;
         };
         RevisionResponseDto2: {
@@ -5132,8 +5348,12 @@ export interface components {
              * @enum {integer}
              */
             Thumbnail: 0 | 1;
-            /** @deprecated */
-            ThumbnailHash?: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @deprecated
+             * @description Base64 encoded binary data
+             */
+            ThumbnailHash?: string | null;
             /**
              * @deprecated
              * @description Size thumbnail in bytes; 0 if no thumbnail present
@@ -5183,8 +5403,16 @@ export interface components {
             Code: 1002;
         };
         VerificationData: {
-            VerificationCode: components["schemas"]["BinaryString"];
-            ContentKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            VerificationCode: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentKeyPacket: string;
             /**
              * ProtonResponseCode
              * @example 1000
@@ -5227,8 +5455,11 @@ export interface components {
             Code: 1000;
         };
         Verifier: {
-            /** @description Derived from verificationCode from GET /verification endpoint: base64(xor(verificationCode, padWithZeros(dataPacket, 32))) */
-            Token: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Derived from verificationCode from GET /verification endpoint: base64(xor(verificationCode, padWithZeros(dataPacket, 32))). Base64 encoded binary data
+             */
+            Token: string;
         };
         RequestUploadBlockInput: {
             /** @description Index of block in list (must be consecutive starting at 1) */
@@ -5248,10 +5479,12 @@ export interface components {
              */
             Size: number | null;
             /**
+             * Format: byte
              * @deprecated
-             * @description sha256 hash of encrypted block, base64 encoded. Deprecated and unused. Calculated based on actual upload
+             * @description sha256 hash of encrypted block, base64 encoded. Deprecated and unused. Calculated based on actual upload. Base64 encoded binary data
+             * @default null
              */
-            Hash?: components["schemas"]["BinaryString"] | null;
+            Hash: string | null;
         };
         RequestUploadThumbnailInput: {
             Type: components["schemas"]["ThumbnailType"];
@@ -5262,15 +5495,18 @@ export interface components {
              */
             Size: number | null;
             /**
+             * Format: byte
              * @deprecated
-             * @description sha256 hash of encrypted block, base64 encoded. Deprecated and unused. Calculated based on actual upload
+             * @description sha256 hash of encrypted block, base64 encoded. Deprecated and unused. Calculated based on actual upload. Base64 encoded binary data
+             * @default null
              */
-            Hash?: components["schemas"]["BinaryString"] | null;
+            Hash: string | null;
         };
         RequestUploadInput: {
             LinkID: components["schemas"]["Id"];
             RevisionID: components["schemas"]["Id"];
-            AddressID?: components["schemas"]["AddressID"] | null;
+            /** @default null */
+            AddressID: components["schemas"]["AddressID"] | null;
             /** @default null */
             VolumeID: components["schemas"]["Id"] | null;
             /**
@@ -5286,11 +5522,12 @@ export interface components {
              */
             Thumbnail: number | null;
             /**
+             * Format: byte
              * @deprecated
-             * @description sha256 hash of thumbnail contents
+             * @description sha256 hash of thumbnail contents. Base64 encoded binary data
              * @default null
              */
-            ThumbnailHash: components["schemas"]["BinaryString"] | null;
+            ThumbnailHash: string | null;
             /**
              * @deprecated
              * @description Size of thumbnail contents
@@ -5461,15 +5698,21 @@ export interface components {
             Tags: components["schemas"]["TagType"][];
         };
         FavoritePhotoDataDto: {
-            /** @description Name Hash */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Name Hash. Hex encoded binary data
+             */
+            Hash: string;
             Name: components["schemas"]["PGPMessage"];
             /** @description Email address used for signing name */
             NameSignatureEmail: components["schemas"]["AddressEmail"];
             /** @description Passphrase should be unchanged, reusing same session key as previously */
             NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @description Photo content hash */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Photo content hash. Hex encoded binary data
+             */
+            ContentHash: string;
             /** @description Nullable; Node Passphrase Signature. Required when moving an anonymous Link. It must be signed by the SignatureEmail address. */
             NodePassphraseSignature?: components["schemas"]["PGPSignature"] | null;
             /**
@@ -5537,19 +5780,33 @@ export interface components {
             LinkID: components["schemas"]["Id"];
             /** @description Unix timestamp (in seconds) of when the photo was taken as extracted by client from exif */
             CaptureTime: number;
-            /** @description File name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description Photo content hash, Hashmac of content using parent folder's hash key */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description File name hash. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Photo content hash, Hashmac of content using parent folder's hash key. Hex encoded binary data
+             */
+            ContentHash: string;
         };
         PhotoListingItemResponse: {
             LinkID: components["schemas"]["Id"];
+            /** @description ID of the active revision of the photo */
+            RevisionID: components["schemas"]["Id"];
             /** @description Unix timestamp (in seconds) of when the photo was taken as extracted by client from exif */
             CaptureTime: number;
-            /** @description File name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description Photo content hash, Hashmac of content using parent folder's hash key */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description File name hash. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Photo content hash, Hashmac of content using parent folder's hash key. Hex encoded binary data
+             */
+            ContentHash: string;
             /** @description Tags assigned to the photo */
             Tags: number[];
             RelatedPhotos: components["schemas"]["PhotoListingRelatedItemResponse"][];
@@ -5583,8 +5840,16 @@ export interface components {
         };
         PhotoAlbumDto: {
             AlbumLinkID: components["schemas"]["Id"];
-            Hash: components["schemas"]["HexBinaryString"];
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            ContentHash: string;
             AddedTime: number;
         };
         PhotoFileDto: {
@@ -5592,15 +5857,22 @@ export interface components {
             /** @description Timestamp of the photo capture in seconds since the Unix epoch; null on draft links */
             CaptureTime?: number | null;
             MainPhotoLinkID: components["schemas"]["Id"] | null;
-            /** @description Photo content hash, lowercase hex representation of HMAC SHA256 of SHA1 content using parent folder's hash key; Null on draft links */
-            ContentHash: components["schemas"]["HexBinaryString"] | null;
+            /**
+             * Format: hex
+             * @description Photo content hash, lowercase hex representation of HMAC SHA256 of SHA1 content using parent folder's hash key; Null on draft links. Hex encoded binary data
+             */
+            ContentHash: string | null;
             RelatedPhotosLinkIDs: components["schemas"]["Id"][];
             Albums: components["schemas"]["PhotoAlbumDto"][];
             /** @description Will be empty if the user is not the owner. */
             Tags: components["schemas"]["TagType"][];
             /** @description The sum of all revision sizes (blocks + thumbnails) excluding zero-rated ones. So this reflects the consumed storage quota rather than the actual encrypted size. */
             TotalEncryptedSize: number;
-            ContentKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentKeyPacket: string;
             MediaType?: string | null;
             ContentKeyPacketSignature?: components["schemas"]["PGPSignature"] | null;
         };
@@ -5668,14 +5940,30 @@ export interface components {
             XAttr: components["schemas"]["PGPMessage"];
         };
         AuthShareTokenRequestDto: {
-            ClientEphemeral: components["schemas"]["BinaryString"];
-            ClientProof: components["schemas"]["BinaryString"];
-            SRPSession: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ClientEphemeral: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ClientProof: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SRPSession: string;
         };
         AuthShareDataResponseDto: {
             VolumeID: components["schemas"]["Id"];
             LinkID: components["schemas"]["Id"];
-            SharePasswordSalt: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SharePasswordSalt: string;
             SharePassphrase: components["schemas"]["PGPMessage"];
             ShareKey: components["schemas"]["PGPPrivateKey"];
             /**
@@ -5687,7 +5975,11 @@ export interface components {
         AuthShareTokenResponseDto: {
             /** @description Session UID */
             UID: string;
-            ServerProof: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ServerProof: string;
             Share: components["schemas"]["AuthShareDataResponseDto"];
             /** @description Session Access token (present if new session) */
             AccessToken: string;
@@ -5735,9 +6027,21 @@ export interface components {
         };
         InitSRPSessionResponseDto: {
             Modulus: string;
-            ServerEphemeral: components["schemas"]["BinaryString"];
-            UrlPasswordSalt: components["schemas"]["BinaryString"];
-            SRPSession: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ServerEphemeral: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            UrlPasswordSalt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SRPSession: string;
             Version: number;
             Flags: number;
             /** @deprecated */
@@ -5752,47 +6056,69 @@ export interface components {
              */
             Code: 1000;
         };
-        CreateAnonymousDocumentResponseDto: {
-            Document: components["schemas"]["DocumentDetailsDto"];
-            AuthorizationToken: string;
+        CreateShareURLRequestDto: {
+            CreatorEmail: components["schemas"]["AddressEmail"];
             /**
-             * ProtonResponseCode
-             * @example 1000
+             * @description Permission bitfield, cannot exceed the owner's permissions. Valid permissions:
+             *      - 4: read access
+             *      - 6: read + write access
+             *
              * @enum {integer}
              */
-            Code: 1000;
-        };
-        RenameAnonymousLinkRequestDto: {
-            /** @description Name, reusing same session key as previously. */
-            Name: components["schemas"]["PGPMessage"];
-            /** @description Name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description Current name hash before move operation. Used to prevent race conditions. */
-            OriginalHash: components["schemas"]["HexBinaryString"];
+            Permissions: 4 | 6;
             /**
-             * Format: email
-             * @description Signature email address used for signing name
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            UrlPasswordSalt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SharePasswordSalt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SRPVerifier: string;
+            SRPModulusID: components["schemas"]["Id"];
+            /** @description Bitmap: 1 = custom password set, 2 = random password set */
+            Flags: number;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SharePassphraseKeyPacket: string;
+            /** @description PGP encrypted password. The password is encrypted with the user's address key. */
+            Password: components["schemas"]["PGPMessage"];
+            /** @description Maximum number of times this link can be accessed. 0 for infinite */
+            MaxAccesses: number;
+            /**
+             * @description UNIX timestamp (in seconds) after which this link is no longer accessible. Use this or ExpirationDuration for a relative expiration period. Max 90 days from now. Optional
              * @default null
              */
-            NameSignatureEmail: components["schemas"]["AddressEmail"] | null;
+            ExpirationTime: number | null;
             /**
-             * @description MIME type, optional, only on files.
+             * @description Number of seconds after which this link is no longer accessible. Maximum 90 days. Optional
              * @default null
              */
-            MIMEType: string | null;
-            /** @default null */
-            AuthorizationToken: string | null;
-        };
-        BootstrapShareTokenResponseDto: {
-            Token: components["schemas"]["TokenResponseDto"];
+            ExpirationDuration: number | null;
             /**
-             * ProtonResponseCode
-             * @example 1000
-             * @enum {integer}
+             * @deprecated
+             * @description PGP encrypted name. The name is encrypted with the user's address key. The name is only for user convenience.
+             * @default null
              */
-            Code: 1000;
+            Name: components["schemas"]["PGPMessage"] | null;
+        };
+        DeleteMultipleShareURLsRequestDto: {
+            /** @description List of ShareURL ids to delete. */
+            ShareURLIDs: components["schemas"]["EncryptedId"][];
         };
         ShareURLResponseDto: {
+            /**
+             * Format: base32
+             * @description Base32 (Crockford) encoded binary data
+             */
             Token: string;
             ShareURLID: components["schemas"]["Id"];
             ShareID: components["schemas"]["Id"];
@@ -5816,17 +6142,48 @@ export interface components {
              *                 - `1`: FLAG_CUSTOM_PASSWORD,
              *                 - `2`: FLAG_RANDOM_PASSWORD */
             Flags: number;
-            UrlPasswordSalt: components["schemas"]["BinaryString"];
-            SharePasswordSalt: components["schemas"]["BinaryString"];
-            SRPVerifier: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            UrlPasswordSalt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SharePasswordSalt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SRPVerifier: string;
             SRPModulusID: components["schemas"]["Id"];
             Password: components["schemas"]["PGPMessage"];
-            SharePassphraseKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            SharePassphraseKeyPacket: string;
             /**
              * @deprecated
              * @default null
              */
             Name: components["schemas"]["PGPMessage"] | null;
+        };
+        ListShareURLsResponseDto: {
+            ShareURLs: components["schemas"]["ShareURLResponseDto"][];
+            /**
+             * @deprecated
+             * @description Unused and deprecated. Always empty.
+             * @default []
+             */
+            Links: Record<string, never>;
+            /**
+             * ProtonResponseCode
+             * @example 1000
+             * @enum {integer}
+             */
+            Code: 1000;
         };
         ShareURLContext: {
             /** @description Share ID of the share highest in the tree with permissions */
@@ -5845,59 +6202,6 @@ export interface components {
              * @enum {integer}
              */
             Code: 1000;
-        };
-        ListShareURLsResponseDto: {
-            ShareURLs: components["schemas"]["ShareURLResponseDto"][];
-            /**
-             * @deprecated
-             * @description Unused and deprecated. Always empty.
-             * @default []
-             */
-            Links: Record<string, never>;
-            /**
-             * ProtonResponseCode
-             * @example 1000
-             * @enum {integer}
-             */
-            Code: 1000;
-        };
-        CreateShareURLRequestDto: {
-            CreatorEmail: components["schemas"]["AddressEmail"];
-            /**
-             * @description Permission bitfield, cannot exceed the owner's permissions. Valid permissions:
-             *      - 4: read access
-             *      - 6: read + write access
-             *
-             * @enum {integer}
-             */
-            Permissions: 4 | 6;
-            UrlPasswordSalt: components["schemas"]["BinaryString"];
-            SharePasswordSalt: components["schemas"]["BinaryString"];
-            SRPVerifier: components["schemas"]["BinaryString"];
-            SRPModulusID: components["schemas"]["Id"];
-            /** @description Bitmap: 1 = custom password set, 2 = random password set */
-            Flags: number;
-            SharePassphraseKeyPacket: components["schemas"]["BinaryString"];
-            /** @description PGP encrypted password. The password is encrypted with the user's address key. */
-            Password: components["schemas"]["PGPMessage"];
-            /** @description Maximum number of times this link can be accessed. 0 for infinite */
-            MaxAccesses: number;
-            /**
-             * @description UNIX timestamp (in seconds) after which this link is no longer accessible. Use this or ExpirationDuration for a relative expiration period. Max 90 days from now. Optional
-             * @default null
-             */
-            ExpirationTime: number | null;
-            /**
-             * @description Number of seconds after which this link is no longer accessible. Maximum 90 days. Optional
-             * @default null
-             */
-            ExpirationDuration: number | null;
-            /**
-             * @deprecated
-             * @description PGP encrypted name. The name is encrypted with the user's address key. The name is only for user convenience.
-             * @default null
-             */
-            Name: components["schemas"]["PGPMessage"] | null;
         };
         UpdateShareURLRequestDto: {
             /** @description UNIX timestamp (in seconds) after which this link is no longer accessible. Use this or ExpirationDuration for a relative expiration period. Max 90 days from now. */
@@ -5918,12 +6222,24 @@ export interface components {
              * @enum {integer|null}
              */
             Permissions: 4 | 6 | null;
-            /** @default null */
-            UrlPasswordSalt: components["schemas"]["BinaryString"] | null;
-            /** @default null */
-            SharePasswordSalt: components["schemas"]["BinaryString"] | null;
-            /** @default null */
-            SRPVerifier: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            UrlPasswordSalt: string | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            SharePasswordSalt: string | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            SRPVerifier: string | null;
             /** @default null */
             SRPModulusID: components["schemas"]["Id"] | null;
             /**
@@ -5931,8 +6247,12 @@ export interface components {
              * @default null
              */
             Flags: number | null;
-            /** @default null */
-            SharePassphraseKeyPacket: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            SharePassphraseKeyPacket: string | null;
             /**
              * @description PGP encrypted password. The password is encrypted with the user's address key.
              * @default null
@@ -5944,9 +6264,32 @@ export interface components {
              */
             MaxAccesses: number | null;
         };
-        DeleteMultipleShareURLsRequestDto: {
-            /** @description List of ShareURL ids to delete. */
-            ShareURLIDs: components["schemas"]["EncryptedId"][];
+        RevisionThumbnailsListInput: {
+            /** @description List of encrypted RevisionIDs. Maximum 150. */
+            RevisionIDs: components["schemas"]["Id"][];
+            Type: components["schemas"]["ThumbnailType"];
+        };
+        RevisionThumbnailResponse: {
+            RevisionID: components["schemas"]["Id"];
+            BareURL: string;
+            Token: string;
+        };
+        RevisionThumbnailErrorResponse: {
+            RevisionID: components["schemas"]["Id"];
+            Error: string;
+            Code: number;
+        };
+        ListRevisionThumbnailsResponse: {
+            /** @description One entry per distinct requested RevisionID that has a thumbnail of the requested type. */
+            Thumbnails: components["schemas"]["RevisionThumbnailResponse"][];
+            /** @description One entry per distinct requested RevisionID without a thumbnail of the requested type, with code 2501: Thumbnail not found. Returned alike when the revision does not exist, is a draft, is deleted, cannot be read by the caller, or has no thumbnail of the requested type. */
+            Errors: components["schemas"]["RevisionThumbnailErrorResponse"][];
+            /**
+             * ProtonResponseCode
+             * @example 1000
+             * @enum {integer}
+             */
+            Code: 1000;
         };
         ThumbnailIDsListInput: {
             /** @description List of encrypted ThumbnailIDs. Maximum 30. */
@@ -5973,10 +6316,16 @@ export interface components {
             Code: 1000;
         };
         ShareAbuseReportDto: {
-            /** @description Passphrase for reported Share's Share key, unencrypted, as a base64 encoded string */
-            SharePassphrase: components["schemas"]["BinaryString"];
-            /** @description Session-key of the membership, or invitation. Required for reporting direct Shares */
-            MemberSessionKey?: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Passphrase for reported Share's Share key, unencrypted, as a base64 encoded string. Base64 encoded binary data
+             */
+            SharePassphrase: string;
+            /**
+             * Format: byte
+             * @description Session-key of the membership, or invitation. Required for reporting direct Shares. Base64 encoded binary data
+             */
+            MemberSessionKey?: string | null;
             AbuseCategory: components["schemas"]["AbuseDtoCategory"];
             /** @description User message about the report. Required for copyright or leak reports. */
             ReporterMessage: string | null;
@@ -6008,46 +6357,184 @@ export interface components {
         ReportRecentlyAccessedItemsListDto: {
             RecentlyAccessedItems: components["schemas"]["ReportRecentlyAccessedItemDto"][];
         };
-        LinkMapQueryParameters: {
-            /** @default null */
-            SessionName: string | null;
-            /** @default null */
-            LastIndex: number | null;
-            /** @default 500 */
-            PageSize: number;
+        /** @enum {string} */
+        SearchExtractorType: "drive-node-metadata";
+        ExtractorRequest: {
+            Name: components["schemas"]["SearchExtractorType"];
+            Version: string;
+            Type: string;
+            /**
+             * @description Media types the extractor can handle. For content extractors only, omitted for metadata extractors.
+             * @default null
+             */
+            MediaTypes: string[] | null;
         };
-        LinkMapItemResponse: {
-            Index: number;
+        ExtractionQueueRequest: {
+            /** @description Client unique ID. Indicates which client started extraction, and thus can/should continue. */
+            ClientUID: string;
+            ActiveSearch: boolean;
+            Limit: number;
+            AvailableExtractors: components["schemas"]["ExtractorRequest"][];
+        };
+        QueuedItem: {
+            VolumeID: components["schemas"]["Id"];
             LinkID: components["schemas"]["Id"];
-            ParentLinkID?: components["schemas"]["Id"] | null;
-            Type: components["schemas"]["NodeType2"];
-            Name: components["schemas"]["PGPMessage"];
-            Hash?: components["schemas"]["HexBinaryString"] | null;
-            State: components["schemas"]["LinkState2"];
-            Size: number;
-            MIMEType: string;
-            CreateTime: number;
-            ModifyTime: number;
-            /** @default null */
-            NodeKey: components["schemas"]["PGPPrivateKey"];
-            /** @default null */
-            NodePassphrase: components["schemas"]["PGPMessage"];
-            /** @default null */
-            NodePassphraseSignature: components["schemas"]["PGPSignature"];
-            /** @default null */
-            NodeSignatureEmail: string;
+            Extractors: components["schemas"]["SearchExtractorType"][];
         };
-        LinkMapResponse: {
-            SessionName: string;
-            More: number;
-            Total: number;
-            Links: components["schemas"]["LinkMapItemResponse"][];
+        UpToDateExtractor: {
+            Extractor: components["schemas"]["SearchExtractorType"];
+            UpToDate: boolean;
+        };
+        ExtractionQueueResponse: {
+            Queue: components["schemas"]["QueuedItem"][];
+            UpToDate: components["schemas"]["UpToDateExtractor"][];
+            BlockedExtractors: unknown[] | {
+                [key: string]: unknown;
+            };
+            DeadlineBy: number;
+            RequestAgainAfter: number;
             /**
              * ProtonResponseCode
              * @example 1000
              * @enum {integer}
              */
             Code: 1000;
+        };
+        UserSearchKeyResponseDto: {
+            /**
+             * Format: byte
+             * @description Encrypted search key, encoded in base64 format; null when search is not initialised yet. Base64 encoded binary data
+             */
+            EncryptedSearchKey: string | null;
+            /** @description Version of the search key; null when search is not initialised yet */
+            Version: number | null;
+            /**
+             * ProtonResponseCode
+             * @example 1000
+             * @enum {integer}
+             */
+            Code: 1000;
+        };
+        InitializeSearchDto: {
+            /**
+             * Format: byte
+             * @description Encrypted search key, and encoded in base64 format. Base64 encoded binary data
+             */
+            EncryptedSearchKey: string;
+            /** @description It should be null unless the user has reset their password; if set, should match current version and would be overridden */
+            PreviousVersion?: number | null;
+        };
+        ListExtractedDataRequestDto: {
+            /**
+             * @description Only RecentlyAccessed is supported for now
+             * @enum {string}
+             */
+            Context: "RecentlyAccessed" | "MyFiles" | "Devices" | "SharedWithMe";
+            Extractor: "drive-node-metadata"[];
+            /** @description Anchor of the previous response, sent back unchanged to get the next page. Send it null to start from the
+             *     most recently accessed node. It is opaque: do not parse, build or modify it.
+             *     An anchor not issued by the server is rejected with a 422.
+             *     Nodes accessed again and extracts added before the anchor since it was issued are only returned
+             *     after restarting without an anchor. */
+            Anchor: string | null;
+        };
+        ExtractorDto: {
+            Name: components["schemas"]["SearchExtractorType"];
+            /**
+             * @description Semver version of the extractor
+             * @example 1.0.0
+             */
+            Version: string;
+        };
+        /** @description Exactly one of the two variants, matching the crypto version of the node */
+        SearchBlobKeyForNodeKeyDto: {
+            /** @description Search blob key encrypted to the node key, as an armored PGP message, for crypto V1 and Hybrid nodes */
+            SearchBlobKeyForV1NodeKey: components["schemas"]["PGPMessage"] | null;
+            /**
+             * Format: byte
+             * @description Search blob key wrapped with the node key-encryption key, for crypto V2 and migrated nodes, base64 encoded. Base64 encoded binary data
+             */
+            SearchBlobKeyForV2NodeKey: string | null;
+        };
+        StoredExtractedSearchDataPayloadDto: {
+            /**
+             * Format: byte
+             * @description Extracted data encrypted with the search blob key, base64 encoded. Base64 encoded binary data
+             */
+            ExtractedData: string;
+            /**
+             * Format: byte
+             * @description Search blob key wrapped with the user search key, base64 encoded. Null when the user did not submit this extract, unwrap the search blob key with the node key instead. Base64 encoded binary data
+             */
+            SearchBlobKeyForUser?: string | null;
+            SearchBlobKeyForNodeKey: components["schemas"]["SearchBlobKeyForNodeKeyDto"];
+        };
+        StoredExtractedDataItemDto: {
+            VolumeID: components["schemas"]["Id"];
+            LinkID: components["schemas"]["Id"];
+            Extractor: components["schemas"]["ExtractorDto"];
+            /** @description Changes whenever the extracted data is replaced */
+            ExtractedBlobDataID: components["schemas"]["Id"];
+            ExtractedSearchDataPayload: components["schemas"]["StoredExtractedSearchDataPayloadDto"];
+            /** @description Unix timestamp of the last access of the node by the user. Null for items outside the recently accessed window, which have no access time. */
+            LastAccessedAt: number | null;
+        };
+        ListExtractedDataResponseDto: {
+            ExtractedData: components["schemas"]["StoredExtractedDataItemDto"][];
+            /** @description True when this is the last page and every node from the request Anchor on has readable extracted data for each requested extractor. Nodes before the Anchor were covered by earlier pages */
+            ExtractsFullyUpToDate: boolean;
+            /** @description Opaque position after the last returned item, send it as the Anchor query parameter to get the next
+             *     page. When no item is returned it is the request Anchor unchanged, null on a first call.
+             *     The same position is encoded differently on every call, so do not compare anchors, use
+             *     ExtractsFullyUpToDate to know when everything has been received. */
+            Anchor: string | null;
+            /**
+             * ProtonResponseCode
+             * @example 1000
+             * @enum {integer}
+             */
+            Code: 1000;
+        };
+        /** @enum {string} */
+        SearchExtractionIssueReason: "DECRYPTION_KEY" | "DECRYPTION_NAME" | "DECRYPTION_CONTENT" | "EXTRACTING" | "OTHER";
+        ExtractionIssueDto: {
+            /** @description Client unique ID of the client reporting the issue. */
+            ClientUID: string;
+            VolumeID: components["schemas"]["Id"];
+            LinkID: components["schemas"]["Id"];
+            /** @description Revision the extraction failed on. Required for files, ignored for folders */
+            RevisionID: components["schemas"]["Id"] | null;
+            Extractor: components["schemas"]["ExtractorDto"];
+            Reason: components["schemas"]["SearchExtractionIssueReason"];
+        };
+        ReportExtractionIssuesRequestDto: {
+            ExtractionIssues: components["schemas"]["ExtractionIssueDto"][];
+        };
+        ExtractedSearchDataPayloadDto: {
+            /**
+             * Format: byte
+             * @description Extracted data encrypted with the search blob key; its maximum size depends on the extractor. Base64 encoded binary data
+             */
+            ExtractedData: string;
+            /**
+             * Format: byte
+             * @description Search blob key wrapped with the user search key. Base64 encoded binary data
+             */
+            SearchBlobKeyForUser: string;
+            SearchBlobKeyForNodeKey: components["schemas"]["SearchBlobKeyForNodeKeyDto"];
+        };
+        ExtractedDataItemDto: {
+            VolumeID: components["schemas"]["Id"];
+            LinkID: components["schemas"]["Id"];
+            /** @description Revision the data was extracted from. Required for files, ignored for folders */
+            RevisionID: components["schemas"]["Id"] | null;
+            Extractor: components["schemas"]["ExtractorDto"];
+            ExtractedSearchDataPayload: components["schemas"]["ExtractedSearchDataPayloadDto"];
+        };
+        SubmitExtractedDataRequestDto: {
+            /** @description Client unique ID of the client submitting the extracted data. */
+            ClientUID: string;
+            ExtractedData: components["schemas"]["ExtractedDataItemDto"][];
         };
         VolumeDto: {
             VolumeID: components["schemas"]["Id"];
@@ -6120,8 +6607,11 @@ export interface components {
              * @enum {integer}
              */
             Permissions: 4 | 6 | 22;
-            /** @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key */
-            KeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key. Base64 encoded binary data
+             */
+            KeyPacket: string;
             /** @description PGP signature of the member key packet (encrypted) by inviter */
             KeyPacketSignature: components["schemas"]["PGPSignature"] | null;
             /** @description Signature of the share passphrase's session key with the private key of the user (invitee). */
@@ -6142,7 +6632,11 @@ export interface components {
         KeyPacketResponseDto: {
             AddressID: components["schemas"]["LongId"];
             AddressKeyID: components["schemas"]["LongId"];
-            KeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            KeyPacket: string;
             /** @description 1=active, 3=locked */
             State: components["schemas"]["ShareMemberState"];
             /**
@@ -6263,11 +6757,24 @@ export interface components {
             /** @description Indicates if editor members of this share could reshare it or not */
             Value: boolean;
         };
+        UnmigratedSharesResponseDto: {
+            /** @description ShareIDs that can be migrated */
+            ShareIDs: components["schemas"]["Id"][];
+            /**
+             * ProtonResponseCode
+             * @example 1000
+             * @enum {integer}
+             */
+            Code: 1000;
+        };
         ShareKPMigrationData: {
             /** @description Share to migrate. Can only be Active (State=1) Shares of Type=2 */
             ShareID: components["schemas"]["Id"];
-            /** @description Key packet to decrypt the share passphrase, encrypted with the node key, base64 encoded */
-            PassphraseNodeKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Key packet to decrypt the share passphrase, encrypted with the node key, base64 encoded. Base64 encoded binary data
+             */
+            PassphraseNodeKeyPacket: string;
         };
         MigrateSharesRequestDto: {
             /**
@@ -6299,16 +6806,6 @@ export interface components {
              */
             Code: 1000;
         };
-        UnmigratedSharesResponseDto: {
-            /** @description ShareIDs that can be migrated */
-            ShareIDs: components["schemas"]["Id"][];
-            /**
-             * ProtonResponseCode
-             * @example 1000
-             * @enum {integer}
-             */
-            Code: 1000;
-        };
         CreateShareRequestDto: {
             AddressID: components["schemas"]["AddressID"];
             RootLinkID: components["schemas"]["Id"];
@@ -6316,9 +6813,16 @@ export interface components {
             /** @description Full PGP message containing (optionally) PassphraseNodeKP and SharePassphrase-KP and data-packet (encrypted SharePassphrase) -> in this exact order */
             SharePassphrase: components["schemas"]["PGPMessage"];
             SharePassphraseSignature: components["schemas"]["PGPSignature"];
-            /** @description Key packet for passphrase of referenced link's node key passphrase */
-            PassphraseKeyPacket: components["schemas"]["BinaryString"];
-            NameKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Key packet for passphrase of referenced link's node key passphrase. Base64 encoded binary data
+             */
+            PassphraseKeyPacket: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            NameKeyPacket: string;
             /**
              * @deprecated
              * @default null
@@ -6397,8 +6901,11 @@ export interface components {
              * @enum {integer}
              */
             Permissions: 4 | 6 | 22;
-            /** @description Base64 signature of "inviteemail|base64(share passphrase session key)" signed with the admin's address key and the signature context `drive.share-member.external-invitation` */
-            ExternalInvitationSignature: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 signature of "inviteemail|base64(share passphrase session key)" signed with the admin's address key and the signature context `drive.share-member.external-invitation`. Base64 encoded binary data
+             */
+            ExternalInvitationSignature: string;
         };
         InvitationEmailDetailsRequestDto: {
             Message?: string | null;
@@ -6429,8 +6936,11 @@ export interface components {
              * @enum {integer}
              */
             Permissions: 4 | 6 | 22;
-            /** @description Base64 signature of "inviteemail|base64(share passphrase session key)" signed with the admin's address key and the signature context `drive.share-member.external-invitation` */
-            ExternalInvitationSignature: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 signature of "inviteemail|base64(share passphrase session key)" signed with the admin's address key and the signature context `drive.share-member.external-invitation`. Base64 encoded binary data
+             */
+            ExternalInvitationSignature: string;
             State: components["schemas"]["ExternalInvitationState"];
             CreateTime: number;
         };
@@ -6482,8 +6992,11 @@ export interface components {
             Permissions: 4 | 6 | 22;
         };
         AcceptInvitationRequestDto: {
-            /** @description Signature of the share passphrase's session key with the private key of the user (invitee) and the signature context `drive.share-member.member`, base64 encoded */
-            SessionKeySignature: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Signature of the share passphrase's session key with the private key of the user (invitee) and the signature context `drive.share-member.member`, base64 encoded. Base64 encoded binary data
+             */
+            SessionKeySignature: string;
         };
         InvitationRequestDto: {
             InviterEmail: components["schemas"]["AddressEmail"];
@@ -6497,10 +7010,16 @@ export interface components {
              * @enum {integer}
              */
             Permissions: 4 | 6 | 22;
-            /** @description Encrypting the share passphrase's session key with the invitee's public address key, base64 encoded */
-            KeyPacket: components["schemas"]["BinaryString"];
-            /** @description Signature of the above member key packet with the private key of the user (inviter) and the signature context `drive.share-member.inviter`, base64 encoded */
-            KeyPacketSignature: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Encrypting the share passphrase's session key with the invitee's public address key, base64 encoded. Base64 encoded binary data
+             */
+            KeyPacket: string;
+            /**
+             * Format: byte
+             * @description Signature of the above member key packet with the private key of the user (inviter) and the signature context `drive.share-member.inviter`, base64 encoded. Base64 encoded binary data
+             */
+            KeyPacketSignature: string;
             /** @default null */
             ExternalInvitationID: components["schemas"]["ShortId"] | null;
         };
@@ -6524,10 +7043,16 @@ export interface components {
              * @enum {integer}
              */
             Permissions: 4 | 6 | 22;
-            /** @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key */
-            KeyPacket: components["schemas"]["BinaryString"];
-            /** @description PGP signature of the member key packet (encrypted) by inviter */
-            KeyPacketSignature: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key. Base64 encoded binary data
+             */
+            KeyPacket: string;
+            /**
+             * Format: byte
+             * @description PGP signature of the member key packet (encrypted) by inviter. Base64 encoded binary data
+             */
+            KeyPacketSignature: string;
             CreateTime: number;
         };
         InviteUserResponseDto: {
@@ -6652,12 +7177,21 @@ export interface components {
              * @enum {integer}
              */
             Permissions: 4 | 6 | 22;
-            /** @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key */
-            KeyPacket: components["schemas"]["BinaryString"];
-            /** @description PGP signature of the member key packet (encrypted) by inviter */
-            KeyPacketSignature: components["schemas"]["BinaryString"];
-            /** @description Signature of the share passphrase's session key with the private key of the user (invitee). */
-            SessionKeySignature: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description base64 encoded key packet, encrypting the share passphrase's session key with the invitee's address key. Base64 encoded binary data
+             */
+            KeyPacket: string;
+            /**
+             * Format: byte
+             * @description PGP signature of the member key packet (encrypted) by inviter. Base64 encoded binary data
+             */
+            KeyPacketSignature: string;
+            /**
+             * Format: byte
+             * @description Signature of the share passphrase's session key with the private key of the user (invitee).. Base64 encoded binary data
+             */
+            SessionKeySignature: string;
             CreateTime: number;
         };
         ListShareMembersResponseDto: {
@@ -6681,6 +7215,7 @@ export interface components {
             Permissions: 4 | 6 | 22;
         };
         SecurityRequestDto: {
+            /** @default [] */
             Hashes: string[];
         };
         SecurityResponseResultDto: {
@@ -6728,18 +7263,20 @@ export interface components {
              * @description [DEPRECATED] Always NULL
              */
             B2BPhotosEnabled: null;
-            Layout: components["schemas"]["LayoutSetting"];
-            Sort: components["schemas"]["SortSetting"];
+            Layout: components["schemas"]["LayoutSetting"] | null;
+            Sort: components["schemas"]["SortSetting"] | null;
             /** @description Number of days revisions should be retained. If null, default will be used by backend. Changing the setting is only available to paid users, free users will always use the default. */
-            RevisionRetentionDays: components["schemas"]["RevisionRetentionDays"];
+            RevisionRetentionDays: components["schemas"]["RevisionRetentionDays"] | null;
             /** @description Indicates if email notifications for comment activity in Proton Docs are enabled. If null, the default value to 0 = false will be used by backend. */
-            DocsCommentsNotificationsEnabled?: boolean | null;
+            DocsCommentsNotificationsEnabled: boolean | null;
             /** @description Indicates if email notifications for comment activity in Proton Docs should include the document name. If null, the default value to 0 = false will be used by backend. */
-            DocsCommentsNotificationsIncludeDocumentName?: boolean | null;
+            DocsCommentsNotificationsIncludeDocumentName: boolean | null;
             /** @description Indicates user-preferred font in Proton Docs. */
-            DocsFontPreference?: string | null;
+            DocsFontPreference: string | null;
             /** @description Order and visibility of Photo Tags, tags not in the list should not be shown; Use defaults when NULL; Show no tags if empty array. */
-            PhotoTags?: number[] | null;
+            PhotoTags: number[] | null;
+            /** @description Did the user enable/disable content search */
+            ContentSearchEnabled: boolean | null;
         };
         /**
          * @description <p>Number of days revisions should be retained if not defined by the user. Default ALWAYS used for free users, even if different value is set (premium feature).</p><details><summary>See values descriptions</summary><table><tr><th>Value</th><th>Description</th></tr><tr><td>0</td><td>DAYS_0</td></tr><tr><td>7</td><td>DAYS_7</td></tr><tr><td>30</td><td>DAYS_30</td></tr><tr><td>180</td><td>DAYS_180</td></tr><tr><td>365</td><td>DAYS_365</td></tr><tr><td>3650</td><td>DAYS_3650</td></tr></table></details>
@@ -6760,6 +7297,8 @@ export interface components {
             DocsCommentsNotificationsIncludeDocumentName: boolean;
             /** @description Default order and visibility of Photo Tags. */
             PhotoTags: number[];
+            /** @description Indicates if content search is enabled. If null, the default value to 1 = true will be used by backend. */
+            ContentSearchEnabled: boolean;
         };
         SettingsResponse: {
             /** @description User settings as defined by the user. */
@@ -6774,10 +7313,10 @@ export interface components {
             Code: 1000;
         };
         UserSettingsRequest: {
-            Layout: components["schemas"]["LayoutSetting"];
-            Sort: components["schemas"]["SortSetting"];
+            Layout?: components["schemas"]["LayoutSetting"] | null;
+            Sort?: components["schemas"]["SortSetting"] | null;
             /** @description Number of days revisions should be retained. If null, default will be used by backend. Changing the setting is only available to paid users, free users will always use the default. */
-            RevisionRetentionDays: components["schemas"]["RevisionRetentionDays"];
+            RevisionRetentionDays?: components["schemas"]["RevisionRetentionDays"] | null;
             /** @description Indicates if email notifications for comment activity in Proton Docs are enabled. If null, the default value to 0 = false will be used by backend. */
             DocsCommentsNotificationsEnabled?: boolean | null;
             /** @description Indicates if email notifications for comment activity in Proton Docs should include the document name. If null, the default value to 0 = false will be used by backend. */
@@ -6786,6 +7325,8 @@ export interface components {
             DocsFontPreference?: string | null;
             /** @description Order and visibility of Photo Tags, tags not in the list should not be shown; Use defaults when NULL; Show no tags if empty array. */
             PhotoTags?: components["schemas"]["TagType"][] | null;
+            /** @description Indicates if content search enabled. If null, the default value to 1 = true will be used by backend. */
+            ContentSearchEnabled?: boolean | null;
         };
         CreateOrgVolumeRequestDto: {
             AddressID: components["schemas"]["AddressID"];
@@ -6849,8 +7390,11 @@ export interface components {
             FolderPassphrase: components["schemas"]["PGPMessage"];
             FolderPassphraseSignature: components["schemas"]["PGPSignature"];
             FolderHashKey: components["schemas"]["PGPMessage"];
-            /** @description User's encrypted AddressKeyID. Must be the primary key from the AddressID */
-            AddressKeyID?: components["schemas"]["LongId"] | null;
+            /**
+             * @description User's encrypted AddressKeyID. Must be the primary key from the AddressID
+             * @default null
+             */
+            AddressKeyID: components["schemas"]["LongId"] | null;
             /**
              * @deprecated
              * @default null
@@ -6907,8 +7451,11 @@ export interface components {
             LockedShareID: components["schemas"]["Id"];
             /** @description Folder name as armored PGP message */
             Name: components["schemas"]["PGPMessage"];
-            /** @description Hash of the name */
-            Hash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hash of the name. Hex encoded binary data
+             */
+            Hash: string;
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
             /**
@@ -6920,8 +7467,11 @@ export interface components {
         RestoreRootShareDto: {
             /** @description ShareID of the existing share on the old volume */
             LockedShareID: components["schemas"]["Id"];
-            /** @description Key packet for the share passphrase, encrypted with the active key associated with the new volume. Encoded with Base64. */
-            ShareKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Key packet for the share passphrase, encrypted with the active key associated with the new volume. Encoded with Base64.. Base64 encoded binary data
+             */
+            ShareKeyPacket: string;
             /** @description Signed with new key as armored PGP signature */
             PassphraseSignature: components["schemas"]["PGPSignature"];
         };
@@ -6933,8 +7483,11 @@ export interface components {
             Devices: components["schemas"]["RestoreRootShareDto"][];
             /** @default [] */
             PhotoShares: components["schemas"]["RestoreRootShareDto"][];
-            /** @description User's encrypted AddressKeyID. Must be the primary key from the signatureAddress */
-            AddressKeyID?: components["schemas"]["LongId"] | null;
+            /**
+             * @description User's encrypted AddressKeyID. Must be the primary key from the signatureAddress
+             * @default null
+             */
+            AddressKeyID: components["schemas"]["LongId"] | null;
         };
         AddPhotoToAlbumWithLinkIDResponseDto: Record<string, never>;
         MultiResponsesPerLinkFactory: {
@@ -6977,7 +7530,11 @@ export interface components {
         };
         BlockResponseDto: {
             Index: number;
-            Hash: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Hash: string;
             Token: string | null;
             /** @deprecated */
             URL?: string | null;
@@ -7000,10 +7557,16 @@ export interface components {
             /** @description Unix timestamp (in seconds) of when the photo was taken as extracted by client from exif. Negative values represent times before 1970 */
             CaptureTime: number;
             MainPhotoLinkID: components["schemas"]["Id"] | null;
-            /** @description File name hash */
-            Hash: components["schemas"]["HexBinaryString"];
-            /** @description Photo content hash, Hashmac of content using parent folder's hash key */
-            ContentHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description File name hash. Hex encoded binary data
+             */
+            Hash: string;
+            /**
+             * Format: hex
+             * @description Photo content hash, Hashmac of content using parent folder's hash key. Hex encoded binary data
+             */
+            ContentHash: string;
             /** @description LinkIDs of related Photos if there are any */
             RelatedPhotosLinkIDs: components["schemas"]["Id"][];
             /**
@@ -7028,8 +7591,12 @@ export interface components {
              * @enum {integer}
              */
             Thumbnail: 0 | 1;
-            /** @deprecated */
-            ThumbnailHash?: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @deprecated
+             * @description Base64 encoded binary data
+             */
+            ThumbnailHash?: string | null;
             /**
              * @deprecated
              * @description Size thumbnail in bytes; 0 if no thumbnail present
@@ -7083,7 +7650,11 @@ export interface components {
         };
         SmallFileUploadMetadataRequestDto: {
             Name: components["schemas"]["PGPMessage"];
-            NameHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            NameHash: string;
             ParentLinkID: components["schemas"]["Id"];
             NodePassphrase: components["schemas"]["PGPMessage"];
             NodePassphraseSignature: components["schemas"]["PGPSignature"];
@@ -7094,11 +7665,19 @@ export interface components {
             SignatureEmail: components["schemas"]["AddressEmail"] | null;
             NodeKey: components["schemas"]["PGPPrivateKey"];
             MIMEType: string;
-            ContentKeyPacket: components["schemas"]["BinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentKeyPacket: string;
             /** @description Unencrypted signature of the content session key (plain text of the ContentKeyPacket), signed with the NodeKey. */
             ContentKeyPacketSignature: components["schemas"]["PGPSignature"] | null;
             ManifestSignature: components["schemas"]["PGPSignature"];
-            ContentBlockVerificationToken: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentBlockVerificationToken: string | null;
             /**
              * @description Extended attributes encrypted with link key
              * @default null
@@ -7126,10 +7705,22 @@ export interface components {
              */
             SignatureEmail: components["schemas"]["AddressEmail"] | null;
             ManifestSignature: components["schemas"]["PGPSignature"] | null;
-            Salt: components["schemas"]["BinaryString"];
-            ContentBlockVerificationToken: components["schemas"]["BinaryString"] | null;
-            /** @default null */
-            XAttr: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Salt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentBlockVerificationToken: string | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            XAttr: string | null;
             /** @default null */
             Photo: components["schemas"]["CommitRevisionPhotoDto"] | null;
             /**
@@ -7138,9 +7729,21 @@ export interface components {
              */
             ChecksumVerified: boolean;
             ParentLinkID: components["schemas"]["Id"];
-            NodeKey: components["schemas"]["BinaryString"];
-            Name: components["schemas"]["BinaryString"];
-            NameHash: components["schemas"]["HexBinaryString"];
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            NodeKey: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Name: string;
+            /**
+             * Format: hex
+             * @description Hex encoded binary data
+             */
+            NameHash: string;
         };
         SmallRevisionUploadMetadataRequestDto: {
             CurrentRevisionID: components["schemas"]["Id"];
@@ -7150,7 +7753,11 @@ export interface components {
              */
             SignatureEmail: components["schemas"]["AddressEmail"] | null;
             ManifestSignature: components["schemas"]["PGPSignature"];
-            ContentBlockVerificationToken: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentBlockVerificationToken: string | null;
             /**
              * @description File extended attributes encrypted with link key
              * @default null
@@ -7176,15 +7783,38 @@ export interface components {
              */
             SignatureEmail: components["schemas"]["AddressEmail"] | null;
             ManifestSignature: components["schemas"]["PGPSignature"] | null;
-            Salt: components["schemas"]["BinaryString"];
-            ContentBlockVerificationToken: components["schemas"]["BinaryString"] | null;
-            /** @default null */
-            XAttr: components["schemas"]["BinaryString"] | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            Salt: string;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             */
+            ContentBlockVerificationToken: string | null;
+            /**
+             * Format: byte
+             * @description Base64 encoded binary data
+             * @default null
+             */
+            XAttr: string | null;
             /**
              * @description Whether the checksum in xattr of the revision content was verified by the client during upload
              * @default false
              */
             ChecksumVerified: boolean;
+        };
+        ExtractedDataResponsesFactory: {
+            /** @enum {integer} */
+            Code: 1001;
+            Responses: {
+                LinkID: string;
+                VolumeID: string;
+                /** @description Extractor name as submitted */
+                Extractor: string;
+                Response: components["schemas"]["ProtonSuccess"] | components["schemas"]["ProtonError"];
+            }[];
         };
     };
     responses: {
@@ -8018,7 +8648,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @description Potential codes and their meaning:
-                         *      - 2501: Item link not found
                          *      - 2501: item not found
                          *      - 2501: Invalid Link ID
                          *      */
@@ -8385,7 +9014,12 @@ export interface operations {
     };
     "get_drive-shares-{shareID}-events-{eventID}": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Context in which the client polled the event loop. Used for metrics only, it does not affect the response. */
+                CalledFrom?: "Foreground" | "Background" | "EncryptedSearch";
+                /** @description What caused the client to poll the event loop. Used for metrics only, it does not affect the response. */
+                Trigger?: "Timer" | "Ping" | "User" | "Code";
+            };
             header?: never;
             path: {
                 shareID: string;
@@ -8409,7 +9043,12 @@ export interface operations {
     };
     "get_drive-volumes-{volumeID}-events-{eventID}": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Context in which the client polled the event loop. Used for metrics only, it does not affect the response. */
+                CalledFrom?: "Foreground" | "Background" | "EncryptedSearch";
+                /** @description What caused the client to poll the event loop. Used for metrics only, it does not affect the response. */
+                Trigger?: "Timer" | "Ping" | "User" | "Code";
+            };
             header?: never;
             path: {
                 volumeID: string;
@@ -8433,7 +9072,12 @@ export interface operations {
     };
     "get_drive-v2-volumes-{volumeID}-events-{eventID}": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Context in which the client polled the event loop. Used for metrics only, it does not affect the response. */
+                CalledFrom?: "Foreground" | "Background" | "EncryptedSearch";
+                /** @description What caused the client to poll the event loop. Used for metrics only, it does not affect the response. */
+                Trigger?: "Timer" | "Ping" | "User" | "Code";
+            };
             header?: never;
             path: {
                 volumeID: string;
@@ -9129,12 +9773,12 @@ export interface operations {
             };
         };
     };
-    "put_drive-shares-{shareID}-links-{linkID}-move": {
+    "put_drive-v2-volumes-{volumeID}-links-{linkID}-move": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                shareID: string;
+                volumeID: string;
                 linkID: components["schemas"]["Id"];
             };
             cookie?: never;
@@ -9168,19 +9812,19 @@ export interface operations {
             };
         };
     };
-    "put_drive-v2-volumes-{volumeID}-links-{linkID}-move": {
+    "put_drive-shares-{shareID}-links-{linkID}-move": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                volumeID: string;
+                shareID: string;
                 linkID: components["schemas"]["Id"];
             };
             cookie?: never;
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["MoveLinkV2RequestDto"];
+                "application/json": components["schemas"]["MoveLinkRequestDto"];
             };
         };
         responses: {
@@ -9285,6 +9929,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConflictErrorResponseDto"];
+                };
+            };
+        };
+    };
+    "post_drive-v3-volumes-{volumeID}-links-hybrid-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                volumeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SetHybridFolderKeysRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Multi responses. Potential error codes per link and their meaning:
+             *      - 2011: user does not have write permissions on the link or it is not active
+             *      - 2501: the link does not exist in the volume
+             *      - 2000: the link is a file instead of a folder or album
+             *      - 2500: the link already has a hybrid folder key
+             *      - 2511: the link is not using crypto version V1
+             *      */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiResponsesPerLinkFactory"];
                 };
             };
         };
@@ -11527,189 +12203,6 @@ export interface operations {
             422: components["responses"]["ProtonErrorResponse"];
         };
     };
-    "post_drive-urls-{token}-documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CreateDocumentDto"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    "x-pm-code": 1000;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreateAnonymousDocumentResponseDto"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Potential codes and their meaning:
-                         *      - 200300: max folder size reached
-                         *      - 2500: file or folder with same name already exists
-                         *      - 2501: parent folder was not found
-                         *      - 2011: The current ShareURL does not have read+write permissions
-                         *
-                         * @enum {integer}
-                         */
-                        Code: 200300 | 2500 | 2501 | 2011;
-                    } | components["schemas"]["ConflictErrorResponseDto"];
-                };
-            };
-            /** @description Failed dependency */
-            424: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Potential codes and their meaning:
-                         *      - 2032: Blocked due to feature being disabled, clients are encouraged to refetch feature flags
-                         *
-                         * @enum {integer}
-                         */
-                        Code: 2032;
-                    };
-                };
-            };
-        };
-    };
-    "post_drive-urls-{token}-links-fetch_metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ShareURL Token */
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["LinkIDsRequestDto"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    "x-pm-code": 1000;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FetchLinksMetadataResponseDto"];
-                };
-            };
-            /** @description Unprocessable entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description Potential codes and their meaning:
-                         *      - 2501: This file was not found, token invalid. */
-                        Code: number;
-                    };
-                };
-            };
-        };
-    };
-    "put_drive-urls-{token}-links-{linkID}-rename": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-                linkID: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["RenameAnonymousLinkRequestDto"];
-            };
-        };
-        responses: {
-            200: components["responses"]["ProtonSuccessResponse"];
-            /** @description Conflict, a file or folder with the new name already exists in the current folder. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConflictErrorResponseDto"];
-                };
-            };
-        };
-    };
-    "get_drive-urls-{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    "x-pm-code": 1000;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BootstrapShareTokenResponseDto"];
-                };
-            };
-            422: components["responses"]["ProtonErrorResponse"];
-        };
-    };
-    "get_drive-volumes-{volumeID}-urls": {
-        parameters: {
-            query?: {
-                PageSize?: components["schemas"]["OffsetPagination"]["PageSize"] & unknown;
-                Page?: components["schemas"]["OffsetPagination"]["Page"] & unknown;
-            };
-            header?: never;
-            path: {
-                volumeID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    "x-pm-code": 1000;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShareURLContextsCollection"];
-                };
-            };
-        };
-    };
     "get_drive-shares-{shareID}-urls": {
         parameters: {
             query?: never;
@@ -11757,6 +12250,43 @@ export interface operations {
                     "application/json": {
                         Code: components["schemas"]["ResponseCodeSuccess"];
                         ShareURL: components["schemas"]["ShareURLResponseDto"];
+                    };
+                };
+            };
+        };
+    };
+    "post_drive-shares-{shareID}-urls-delete_multiple": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shareID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteMultipleShareURLsRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Responses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        Code?: 1001;
+                        Responses?: {
+                            ShareURLID: string;
+                            Response: {
+                                /** @enum {integer} */
+                                Code: 1000 | 2501;
+                                Error?: string;
+                            };
+                        }[];
                     };
                 };
             };
@@ -11817,39 +12347,28 @@ export interface operations {
             };
         };
     };
-    "post_drive-shares-{shareID}-urls-delete_multiple": {
+    "get_drive-volumes-{volumeID}-urls": {
         parameters: {
-            query?: never;
+            query?: {
+                PageSize?: components["schemas"]["OffsetPagination"]["PageSize"] & unknown;
+                Page?: components["schemas"]["OffsetPagination"]["Page"] & unknown;
+            };
             header?: never;
             path: {
-                shareID: string;
+                volumeID: string;
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DeleteMultipleShareURLsRequestDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Responses */
+            /** @description Success */
             200: {
                 headers: {
+                    "x-pm-code": 1000;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        Code?: 1001;
-                        Responses?: {
-                            ShareURLID: string;
-                            Response: {
-                                /** @enum {integer} */
-                                Code: 1000 | 2501;
-                                Error?: string;
-                            };
-                        }[];
-                    };
+                    "application/json": components["schemas"]["ShareURLContextsCollection"];
                 };
             };
         };
@@ -12093,6 +12612,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "post_drive-unauth-volumes-{volumeID}-revisions-thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                volumeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevisionThumbnailsListInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "x-pm-code": 1000;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRevisionThumbnailsResponse"];
+                };
             };
         };
     };
@@ -12450,17 +12996,36 @@ export interface operations {
             };
         };
     };
-    "get_drive-shares-{shareID}-map": {
+    "post_drive-search-extraction-queue": {
         parameters: {
-            query?: {
-                SessionName?: components["schemas"]["LinkMapQueryParameters"]["SessionName"];
-                LastIndex?: components["schemas"]["LinkMapQueryParameters"]["LastIndex"];
-                PageSize?: components["schemas"]["LinkMapQueryParameters"]["PageSize"];
-            };
+            query?: never;
             header?: never;
-            path: {
-                shareID: string;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExtractionQueueRequest"];
             };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "x-pm-code": 1000;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionQueueResponse"];
+                };
+            };
+        };
+    };
+    "get_drive-search-initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -12472,7 +13037,205 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LinkMapResponse"];
+                    "application/json": components["schemas"]["UserSearchKeyResponseDto"];
+                };
+            };
+        };
+    };
+    "post_drive-search-initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InitializeSearchDto"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: components["responses"]["ProtonSuccessResponse"];
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Potential codes and their meaning:
+                         *      - 2000: Invalid previous version for updating userSearchKey
+                         *      - 2000: UserKey not found for the user
+                         *      - 2001: Invalid PGP message
+                         *      - 2500: The user search key is already set
+                         *      - 200501: Operation failed: Make sure you are using the latest version of Proton Drive and retry
+                         *      */
+                        Code: number;
+                    };
+                };
+            };
+        };
+    };
+    "get_drive-search-extracted-data": {
+        parameters: {
+            query?: {
+                /** @description Only RecentlyAccessed is supported for now */
+                Context?: components["schemas"]["ListExtractedDataRequestDto"]["Context"];
+                Extractor?: components["schemas"]["ListExtractedDataRequestDto"]["Extractor"];
+                /** @description Anchor of the previous response, sent back unchanged to get the next page. Send it null to start from the
+                 *     most recently accessed node. It is opaque: do not parse, build or modify it.
+                 *     An anchor not issued by the server is rejected with a 422.
+                 *     Nodes accessed again and extracts added before the anchor since it was issued are only returned
+                 *     after restarting without an anchor. */
+                Anchor?: components["schemas"]["ListExtractedDataRequestDto"]["Anchor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "x-pm-code": 1000;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListExtractedDataResponseDto"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Potential codes and their meaning:
+                         *      - 2001: Context is not supported yet
+                         *      - 2001: Invalid anchor
+                         *      */
+                        Code: number;
+                    };
+                };
+            };
+        };
+    };
+    "post_drive-search-extracted-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitExtractedDataRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Multi responses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractedDataResponsesFactory"];
+                };
+            };
+            /** @description Bad Request, nothing is stored */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Potential codes and their meaning:
+                         *      - 2000: A blank ClientUID or extractor Version, or an empty or too long ExtractedData list. A malformed body, missing field, invalid ID, unknown extractor Name, base64 or PGP message also fails with 400 and the code of the shared request validation
+                         *      */
+                        Code: number;
+                    };
+                };
+            };
+            /** @description Unprocessable Entity, nothing is stored */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Potential codes and their meaning:
+                         *      - 2000: Search must be initialized before submitting extracted data
+                         *      - 2001: Exactly one of SearchBlobKeyForV1NodeKey and SearchBlobKeyForV2NodeKey must be set
+                         *      - 2001: This value should have exactly 40 characters.
+                         *      - 2023: Extracted data must be at least 28 bytes
+                         *      - 5002: Extractor Version is not a valid semver version
+                         *      - 2024: Extracted data must not exceed {maxSize} bytes, ClientUID is too long, or SearchBlobKeyForV1NodeKey is over 2048 decoded bytes
+                         *      */
+                        Code: number;
+                    };
+                };
+            };
+            /** @description Search extraction is temporarily disabled */
+            424: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many items submitted recently, once the rate limit is enforced */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "post_drive-search-extraction-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportExtractionIssuesRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Extraction issues recorded */
+            200: {
+                headers: {
+                    "x-pm-code": 1000;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessfulResponse"];
+                };
+            };
+            /** @description Bad Request, nothing is stored */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity, nothing is stored */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Potential codes and their meaning:
+                         *      - 2000: RevisionID is required for every node except folders
+                         *      */
+                        Code: number;
+                    };
                 };
             };
         };
@@ -12677,6 +13440,27 @@ export interface operations {
             };
         };
     };
+    "get_drive-migrations-shareaccesswithnode-unmigrated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "x-pm-code": 1000;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnmigratedSharesResponseDto"];
+                };
+            };
+        };
+    };
     "post_drive-migrations-shareaccesswithnode": {
         parameters: {
             query?: never;
@@ -12698,27 +13482,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MigrateSharesResponseDto"];
-                };
-            };
-        };
-    };
-    "get_drive-migrations-shareaccesswithnode-unmigrated": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    "x-pm-code": 1000;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnmigratedSharesResponseDto"];
                 };
             };
         };
@@ -13622,6 +14385,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProtonError"];
+                };
+            };
+        };
+    };
+    "post_drive-volumes-{volumeID}-revisions-thumbnails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                volumeID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevisionThumbnailsListInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "x-pm-code": 1000;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRevisionThumbnailsResponse"];
                 };
             };
         };
