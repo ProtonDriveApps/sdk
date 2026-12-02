@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
@@ -66,7 +67,7 @@ internal static class NodeOperations
                 {
                     if (exception is not NodeNotFoundException)
                     {
-                        throw exception;
+                        ExceptionDispatchInfo.Throw(exception);
                     }
 
                     return null;
@@ -104,7 +105,7 @@ internal static class NodeOperations
                     continue;
                 }
 
-                throw error;
+                ExceptionDispatchInfo.Throw(error);
             }
 
             yield return nodeMetadata;
@@ -127,7 +128,7 @@ internal static class NodeOperations
                     continue;
                 }
 
-                throw error;
+                ExceptionDispatchInfo.Throw(error);
             }
 
             yield return secrets;

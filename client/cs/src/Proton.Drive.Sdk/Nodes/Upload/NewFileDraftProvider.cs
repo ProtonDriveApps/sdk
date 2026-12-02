@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Sdk.Api;
@@ -129,7 +130,7 @@ internal sealed class NewFileDraftProvider : IRevisionDraftProvider
                 if (deletionResult.TryGetError(out var deletionException)
                     && deletionException is not ProtonApiException { Code: DriveApiResponseCodes.DoesNotExist })
                 {
-                    throw deletionException;
+                    ExceptionDispatchInfo.Throw(deletionException);
                 }
             }
             catch (ProtonApiException<DetailedApiResponse> e) when (e.Code is DriveApiResponseCodes.AlreadyExists)
