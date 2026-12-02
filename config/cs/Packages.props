@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <GoCryptoVersion>0.32.1</GoCryptoVersion>
-    <RustCryptoVersion>0.40.1</RustCryptoVersion>
+    <RustCryptoVersion>0.40.2</RustCryptoVersion>
     <!-- CryptoBackend and its default are set in Build.props. -->
     <ProtonCryptographyVersion Condition="'$(CryptoBackend)' == 'go'">$(GoCryptoVersion)</ProtonCryptographyVersion>
     <ProtonCryptographyVersion Condition="'$(CryptoBackend)' == 'rust'">$(RustCryptoVersion)</ProtonCryptographyVersion>
