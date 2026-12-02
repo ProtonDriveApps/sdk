@@ -27,8 +27,17 @@
   </PropertyGroup>
 
   <!--
+    Default to Rust crypto backend. It is set here, before anything reads CryptoBackend, because the lock file
+    settings below depend on it and Directory.Packages.props, which imports Packages.props, is imported after
+    Directory.Build.props: too late for them.
+  -->
+  <PropertyGroup>
+    <CryptoBackend Condition="'$(CryptoBackend)' == ''">rust</CryptoBackend>
+  </PropertyGroup>
+
+  <!--
     NuGet lock files (packages.lock.json) pin every transitive package of the rust crypto backend, the
-    default (config/cs/Packages.props). The go backend has none until it is removed: its
+    default (set above). The go backend has none until it is removed: its
     Proton.Cryptography version differs, and its restores (-p:CryptoBackend=go) use no lock file.
     The release SBOMs are read from them (internal/ci/just/client-cs.just, `sbom`). Publishing and
     restores for a runtime identifier (dotnet publish, restore -r) use none either: some package

@@ -3,8 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <GoCryptoVersion>0.32.1</GoCryptoVersion>
     <RustCryptoVersion>0.40.1</RustCryptoVersion>
-    <!-- Default to Rust crypto backend -->
-    <CryptoBackend Condition="'$(CryptoBackend)' == ''">rust</CryptoBackend>
+    <!-- CryptoBackend and its default are set in Build.props. -->
     <ProtonCryptographyVersion Condition="'$(CryptoBackend)' == 'go'">$(GoCryptoVersion)</ProtonCryptographyVersion>
     <ProtonCryptographyVersion Condition="'$(CryptoBackend)' == 'rust'">$(RustCryptoVersion)</ProtonCryptographyVersion>
   </PropertyGroup>
