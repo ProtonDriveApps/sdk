@@ -10,7 +10,7 @@ fun ProtonDriveSdk.FileThumbnail.toEntity(): FileThumbnail = FileThumbnail(
     result = when (resultCase) {
         ProtonDriveSdk.FileThumbnail.ResultCase.DATA -> Result.success(data.toByteArray())
         ProtonDriveSdk.FileThumbnail.ResultCase.ERROR -> Result.failure(
-            error.toEntity().toException("File thumbnail failure")
+            error.toException()
         )
         else -> Result.failure(
             ProtonDriveSdkException(

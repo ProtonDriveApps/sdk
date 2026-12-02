@@ -42,7 +42,7 @@ internal static class FileOperations
 
                 if (!result.TryGetValueElseError(out var metadata, out var exception))
                 {
-                    errors.Add(new FileThumbnail(nodeUid, new ProtonDriveError(exception.Message)));
+                    errors.Add(new FileThumbnail(nodeUid, exception));
                     continue;
                 }
 
@@ -50,7 +50,7 @@ internal static class FileOperations
 
                 if (!node.TryGetFileElseFolder(out var fileNode, out _))
                 {
-                    errors.Add(new FileThumbnail(nodeUid, new ProtonDriveError("This item is not a file")));
+                    errors.Add(new FileThumbnail(nodeUid, new InvalidNodeTypeException("This item is not a file")));
                     continue;
                 }
 
@@ -62,7 +62,7 @@ internal static class FileOperations
                         ? "This item has no image preview"
                         : "This item has no image preview available";
 
-                    errors.Add(new FileThumbnail(nodeUid, new ProtonDriveError(errorMessage)));
+                    errors.Add(new FileThumbnail(nodeUid, new ProtonDriveException(errorMessage)));
                     continue;
                 }
 
@@ -117,7 +117,7 @@ internal static class FileOperations
                     }
 
                     processedThumbnailIds.Add(error.ThumbnailId);
-                    yield return new FileThumbnail(revision.Uid.NodeUid, new ProtonDriveError(error.Error));
+                    yield return new FileThumbnail(revision.Uid.NodeUid, new ProtonDriveException(error.Error));
                 }
 
                 // TODO: cancel other thumbnail downloads if one fails
@@ -128,7 +128,7 @@ internal static class FileOperations
 
                 foreach (var thumbnailId in thumbnailIdBatch.Where(id => !processedThumbnailIds.Contains(id)))
                 {
-                    yield return new FileThumbnail(thumbnailRevisions[thumbnailId].Uid.NodeUid, new ProtonDriveError("Image preview not found"));
+                    yield return new FileThumbnail(thumbnailRevisions[thumbnailId].Uid.NodeUid, new ProtonDriveException("Image preview not found"));
                 }
             }
         }
@@ -168,7 +168,7 @@ internal static class FileOperations
         }
         catch (Exception ex)
         {
-            return new FileThumbnail(revisionUid.NodeUid, ex.ToProtonDriveError());
+            return new FileThumbnail(revisionUid.NodeUid, ex);
         }
         finally
         {

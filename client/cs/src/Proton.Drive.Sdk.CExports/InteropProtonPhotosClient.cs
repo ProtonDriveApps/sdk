@@ -471,7 +471,7 @@ internal static class InteropProtonPhotosClient
             }
             else
             {
-                thumbnail.Error = error.ToInterop();
+                thumbnail.Error = error.ToProtoError(InteropDriveErrorConverter.SetDomainAndCodes);
             }
 
             yieldAction.InvokeWithMessage(bindingsHandle, thumbnail);

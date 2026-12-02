@@ -430,7 +430,7 @@ message FileThumbnail {
     string file_uid = 1;
     oneof result {
         bytes data = 2;
-        DriveError error = 3;
+        Error error = 3;
     }
 }
 

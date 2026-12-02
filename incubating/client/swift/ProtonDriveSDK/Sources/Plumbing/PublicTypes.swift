@@ -1117,10 +1117,10 @@ public typealias SearchHitCallback = @Sendable (Result<SearchHit, Error>) -> Voi
 /// Thumbnail with file id
 public struct ThumbnailDataWithId: Sendable {
     public let fileUid: SDKNodeUid
-    public let result: Result<Data, ProtonDriveSDKDriveError>
+    public let result: Result<Data, ProtonDriveSDKError>
 
     public init(fileUid: SDKNodeUid,
-                result: Result<Data, ProtonDriveSDKDriveError>) {
+                result: Result<Data, ProtonDriveSDKError>) {
         self.fileUid = fileUid
         self.result = result
     }
@@ -1134,7 +1134,7 @@ public struct ThumbnailDataWithId: Sendable {
         case .data(let data):
             self.result = .success(data)
         case .error(let error):
-            self.result = .failure(ProtonDriveSDKDriveError(error: error))
+            self.result = .failure(ProtonDriveSDKError(protoError: error))
         case .none:
             assert(false, "Unexpected case")
             return nil
@@ -1148,7 +1148,7 @@ public struct ThumbnailDataWithId: Sendable {
         if let successData {
             self.result = .success(successData)
         } else if let errorMessage {
-            self.result = .failure(.init(message: errorMessage))
+            self.result = .failure(ProtonDriveSDKError(interopError: .wrongResult(message: errorMessage)))
         } else {
             return nil
         }
