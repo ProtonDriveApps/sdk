@@ -17,13 +17,11 @@ internal static class SearchEngineFactory
         var searchEngine = new DriveSearchEngine(
             searchStorage,
             searchHttpClient,
-            time: null,
             client.Uid);
 
         var extractEngine = new DriveExtractEngine(
             driveSdk,
             searchHttpClient,
-            time: null,
             client.Uid);
 
         return (searchEngine, extractEngine, searchHttpClient);

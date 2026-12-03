@@ -44,8 +44,8 @@ internal static class SearchExceptionMapper
     internal static ProtonDriveError ToProtonDriveError(DriveSdkClientError error)
         => error switch
         {
-            DriveSdkClientError.IterationFailed iterationFailed => new ProtonDriveError(iterationFailed.Field0),
-            DriveSdkClientError.InvalidNode invalidNode => new ProtonDriveError(SearchNodeUidMapping.ToWireFormat(invalidNode.Field0)),
+            DriveSdkClientError.IterationFailed iterationFailed => new ProtonDriveError(iterationFailed.Message),
+            DriveSdkClientError.InvalidNode invalidNode => new ProtonDriveError(SearchNodeUidMapping.ToWireFormat(invalidNode.NodeUid)),
             _ => new ProtonDriveError(error.ToString()),
         };
 
@@ -58,10 +58,8 @@ internal static class SearchExceptionMapper
             SearchEngineError.Storage(var storageMessage) => new ProtonDriveError(storageMessage),
             SearchEngineError.Http(var httpMessage) => new ProtonDriveError(httpMessage),
             SearchEngineError.Search(var searchMessage) => new ProtonDriveError(searchMessage),
-            SearchEngineError.Callback(var callbackMessage) => new ProtonDriveError(callbackMessage),
             SearchEngineError.Serde => new ProtonDriveError("Search index serialization failed."),
             SearchEngineError.NoEntropySource => new ProtonDriveError("Search engine has no entropy source."),
-            SearchEngineError.NoTimeSource => new ProtonDriveError("Search engine has no time source."),
             SearchEngineError.IndexSizeLimit => new ProtonDriveError("Search index reached the configured size limit."),
             _ => new ProtonDriveError(error.ToString()),
         };
@@ -73,7 +71,6 @@ internal static class SearchExceptionMapper
             ExtractEngineError.Http(var httpMessage) => new ProtonDriveError(httpMessage),
             ExtractEngineError.Callback(var callbackMessage) => new ProtonDriveError(callbackMessage),
             ExtractEngineError.Serde => new ProtonDriveError("Search extraction serialization failed."),
-            ExtractEngineError.NoTimeSource => new ProtonDriveError("Search extraction has no time source."),
             ExtractEngineError.QueueNotRequested => new ProtonDriveError("Search extraction queue has not been requested yet."),
             _ => new ProtonDriveError(error.ToString()),
         };
@@ -109,9 +106,9 @@ internal static class SearchExceptionMapper
     private static Exception ToProtonDriveException(ExtractEngineError error)
     {
         if (error is ExtractEngineError.DriveSdkClient(DriveSdkClientError.InvalidNode invalidNode)
-            && SearchNodeUidMapping.TryParseProtonDriveNodeUid(invalidNode.Field0, out var nodeUid))
+            && SearchNodeUidMapping.TryParseProtonDriveNodeUid(invalidNode.NodeUid, out var nodeUid))
         {
-            return new NodeNotFoundException(nodeUid, $"Node not found: {SearchNodeUidMapping.ToWireFormat(invalidNode.Field0)}");
+            return new NodeNotFoundException(nodeUid, $"Node not found: {SearchNodeUidMapping.ToWireFormat(invalidNode.NodeUid)}");
         }
 
         return new SearchException(ToProtonDriveError(error));

@@ -57,7 +57,7 @@ export class DriveSearchEngineLoader {
 
     private async loadDriveSearchEngine(): Promise<DriveSearchEngine> {
         await this.wasm.init();
-        const driveSearchEngine = DriveSearchEngine.new(this.storage, this.http, unixClock(), CLIENT_UID);
+        const driveSearchEngine = DriveSearchEngine.new(this.storage, this.http, CLIENT_UID);
         if (!driveSearchEngine) {
             throw new Error('Failed to construct DriveSearchEngine');
         }
@@ -93,15 +93,10 @@ export class DriveExtractEngineLoader {
 
     private async loadDriveExtractEngine(): Promise<DriveExtractEngine> {
         await this.wasm.init();
-        const driveExtractEngine = DriveExtractEngine.new(this.sdk, this.http, unixClock(), CLIENT_UID);
+        const driveExtractEngine = DriveExtractEngine.new(this.sdk, this.http, CLIENT_UID);
         if (!driveExtractEngine) {
             throw new Error('Failed to construct DriveExtractEngine');
         }
         return driveExtractEngine;
     }
-}
-
-/** wasm has no clock of its own; the drive engines read seconds since the Unix epoch. */
-function unixClock() {
-    return { now: () => BigInt(Math.floor(Date.now() / 1000)) };
 }

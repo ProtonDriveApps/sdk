@@ -44,7 +44,7 @@ internal sealed class ProtonDriveClientAdapter(ProtonDriveClient client) : Drive
         }
     }
 
-    public async Task<Node?> NextNode(StreamToken token)
+    public async Task<FfiNode?> NextNode(StreamToken token)
     {
         if (!_streams.TryGetValue(token.Id, out var state))
         {
@@ -65,7 +65,7 @@ internal sealed class ProtonDriveClientAdapter(ProtonDriveClient client) : Drive
         }
     }
 
-    public async Task<Node[]?> NextNodeBatch(StreamToken token)
+    public async Task<FfiNode[]?> NextNodeBatch(StreamToken token)
     {
         if (!_streams.TryGetValue(token.Id, out var state))
         {
@@ -74,7 +74,7 @@ internal sealed class ProtonDriveClientAdapter(ProtonDriveClient client) : Drive
 
         try
         {
-            var batch = new List<Node>(DefaultBatchSize);
+            var batch = new List<FfiNode>(DefaultBatchSize);
             for (var i = 0; i < DefaultBatchSize; i++)
             {
                 var node = await ReadNextNodeAsync(state).ConfigureAwait(false);
@@ -103,7 +103,7 @@ internal sealed class ProtonDriveClientAdapter(ProtonDriveClient client) : Drive
         _streams.TryRemove(token.Id, out _);
     }
 
-    private async Task<Node?> ReadNextNodeAsync(NodeStreamState state)
+    private async Task<FfiNode?> ReadNextNodeAsync(NodeStreamState state)
     {
         if (!state.Pending.TryDequeue(out var nodeUid))
         {
@@ -111,7 +111,7 @@ internal sealed class ProtonDriveClientAdapter(ProtonDriveClient client) : Drive
         }
 
         var metadata = await FetchNodeMetadataAsync(nodeUid).ConfigureAwait(false);
-        return Node.New(SearchNodeMapper.ToFfiNode(metadata));
+        return SearchNodeMapper.ToFfiNode(metadata);
     }
 
     private async Task<ProtonDriveNodeMetadata> FetchNodeMetadataAsync(ProtonDriveNodeUid nodeUid)

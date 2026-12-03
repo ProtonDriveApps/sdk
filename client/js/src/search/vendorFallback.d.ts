@@ -46,10 +46,6 @@ declare module '*/vendor/proton_drive_sdk_search.js' {
     }
     export type StorageKey = any;
     export type StreamToken = any;
-    export type Node = any;
-    export type NodeKind = any;
-    export type Revision = any;
-    export type Author = any;
     export type FfiNode = any;
     export type FfiNodeKind = any;
     export type FfiRevision = any;

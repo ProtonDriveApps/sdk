@@ -1,12 +1,12 @@
 import { wireOk } from '@boltffi/runtime';
 
-import type { Node, NodeUid } from '../vendor/proton_drive_sdk_search.js';
+import type { FfiNode, NodeUid } from '../vendor/proton_drive_sdk_search.js';
 import { type NodeSource, SearchDriveSdkClient } from './searchDriveSdkClient';
 
 const uid = (nodeId: string): NodeUid => ({ volumeId: 'volume', nodeId });
-const node = (nodeId: string) => ({ uid: uid(nodeId) }) as Node;
+const node = (nodeId: string) => ({ uid: uid(nodeId) }) as FfiNode;
 
-const sourceOf = (nodes: Node[]): NodeSource =>
+const sourceOf = (nodes: FfiNode[]): NodeSource =>
     async function* (nodeUids: NodeUid[]) {
         const wanted = new Set(nodeUids.map(({ nodeId }) => nodeId));
         yield* nodes.filter((n) => wanted.has(n.uid.nodeId));

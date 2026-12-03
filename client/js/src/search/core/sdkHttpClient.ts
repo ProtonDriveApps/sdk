@@ -35,7 +35,7 @@ export class SdkHttpClient implements HttpClient {
         } catch (error: unknown) {
             return wireErr({
                 tag: 'RequestFailed',
-                value0: error instanceof Error ? error.message : String(error),
+                message: error instanceof Error ? error.message : String(error),
             } as const);
         }
     }

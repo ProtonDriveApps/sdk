@@ -18,8 +18,8 @@ import {
 import {
     type DateRange as ModuleDateRange,
     type DriveSearchEngine,
+    type FfiNode,
     type FoundItem,
-    type Node,
     type NodeUid,
     SearchEngineErrorException,
     SearchIndex as ModuleSearchIndex,
@@ -32,7 +32,6 @@ import {
     SearchWasmLoader,
     type SearchWasmSource,
 } from './driveEngineLoaders';
-import { toNode } from './driveSearchEngineNode';
 import { SdkHttpClient } from './sdkHttpClient';
 import { SearchDriveSdkClient } from './searchDriveSdkClient';
 
@@ -260,11 +259,11 @@ async function* streamHits(
 
 function toModuleQuery(query: SearchQuery): ModuleSearchQuery {
     if (typeof query === 'string') {
-        return { tag: 'Text', value0: query };
+        return { tag: 'Text', query };
     }
     return {
         tag: 'Structured',
-        value0: {
+        query: {
             name: query.name,
             parentUid: query.parentUid ? splitNodeUid(query.parentUid) : null,
             mediaType: query.mediaType ?? null,
@@ -287,11 +286,8 @@ function toModuleDateRange(range?: DateRange): ModuleDateRange | null {
     return { from: toSeconds(range.from), to: toSeconds(range.to) };
 }
 
-async function* loadNodes(sdk: SearchSdkCapabilities, nodeUids: NodeUid[]): AsyncGenerator<Node> {
-    const nodes = await sdk.loadNodes(nodeUids.map(({ volumeId, nodeId }) => makeNodeUid(volumeId, nodeId)));
-    for (const node of nodes) {
-        yield toNode(node);
-    }
+async function* loadNodes(sdk: SearchSdkCapabilities, nodeUids: NodeUid[]): AsyncGenerator<FfiNode> {
+    yield* await sdk.loadNodes(nodeUids.map(({ volumeId, nodeId }) => makeNodeUid(volumeId, nodeId)));
 }
 
 function nowInSeconds(): number {

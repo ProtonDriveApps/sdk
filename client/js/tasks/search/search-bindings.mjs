@@ -23,7 +23,9 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceDir = path.resolve(__dirname, '../../../..');
-const crateDir = path.join(workspaceDir, 'incubating/search/proton-drive-sdk-search');
+const libraryCrateDir = path.join(workspaceDir, 'incubating/search/proton-drive-sdk-search');
+// The wasm is built from the bindings crate, which wraps the library.
+const bindingsCrateDir = path.join(libraryCrateDir, 'bindings');
 const cryptoCrateDir = path.join(workspaceDir, 'incubating/crypto/proton-drive-crypto');
 const vendorDir = path.resolve(__dirname, '../../src/search/vendor');
 const runtimeDir = path.resolve(__dirname, '../../node_modules/@boltffi/runtime');
@@ -44,9 +46,11 @@ const SOURCES = [
     path.join(workspaceDir, 'Cargo.toml'),
     path.join(workspaceDir, 'Cargo.lock'),
     path.join(workspaceDir, '.cargo/config.toml'),
-    path.join(crateDir, 'Cargo.toml'),
-    path.join(crateDir, 'boltffi.toml'),
-    path.join(crateDir, 'src'),
+    path.join(libraryCrateDir, 'Cargo.toml'),
+    path.join(libraryCrateDir, 'src'),
+    path.join(bindingsCrateDir, 'Cargo.toml'),
+    path.join(bindingsCrateDir, 'boltffi.toml'),
+    path.join(bindingsCrateDir, 'src'),
     path.join(cryptoCrateDir, 'Cargo.toml'),
     path.join(cryptoCrateDir, 'src'),
 ];
@@ -98,7 +102,7 @@ if (!force && oldestMtime(vendorDir, BINDING_FILES) > sourcesMtime) {
     process.exit(0);
 }
 
-const cliVersion = existsSync(crateDir) ? boltffiCliVersion() : undefined;
+const cliVersion = existsSync(bindingsCrateDir) ? boltffiCliVersion() : undefined;
 
 if (cliVersion) {
     const crateVersion = boltffiCrateVersion();
@@ -111,7 +115,7 @@ if (cliVersion) {
         process.exit(1);
     }
     log(`Building bindings with boltffi ${cliVersion}...`);
-    execFileSync('boltffi', ['pack', '-v', 'wasm', '--deny-skipped'], { cwd: crateDir, stdio: 'inherit' });
+    execFileSync('boltffi', ['pack', '-v', 'wasm', '--deny-skipped'], { cwd: bindingsCrateDir, stdio: 'inherit' });
     log(`Built bindings into ${path.relative(process.cwd(), vendorDir)}.`);
 } else if (oldestMtime(vendorDir, BINDING_FILES)) {
     log(`boltffi not found; using the bindings already in ${path.relative(process.cwd(), vendorDir)}.`);

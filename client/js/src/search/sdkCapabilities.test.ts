@@ -51,7 +51,7 @@ describe('toFfiNode', () => {
             uid: { volumeId: 'volume', nodeId: 'folder' },
             parentUid: { volumeId: 'volume', nodeId: 'root' },
             treeEventScope: 'volume',
-            kind: { tag: 'Folder', value0: { claimedModificationTime: null, isImported: false } },
+            kind: { tag: 'Folder', metadata: { claimedModificationTime: null, isImported: false } },
             name: 'Documents',
             nameError: null,
             nameAuthor: { email: 'owner@proton.me', verificationError: null },
@@ -72,7 +72,7 @@ describe('toFfiNode', () => {
     it('maps a file with its active revision', () => {
         expect(toFfiNode(file())?.kind).toEqual({
             tag: 'File',
-            value0: {
+            metadata: {
                 mediaType: 'application/pdf',
                 totalStorageSize: 2048n,
                 activeRevision: {

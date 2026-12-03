@@ -1,7 +1,7 @@
 <Project>
 
   <PropertyGroup Condition="'$(IncludeProtonDriveSearch)' == 'true'">
-    <NativeSearchLibName>proton_drive_sdk_search</NativeSearchLibName>
+    <NativeSearchLibName>proton_drive_sdk_search_ffi</NativeSearchLibName>
     <_SearchStaticLinkRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../incubating/search/bindings/csharp'))</_SearchStaticLinkRoot>
     <_SearchStaticNativeDir>$(_SearchStaticLinkRoot)/runtimes/$(RuntimeIdentifier)/native</_SearchStaticNativeDir>
     <_SearchStaticLibWin>$(_SearchStaticNativeDir)/$(NativeSearchLibName).lib</_SearchStaticLibWin>

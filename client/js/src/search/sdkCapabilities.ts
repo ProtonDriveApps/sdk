@@ -148,12 +148,12 @@ function toFfiNodeKind(node: NodeEntity): FfiNodeKind | undefined {
                 totalStorageSize: BigInt(node.totalStorageSize ?? 0),
                 activeRevision: toFfiRevision(node.activeRevision),
             };
-            return node.type === NodeType.File ? { tag: 'File', value0: file } : { tag: 'Photo', value0: file };
+            return node.type === NodeType.File ? { tag: 'File', metadata: file } : { tag: 'Photo', metadata: file };
         }
         case NodeType.Folder:
             return {
                 tag: 'Folder',
-                value0: {
+                metadata: {
                     claimedModificationTime: node.folder?.claimedModificationTime
                         ? toUnixSeconds(node.folder.claimedModificationTime)
                         : null,

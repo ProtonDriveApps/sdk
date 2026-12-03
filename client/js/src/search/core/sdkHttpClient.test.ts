@@ -40,7 +40,7 @@ describe('SdkHttpClient', () => {
         jest.mocked(sdk.apiRequest).mockRejectedValue(new Error('Offline'));
 
         expect(await client.post('drive/search/extracted-data', encode({}))).toEqual(
-            wireErr({ tag: 'RequestFailed', value0: 'Offline' }),
+            wireErr({ tag: 'RequestFailed', message: 'Offline' }),
         );
     });
 });

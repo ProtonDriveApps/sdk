@@ -197,7 +197,7 @@ describe('SearchClient', () => {
 
         it('passes other drive search module errors through', async () => {
             const { driveSearchModule, client } = setup();
-            const error = new SearchEngineErrorException({ tag: 'Http', value0: 'request failed' });
+            const error = new SearchEngineErrorException({ tag: 'Http', message: 'request failed' });
             driveSearchModule.indexFromQueue.mockRejectedValue(error);
 
             await expect(client.runIndexing(Object.values(SearchIndex))).rejects.toBe(error);
@@ -249,7 +249,7 @@ describe('SearchClient', () => {
             await collect(client.query(SearchIndex.RecentNodes, 'invoice'));
 
             expect(driveSearchModule.search.mock.calls.map(([index, query]) => [index, query])).toEqual([
-                [0, { tag: 'Text', value0: 'invoice' }],
+                [0, { tag: 'Text', query: 'invoice' }],
             ]);
         });
 
@@ -269,7 +269,7 @@ describe('SearchClient', () => {
 
             expect(driveSearchModule.search.mock.calls[0][1]).toEqual({
                 tag: 'Structured',
-                value0: {
+                query: {
                     name: 'invoice',
                     parentUid: { volumeId: 'volume', nodeId: 'parent' },
                     mediaType: 'application/pdf',
