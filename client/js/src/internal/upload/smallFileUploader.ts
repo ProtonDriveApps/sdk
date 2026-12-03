@@ -363,6 +363,7 @@ export class SmallFileRevisionUploader extends SmallUploader {
         return this.manager.uploadSmallRevision(
             this.nodeUid,
             nodeKeys,
+            this.metadata,
             payloads.commitPayload,
             payloads.encryptedBlock,
             payloads.encryptedThumbnails,

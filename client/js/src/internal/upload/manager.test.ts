@@ -274,6 +274,170 @@ describe('UploadManager', () => {
             }
             expect(apiService.deleteDraft).toHaveBeenCalledTimes(1);
         });
+
+        describe('node with active revision and draft revision', () => {
+            beforeEach(() => {
+                apiService.deleteDraftRevision = jest.fn();
+            });
+
+            function mockConflict(draftClientUid: string) {
+                apiService.createDraft = jest.fn().mockRejectedValue(
+                    new ValidationError('File already exists', ErrorCode.ALREADY_EXISTS, {
+                        ConflictLinkID: 'existingLinkId',
+                        ConflictRevisionID: 'activeRevisionId',
+                        ConflictDraftRevisionID: 'existingDraftRevisionId',
+                        ConflictDraftClientUID: draftClientUid,
+                    }),
+                );
+            }
+
+            it('should delete own draft revision and not retry', async () => {
+                mockConflict(clientUid);
+
+                const promise = manager.createDraftNode('volumeId~parentUid', 'name', {} as UploadMetadata);
+
+                await expect(promise).rejects.toMatchObject({
+                    name: 'NodeWithSameNameExistsValidationError',
+                    existingNodeUid: 'volumeId~existingLinkId',
+                    isUnfinishedUpload: false,
+                });
+                expect(apiService.deleteDraftRevision).toHaveBeenCalledWith(
+                    'volumeId~existingLinkId~existingDraftRevisionId',
+                );
+                expect(apiService.deleteDraft).not.toHaveBeenCalled();
+                expect(apiService.createDraft).toHaveBeenCalledTimes(1);
+            });
+
+            it('should not delete draft revision of another client', async () => {
+                mockConflict('anotherClientUid');
+
+                const promise = manager.createDraftNode('volumeId~parentUid', 'name', {} as UploadMetadata);
+
+                await expect(promise).rejects.toMatchObject({
+                    name: 'NodeWithSameNameExistsValidationError',
+                    existingNodeUid: 'volumeId~existingLinkId',
+                    isUnfinishedUpload: true,
+                });
+                expect(apiService.deleteDraftRevision).not.toHaveBeenCalled();
+                expect(apiService.deleteDraft).not.toHaveBeenCalled();
+            });
+
+            it('should delete draft revision of another client when overridden and not retry', async () => {
+                mockConflict('anotherClientUid');
+
+                const promise = manager.createDraftNode('volumeId~parentUid', 'name', {
+                    overrideExistingDraftByOtherClient: true,
+                } as UploadMetadata);
+
+                await expect(promise).rejects.toMatchObject({
+                    existingNodeUid: 'volumeId~existingLinkId',
+                    isUnfinishedUpload: false,
+                });
+                expect(apiService.deleteDraftRevision).toHaveBeenCalledWith(
+                    'volumeId~existingLinkId~existingDraftRevisionId',
+                );
+                expect(apiService.createDraft).toHaveBeenCalledTimes(1);
+            });
+
+            it('should report unfinished upload when deleting draft revision fails', async () => {
+                mockConflict(clientUid);
+                apiService.deleteDraftRevision = jest.fn().mockRejectedValue(new Error('Failed to delete'));
+
+                const promise = manager.createDraftNode('volumeId~parentUid', 'name', {} as UploadMetadata);
+
+                await expect(promise).rejects.toMatchObject({
+                    existingNodeUid: 'volumeId~existingLinkId',
+                    isUnfinishedUpload: true,
+                });
+            });
+        });
+    });
+
+    describe('createDraftRevision', () => {
+        const draftRevisionConflict = (draftClientUid: string) =>
+            new ValidationError('Draft revision already exists', ErrorCode.ALREADY_EXISTS, {
+                ConflictLinkID: 'fileLinkId',
+                ConflictRevisionID: null,
+                ConflictDraftRevisionID: 'existingDraftRevisionId',
+                ConflictDraftClientUID: draftClientUid,
+            });
+
+        beforeEach(() => {
+            nodesService.getNode = jest.fn().mockResolvedValue({
+                uid: 'volumeId~fileLinkId',
+                parentUid: 'parentUid',
+                activeRevision: { uid: 'volumeId~fileLinkId~activeRevisionId' },
+            });
+            nodesService.getNodeKeys = jest.fn().mockResolvedValue({
+                key: 'node:key',
+                contentKeyPacketSessionKey: 'node:contentKeyPacketSessionKey',
+            });
+            apiService.createDraftRevision = jest.fn().mockResolvedValue({
+                nodeRevisionUid: 'volumeId~fileLinkId~newRevisionId',
+            });
+            apiService.deleteDraftRevision = jest.fn();
+        });
+
+        it('should create draft revision', async () => {
+            const result = await manager.createDraftRevision('volumeId~fileLinkId', {} as UploadMetadata);
+
+            expect(result.nodeRevisionUid).toBe('volumeId~fileLinkId~newRevisionId');
+            expect(apiService.deleteDraftRevision).not.toHaveBeenCalled();
+        });
+
+        it('should delete own existing draft revision and try again', async () => {
+            apiService.createDraftRevision = jest
+                .fn()
+                .mockRejectedValueOnce(draftRevisionConflict(clientUid))
+                .mockResolvedValueOnce({ nodeRevisionUid: 'volumeId~fileLinkId~newRevisionId' });
+
+            const result = await manager.createDraftRevision('volumeId~fileLinkId', {} as UploadMetadata);
+
+            expect(result.nodeRevisionUid).toBe('volumeId~fileLinkId~newRevisionId');
+            expect(apiService.deleteDraftRevision).toHaveBeenCalledWith('volumeId~fileLinkId~existingDraftRevisionId');
+            expect(apiService.createDraftRevision).toHaveBeenCalledTimes(2);
+        });
+
+        it('should not delete existing draft revision of another client', async () => {
+            apiService.createDraftRevision = jest.fn().mockRejectedValue(draftRevisionConflict('anotherClientUid'));
+
+            const promise = manager.createDraftRevision('volumeId~fileLinkId', {} as UploadMetadata);
+
+            await expect(promise).rejects.toMatchObject({
+                name: 'NodeWithSameNameExistsValidationError',
+                existingNodeUid: 'volumeId~fileLinkId',
+                isUnfinishedUpload: true,
+            });
+            expect(apiService.deleteDraftRevision).not.toHaveBeenCalled();
+            expect(apiService.createDraftRevision).toHaveBeenCalledTimes(1);
+        });
+
+        it('should delete existing draft revision of another client when overridden', async () => {
+            apiService.createDraftRevision = jest
+                .fn()
+                .mockRejectedValueOnce(draftRevisionConflict('anotherClientUid'))
+                .mockResolvedValueOnce({ nodeRevisionUid: 'volumeId~fileLinkId~newRevisionId' });
+
+            const result = await manager.createDraftRevision('volumeId~fileLinkId', {
+                overrideExistingDraftByOtherClient: true,
+            } as UploadMetadata);
+
+            expect(result.nodeRevisionUid).toBe('volumeId~fileLinkId~newRevisionId');
+            expect(apiService.deleteDraftRevision).toHaveBeenCalledWith('volumeId~fileLinkId~existingDraftRevisionId');
+        });
+
+        it('should throw conflict error when deleting existing draft revision fails', async () => {
+            apiService.createDraftRevision = jest.fn().mockRejectedValue(draftRevisionConflict(clientUid));
+            apiService.deleteDraftRevision = jest.fn().mockRejectedValue(new Error('Failed to delete'));
+
+            const promise = manager.createDraftRevision('volumeId~fileLinkId', {} as UploadMetadata);
+
+            await expect(promise).rejects.toMatchObject({
+                message: 'Draft revision already exists',
+                isUnfinishedUpload: true,
+            });
+            expect(apiService.createDraftRevision).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('generateNewFileCrypto', () => {
@@ -544,6 +708,7 @@ describe('UploadManager', () => {
             const result = manager.uploadSmallRevision(
                 'fileNodeUid',
                 nodeCrypto,
+                {} as UploadMetadata,
                 commitPayload,
                 encryptedBlock,
                 encryptedThumbnails,
@@ -563,6 +728,7 @@ describe('UploadManager', () => {
             const result = await manager.uploadSmallRevision(
                 'fileNodeUid',
                 nodeCrypto,
+                {} as UploadMetadata,
                 commitPayload,
                 encryptedBlock,
                 encryptedThumbnails,
@@ -589,6 +755,45 @@ describe('UploadManager', () => {
             expect(nodesService.notifyNodeChanged).toHaveBeenCalledWith('fileNodeUid');
         });
 
+        it('should delete own existing draft revision and retry', async () => {
+            nodesService.getNode = jest.fn().mockResolvedValue({
+                uid: 'volumeId~fileLinkId',
+                parentUid: 'parentUid',
+                activeRevision: { uid: 'currentRevisionUid' },
+            });
+            apiService.deleteDraftRevision = jest.fn();
+            apiService.uploadSmallRevision = jest
+                .fn()
+                .mockRejectedValueOnce(
+                    new ValidationError('Draft revision already exists', ErrorCode.ALREADY_EXISTS, {
+                        ConflictLinkID: 'fileLinkId',
+                        ConflictRevisionID: null,
+                        ConflictDraftRevisionID: 'existingDraftRevisionId',
+                        ConflictDraftClientUID: clientUid,
+                    }),
+                )
+                .mockResolvedValueOnce({
+                    nodeUid: 'revised:nodeUid',
+                    nodeRevisionUid: 'revised:nodeRevisionUid',
+                });
+
+            const result = await manager.uploadSmallRevision(
+                'volumeId~fileLinkId',
+                nodeCrypto,
+                {} as UploadMetadata,
+                commitPayload,
+                encryptedBlock,
+                encryptedThumbnails,
+            );
+
+            expect(result).toEqual({
+                nodeUid: 'revised:nodeUid',
+                nodeRevisionUid: 'revised:nodeRevisionUid',
+            });
+            expect(apiService.deleteDraftRevision).toHaveBeenCalledWith('volumeId~fileLinkId~existingDraftRevisionId');
+            expect(apiService.uploadSmallRevision).toHaveBeenCalledTimes(2);
+        });
+
         it('should call uploadSmallRevision with block undefined for zero-byte revision', async () => {
             nodesService.getNode = jest.fn().mockResolvedValue({
                 uid: 'fileNodeUid',
@@ -599,6 +804,7 @@ describe('UploadManager', () => {
             const result = await manager.uploadSmallRevision(
                 'fileNodeUid',
                 nodeCrypto,
+                {} as UploadMetadata,
                 commitPayload,
                 undefined,
                 [],

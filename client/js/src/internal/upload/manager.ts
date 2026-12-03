@@ -7,10 +7,17 @@ import { reduceSizePrecision } from '../../telemetry';
 import { ErrorCode } from '../apiService';
 import { getErrorMessage } from '../errors';
 import { generateFileExtendedAttributes } from '../nodes';
-import { makeNodeUid, splitNodeUid } from '../uids';
+import { makeNodeRevisionUid, makeNodeUid, splitNodeUid } from '../uids';
 import { UploadAPIService } from './apiService';
 import { UploadCryptoService } from './cryptoService';
 import { NodeCrypto, NodeRevisionDraft, NodesService } from './interface';
+
+type ConflictErrorDetails = {
+    ConflictLinkID: string;
+    ConflictRevisionID: string | null;
+    ConflictDraftRevisionID: string | null;
+    ConflictDraftClientUID: string | null;
+};
 
 /**
  * UploadManager is responsible for creating and deleting draft nodes
@@ -216,6 +223,7 @@ export class UploadManager {
     async uploadSmallRevision(
         nodeUid: string,
         nodeCrypto: Pick<NodeCrypto, 'signingKeys'>,
+        metadata: UploadMetadata,
         commitPayload: {
             armoredManifestSignature: string;
             armoredExtendedAttributes: string;
@@ -234,20 +242,28 @@ export class UploadManager {
         if (!node.activeRevision) {
             throw new ValidationError(c('Error').t`File has no revision`);
         }
-        const result = await this.apiService.uploadSmallRevision(
-            nodeUid,
-            node.activeRevision.uid,
-            {
-                signatureEmail: nodeCrypto.signingKeys.email ?? null,
-                armoredExtendedAttributes: commitPayload.armoredExtendedAttributes,
-            },
-            {
-                armoredManifestSignature: commitPayload.armoredManifestSignature,
-                block: encryptedBlock,
-                thumbnails: encryptedThumbnails,
-            },
-            signal,
-        );
+        const currentRevisionUid = node.activeRevision.uid;
+        const uploadSmallRevision = () =>
+            this.apiService.uploadSmallRevision(
+                nodeUid,
+                currentRevisionUid,
+                {
+                    signatureEmail: nodeCrypto.signingKeys.email ?? null,
+                    armoredExtendedAttributes: commitPayload.armoredExtendedAttributes,
+                },
+                {
+                    armoredManifestSignature: commitPayload.armoredManifestSignature,
+                    block: encryptedBlock,
+                    thumbnails: encryptedThumbnails,
+                },
+                signal,
+            );
+        let result;
+        try {
+            result = await uploadSmallRevision();
+        } catch (error: unknown) {
+            result = await this.handleDraftRevisionConflictError(nodeUid, metadata, error, uploadSmallRevision);
+        }
         await this.nodesService.notifyNodeChanged(nodeUid);
         return result;
     }
@@ -262,69 +278,114 @@ export class UploadManager {
             if (error.code === ErrorCode.ALREADY_EXISTS) {
                 this.logger.info(`Node with given name already exists`);
 
-                const typedDetails = error.details as
-                    | {
-                          ConflictLinkID: string;
-                          ConflictRevisionID?: string;
-                          ConflictDraftRevisionID?: string;
-                          ConflictDraftClientUID?: string;
-                      }
-                    | undefined;
+                const typedDetails = error.details as ConflictErrorDetails | undefined;
+                const { volumeId } = splitNodeUid(parentFolderUid);
 
-                // If the client doesn't specify the client UID, it should
-                // never be considered own draft.
-                const isOwnDraftConflict =
-                    typedDetails?.ConflictDraftRevisionID &&
-                    this.clientUid &&
-                    typedDetails?.ConflictDraftClientUID === this.clientUid;
-
-                // If there is existing draft created by this client,
-                // automatically delete it and try to create a new one
-                // with the same name again.
-                if (
-                    typedDetails?.ConflictDraftRevisionID &&
-                    (isOwnDraftConflict || metadata.overrideExistingDraftByOtherClient)
-                ) {
-                    const existingDraftNodeUid = makeNodeUid(
-                        splitNodeUid(parentFolderUid).volumeId,
-                        typedDetails.ConflictLinkID,
-                    );
-
-                    let deleteFailed = false;
-                    try {
-                        this.logger.warn(
-                            `Deleting existing draft node ${existingDraftNodeUid} by ${typedDetails.ConflictDraftClientUID}`,
+                let draftDeleted = false;
+                if (typedDetails?.ConflictDraftRevisionID && this.canDeleteConflictingDraft(metadata, typedDetails)) {
+                    if (typedDetails.ConflictRevisionID) {
+                        // The node has an active revision, so only the
+                        // unfinished revision can be deleted, not the node.
+                        draftDeleted = await this.deleteConflictingDraftRevision(
+                            makeNodeRevisionUid(
+                                volumeId,
+                                typedDetails.ConflictLinkID,
+                                typedDetails.ConflictDraftRevisionID,
+                            ),
                         );
-                        await this.apiService.deleteDraft(existingDraftNodeUid);
-                    } catch (deleteDraftError: unknown) {
-                        // Do not throw, let throw the conflict error.
-                        deleteFailed = true;
-                        this.logger.error('Failed to delete existing draft node', deleteDraftError);
-                    }
-                    if (!deleteFailed) {
-                        return onRetryAfterDraftDeleted();
+                    } else {
+                        draftDeleted = await this.deleteConflictingDraftNode(
+                            makeNodeUid(volumeId, typedDetails.ConflictLinkID),
+                        );
                     }
                 }
 
-                if (isOwnDraftConflict) {
-                    this.logger.warn(
-                        `Existing draft conflict by another client ${typedDetails.ConflictDraftClientUID}`,
-                    );
+                // Only deleting the draft node frees the name. If the node
+                // has an active revision, retry would fail again and the
+                // application must upload a new revision instead.
+                if (draftDeleted && !typedDetails?.ConflictRevisionID) {
+                    return onRetryAfterDraftDeleted();
                 }
 
-                const existingNodeUid = typedDetails
-                    ? makeNodeUid(splitNodeUid(parentFolderUid).volumeId, typedDetails.ConflictLinkID)
-                    : undefined;
+                const existingNodeUid = typedDetails ? makeNodeUid(volumeId, typedDetails.ConflictLinkID) : undefined;
 
                 throw new NodeWithSameNameExistsValidationError(
                     error.message,
                     error.code,
                     existingNodeUid,
+                    !!typedDetails?.ConflictDraftRevisionID && !draftDeleted,
+                );
+            }
+        }
+        throw error;
+    }
+
+    private async handleDraftRevisionConflictError<T>(
+        nodeUid: string,
+        metadata: UploadMetadata,
+        error: unknown,
+        onRetryAfterDraftDeleted: () => Promise<T>,
+    ): Promise<T> {
+        if (error instanceof ValidationError) {
+            if (error.code === ErrorCode.ALREADY_EXISTS) {
+                this.logger.info(`Node already has draft revision`);
+
+                const typedDetails = error.details as ConflictErrorDetails | undefined;
+
+                if (typedDetails?.ConflictDraftRevisionID && this.canDeleteConflictingDraft(metadata, typedDetails)) {
+                    const { volumeId, nodeId } = splitNodeUid(nodeUid);
+                    const draftDeleted = await this.deleteConflictingDraftRevision(
+                        makeNodeRevisionUid(volumeId, nodeId, typedDetails.ConflictDraftRevisionID),
+                    );
+                    if (draftDeleted) {
+                        return onRetryAfterDraftDeleted();
+                    }
+                }
+
+                throw new NodeWithSameNameExistsValidationError(
+                    error.message,
+                    error.code,
+                    nodeUid,
                     !!typedDetails?.ConflictDraftRevisionID,
                 );
             }
         }
         throw error;
+    }
+
+    private canDeleteConflictingDraft(metadata: UploadMetadata, details: ConflictErrorDetails): boolean {
+        // If the client doesn't specify the client UID, it should
+        // never be considered own draft.
+        const isOwnDraft = !!this.clientUid && details.ConflictDraftClientUID === this.clientUid;
+        if (isOwnDraft || metadata.overrideExistingDraftByOtherClient) {
+            return true;
+        }
+        this.logger.warn(`Existing draft conflict by another client ${details.ConflictDraftClientUID}`);
+        return false;
+    }
+
+    private async deleteConflictingDraftNode(nodeUid: string): Promise<boolean> {
+        try {
+            this.logger.warn(`Deleting existing draft node ${nodeUid}`);
+            await this.apiService.deleteDraft(nodeUid);
+            return true;
+        } catch (error: unknown) {
+            // Do not throw, let throw the conflict error.
+            this.logger.error('Failed to delete existing draft node', error);
+            return false;
+        }
+    }
+
+    private async deleteConflictingDraftRevision(nodeRevisionUid: string): Promise<boolean> {
+        try {
+            this.logger.warn(`Deleting existing draft revision ${nodeRevisionUid}`);
+            await this.apiService.deleteDraftRevision(nodeRevisionUid);
+            return true;
+        } catch (error: unknown) {
+            // Do not throw, let throw the conflict error.
+            this.logger.error('Failed to delete existing draft revision', error);
+            return false;
+        }
     }
 
     async deleteDraftNode(nodeUid: string): Promise<void> {
@@ -351,11 +412,18 @@ export class UploadManager {
             parentNodeUid: node.parentUid,
         });
 
-        const { nodeRevisionUid } = await this.apiService.createDraftRevision(nodeUid, {
+        const revision = {
             currentRevisionUid: node.activeRevision.uid,
-            intendedUploadSize:
-                metadata.expectedSize !== null ? reduceSizePrecision(metadata.expectedSize) : undefined,
-        });
+            intendedUploadSize: metadata.expectedSize !== null ? reduceSizePrecision(metadata.expectedSize) : undefined,
+        };
+        let nodeRevisionUid: string;
+        try {
+            ({ nodeRevisionUid } = await this.apiService.createDraftRevision(nodeUid, revision));
+        } catch (error: unknown) {
+            ({ nodeRevisionUid } = await this.handleDraftRevisionConflictError(nodeUid, metadata, error, async () => {
+                return this.apiService.createDraftRevision(nodeUid, revision);
+            }));
+        }
 
         return {
             nodeUid,

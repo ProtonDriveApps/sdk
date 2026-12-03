@@ -486,6 +486,7 @@ describe('SmallFileRevisionUploader', () => {
         expect(uploadManager.uploadSmallRevision).toHaveBeenCalledWith(
             nodeUid,
             mockNodeKeys,
+            metadata,
             expect.objectContaining({
                 armoredManifestSignature: 'mockManifestSignature',
                 armoredExtendedAttributes: 'mockExtendedAttributes',
@@ -512,6 +513,7 @@ describe('SmallFileRevisionUploader', () => {
         expect(uploadManager.uploadSmallRevision).toHaveBeenCalledWith(
             nodeUid,
             mockNodeKeys,
+            metadata,
             expect.objectContaining({
                 armoredManifestSignature: 'mockManifestSignature',
                 armoredExtendedAttributes: 'mockExtendedAttributes',
