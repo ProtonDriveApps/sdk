@@ -1,5 +1,22 @@
 # Changelog
 
+## cs/v0.34.0 (2026-12-02)
+
+### Features
+- Expose photo tags, related photos and tree event scope on nodes, and the photo draft override
+- Take wasm randomness from the JS runtime
+
+### Bug Fixes
+- Keep original exceptions and stack traces in thumbnail results
+- Keep the original stack trace when rethrowing stored exceptions
+- Stop shifting epoch timestamps by the device UTC offset
+- Return nil or null for missing nodes and unset optional node fields in Swift and Kotlin
+- Dispose download block buffers on failure and cancellation
+
+### Other
+- Update C# dependencies
+
+
 ## cs/v0.33.1 (2026-11-18)
 
 ### Features
