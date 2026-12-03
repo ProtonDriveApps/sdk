@@ -4,7 +4,6 @@ using Google.Protobuf.WellKnownTypes;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
-using Proton.Sdk.Caching;
 using Proton.Sdk.Configuration;
 using Proton.Sdk.Telemetry;
 
@@ -18,6 +17,8 @@ internal static class InteropProtonPhotosClient
         {
             throw new UriFormatException("Base URL must end with a '/'");
         }
+
+        InteropSecondLevelCache.EnsureComplete(request.SecondLevelCache);
 
         var protonDriveClientOptions = new Sdk.ProtonDriveClientOptions(
             request.ClientOptions.HasUid ? request.ClientOptions.Uid : null,
@@ -37,15 +38,6 @@ internal static class InteropProtonPhotosClient
 
         var accountClient = new InteropProtonAccountClient(bindingsHandle, new InteropAction<nint, InteropArray<byte>, nint>(request.AccountRequestAction));
 
-        ICacheRepository? cacheRepository = request.HasCachePath
-            ? SqliteCacheRepository.OpenFile(request.CachePath)
-            : null;
-
-        if (request.HasCacheEncryptionKey && cacheRepository is not null)
-        {
-            cacheRepository = new EncryptedCacheRepository(cacheRepository, request.CacheEncryptionKey.ToByteArray());
-        }
-
         ITelemetry telemetry = request.Telemetry.ToTelemetry(bindingsHandle) is { } interopTelemetry
             ? new DriveInteropTelemetryDecorator(interopTelemetry)
             : NullTelemetry.Instance;
@@ -54,13 +46,21 @@ internal static class InteropProtonPhotosClient
             ? new InteropFeatureFlagProvider(bindingsHandle, new InteropFunction<nint, InteropArray<byte>, int>(request.FeatureEnabledFunction))
             : AlwaysDisabledFeatureFlagProvider.Instance;
 
-        var client = new ProtonPhotosClient(
-            httpClientFactory,
-            accountClient,
-            cacheRepository,
-            featureFlagProvider,
-            telemetry,
-            protonDriveClientOptions);
+        // Opened last, so that a failed creation leaves nothing but the repository to close.
+        protonDriveClientOptions.SecondLevelCache = InteropSecondLevelCache.Open(request.SecondLevelCache);
+
+        ProtonPhotosClient client;
+
+        try
+        {
+            client = new ProtonPhotosClient(httpClientFactory, accountClient, featureFlagProvider, telemetry, protonDriveClientOptions);
+        }
+        catch
+        {
+            InteropSecondLevelCache.Close(protonDriveClientOptions.SecondLevelCache);
+
+            throw;
+        }
 
         return new Int64Value
         {

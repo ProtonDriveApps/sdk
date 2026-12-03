@@ -95,11 +95,11 @@ public actor ProtonPhotosClient: Sendable, ProtonSDKClient {
             }
             $0.accountRequestAction = Int64(ObjectHandle(callback: cCompatibleAccountClientRequest))
 
-            if let cachePath = configuration.cachePath {
-                $0.cachePath = cachePath
-            }
-            if let cacheEncryptionKey = configuration.cacheEncryptionKey {
-                $0.cacheEncryptionKey = cacheEncryptionKey
+            if let secondLevelCache = configuration.secondLevelCache {
+                $0.secondLevelCache = Proton_Drive_Sdk_SecondLevelCacheConfiguration.with {
+                    $0.cachePath = secondLevelCache.cachePath
+                    $0.secretsEncryptionKey = secondLevelCache.secretsEncryptionKey
+                }
             }
 
             $0.telemetry = Proton_Drive_Sdk_Telemetry.with {

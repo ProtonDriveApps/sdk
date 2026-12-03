@@ -3,23 +3,18 @@ using System.Text.Json.Serialization.Metadata;
 using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Cryptography.Implementation;
 using Proton.Drive.Sdk.Nodes;
+using Proton.Sdk;
 
 namespace Proton.Drive.Sdk.Cryptography;
 
 /// <summary>
-/// Serializes and deserializes secrets, in the JSON that earlier versions of the SDK wrote: nodes and shares written by earlier versions are
+/// Exports and imports secrets, in the JSON that earlier versions of the SDK wrote: nodes and shares written by earlier versions are
 /// read as they are, and earlier versions read what is written here. The keys are imported as the earlier versions imported them, inside a
-/// guard, so that bytes that cannot be read are a miss and never an exception. The bytes contain secrets: they must only be stored where
-/// secrets are protected.
+/// guard, so that bytes that cannot be read are a miss and never an exception. The serialized bytes are passed through the secrets protector under
+/// a label, the entry key.
 /// </summary>
-internal static class SecretsSerializer
+internal sealed class SecretsExporter(ISecretsProtector secretsProtector)
 {
-    /// <summary>
-    /// The version of the serialized form that <see cref="Serialize(ShareSecrets)"/> and <see cref="Serialize(FileOrFolderSecrets)"/> produce. It
-    /// changes when that form changes in a way that earlier versions cannot read.
-    /// </summary>
-    public const string FormatVersion = "obj:1.ser:1";
-
     private const byte NonAeadKeyPacketVersion = 3;
     private const byte AeadKeyPacketVersion = 6;
 
@@ -32,13 +27,26 @@ internal static class SecretsSerializer
     private static readonly JsonTypeInfo<ReadOnlyMemory<byte>> ShareKeyTypeInfo =
         JsonMetadataServices.CreateValueInfo<ReadOnlyMemory<byte>>(SecretsSerializerContext.Default.Options, JsonMetadataServices.ReadOnlyMemoryByteConverter);
 
+    /// <summary>
+    /// The version token of the serialized form that <see cref="Export(ReadOnlySpan{char}, ShareSecrets)"/> and
+    /// <see cref="Export(ReadOnlySpan{char}, FileOrFolderSecrets)"/> produce before any protection, or null if it is the form that earlier
+    /// versions wrote. It changes when that form changes in a way that earlier versions cannot read. Once it gives a token, it never returns
+    /// to null.
+    /// </summary>
+    public static string? ExportFormatVersion => null;
+
+    /// <summary>
+    /// The version token of the protected form that the secrets protector gives.
+    /// </summary>
+    public string ProtectorFormatVersion => secretsProtector.FormatVersion;
+
     // A serialized share is a JSON string, the base64 of the unlocked key bytes, which is how the serializer writes a memory of bytes.
-    public static byte[] Serialize(ShareSecrets secrets)
+    public ReadOnlyMemory<byte> Export(ReadOnlySpan<char> label, ShareSecrets secrets)
     {
-        return JsonSerializer.SerializeToUtf8Bytes(secrets.Key.ToBytes(), ShareKeyTypeInfo);
+        return secretsProtector.Protect(label, JsonSerializer.SerializeToUtf8Bytes(secrets.Key.ToBytes(), ShareKeyTypeInfo));
     }
 
-    public static byte[] Serialize(FileOrFolderSecrets secrets)
+    public ReadOnlyMemory<byte> Export(ReadOnlySpan<char> label, FileOrFolderSecrets secrets)
     {
         SerializedNodeDto dto;
 
@@ -67,14 +75,42 @@ internal static class SecretsSerializer
             };
         }
 
-        return JsonSerializer.SerializeToUtf8Bytes(dto, SecretsSerializerContext.Default.SerializedNodeDto);
+        return secretsProtector.Protect(label, JsonSerializer.SerializeToUtf8Bytes(dto, SecretsSerializerContext.Default.SerializedNodeDto));
     }
 
     /// <summary>
-    /// Reads the secrets of a share back from what <see cref="Serialize(ShareSecrets)"/> produced.
+    /// Imports the secrets of a share back from what <see cref="Export(ReadOnlySpan{char}, ShareSecrets)"/> produced. Bytes that cannot be
+    /// unprotected or read are an error, never an exception.
     /// </summary>
-    /// <returns>The secrets, or null if the bytes cannot be read, whatever the reason.</returns>
-    public static ShareSecrets? DeserializeShare(ReadOnlySpan<byte> bytes)
+    public Result<ShareSecrets, SecretsImportError> ImportShare(ReadOnlySpan<char> label, ReadOnlyMemory<byte> bytes)
+    {
+        if (!secretsProtector.TryUnprotect(label, bytes, out var data))
+        {
+            return SecretsImportError.DecryptionFailed;
+        }
+
+        return ParseShare(data.Span) is { } secrets
+            ? secrets
+            : SecretsImportError.UnreadableContent;
+    }
+
+    /// <summary>
+    /// Imports the entry of a node back from what <see cref="Export(ReadOnlySpan{char}, FileOrFolderSecrets)"/> produced. Bytes that cannot be
+    /// unprotected or read are an error, never an exception.
+    /// </summary>
+    public Result<FileOrFolderSecrets, SecretsImportError> ImportNode(ReadOnlySpan<char> label, ReadOnlyMemory<byte> bytes)
+    {
+        if (!secretsProtector.TryUnprotect(label, bytes, out var data))
+        {
+            return SecretsImportError.DecryptionFailed;
+        }
+
+        return ParseNode(data.Span) is { } secrets
+            ? secrets
+            : SecretsImportError.UnreadableContent;
+    }
+
+    private static ShareSecrets? ParseShare(ReadOnlySpan<byte> bytes)
     {
         ReadOnlyMemory<byte> keyBytes;
 
@@ -95,11 +131,7 @@ internal static class SecretsSerializer
         return new ShareSecrets(key.Value);
     }
 
-    /// <summary>
-    /// Reads the entry of a node back from what <see cref="Serialize(FileOrFolderSecrets)"/> produced.
-    /// </summary>
-    /// <returns>The entry of the node, or null if the bytes cannot be read, whatever the reason.</returns>
-    public static FileOrFolderSecrets? DeserializeNode(ReadOnlySpan<byte> bytes)
+    private static FileOrFolderSecrets? ParseNode(ReadOnlySpan<byte> bytes)
     {
         SerializedNodeDto? dto;
 

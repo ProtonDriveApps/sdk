@@ -116,11 +116,11 @@ public actor ProtonDriveClient: Sendable, ProtonSDKClient {
 
             $0.featureEnabledFunction = Int64(ObjectHandle(callback: cCompatibleFeatureFlagProviderCallback))
 
-            if let cachePath = configuration.cachePath {
-                $0.cachePath = cachePath
-            }
-            if let cacheEncryptionKey = configuration.cacheEncryptionKey {
-                $0.cacheEncryptionKey = cacheEncryptionKey
+            if let secondLevelCache = configuration.secondLevelCache {
+                $0.secondLevelCache = Proton_Drive_Sdk_SecondLevelCacheConfiguration.with {
+                    $0.cachePath = secondLevelCache.cachePath
+                    $0.secretsEncryptionKey = secondLevelCache.secretsEncryptionKey
+                }
             }
             if let searchIndexPath = configuration.searchIndexPath {
                 $0.searchIndexPath = searchIndexPath

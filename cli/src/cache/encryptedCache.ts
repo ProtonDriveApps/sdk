@@ -5,7 +5,8 @@ import { SQLiteCache } from './sqliteCache';
 
 /**
  * SQLite cache that encrypts values at rest (HKDF-SHA256 + AES-256-GCM),
- * matching `Proton.Sdk.Caching.EncryptedCacheRepository` in the C# SDK.
+ * using the same format as the encrypted secrets entries of the C# SDK (`SecretsProtector`, `Proton.Drive.Sdk.Cryptography.Implementation`).
+ * This class encrypts every value, whereas the C# SDK encrypts only its secrets entries.
  */
 export class EncryptedSQLiteCache extends SQLiteCache {
     private encryptionKeyMaterialPromise?: Promise<Buffer>;

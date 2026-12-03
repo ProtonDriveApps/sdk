@@ -20,6 +20,8 @@ internal sealed class DriveCryptography : IDriveCryptography
     /// </summary>
     public const int MaxPlainDataVerificationLength = 16;
 
+    private const int ThrowAwayKeyByteCount = 32;
+
     /// <summary>
     /// The smallest buffer that holds the first chunk of an encrypted payload, which is what decrypting the beginning of it requires.
     /// </summary>
@@ -36,6 +38,25 @@ internal sealed class DriveCryptography : IDriveCryptography
     public IPhotoCryptography Photo { get; } = new PhotoCryptography();
 
     public IRevisionCryptography Revision { get; } = new RevisionCryptography();
+
+    /// <summary>
+    /// Builds the exporter of the secrets entries of the cache, and is the only place that chooses how they are protected.
+    /// </summary>
+    /// <param name="key">The key of the application. It is copied.</param>
+    /// <exception cref="ArgumentException">The key is empty.</exception>
+    public static SecretsExporter CreateSecretsExporter(ReadOnlyMemory<byte> key)
+    {
+        return new SecretsExporter(new SecretsProtector(key));
+    }
+
+    /// <summary>
+    /// Generates a key for a client that has no second-level cache, so that its secrets are protected like any other and the key is never
+    /// stored.
+    /// </summary>
+    public static ReadOnlyMemory<byte> GenerateThrowAwaySecretsEncryptionKey()
+    {
+        return RandomNumberGenerator.GetBytes(ThrowAwayKeyByteCount);
+    }
 
     /// <summary>
     /// Tells whether an exception comes from the cryptography itself, such as a failed decryption, as opposed to the network or the

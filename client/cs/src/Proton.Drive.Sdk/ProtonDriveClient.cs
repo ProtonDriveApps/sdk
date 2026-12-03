@@ -17,7 +17,6 @@ using Proton.Drive.Sdk.Nodes.Upload.Verification;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk.Api;
-using Proton.Sdk.Caching;
 using Proton.Sdk.Configuration;
 using Proton.Sdk.Telemetry;
 
@@ -37,11 +36,10 @@ public sealed partial class ProtonDriveClient
     public ProtonDriveClient(
         IHttpClientFactory httpClientFactory,
         IProtonAccountClient accountClient,
-        ICacheRepository? cacheRepository,
         IFeatureFlagProvider featureFlagProvider,
         ITelemetry telemetry,
         ProtonDriveClientOptions? options = null)
-        : this(CreationParameters.Create(httpClientFactory, accountClient, cacheRepository, featureFlagProvider, telemetry, options))
+        : this(CreationParameters.Create(httpClientFactory, accountClient, featureFlagProvider, telemetry, options))
     {
     }
 
@@ -378,6 +376,14 @@ public sealed partial class ProtonDriveClient
         return DeviceOperations.DeleteDeviceAsync(this, deviceUid, cancellationToken);
     }
 
+    // A client without a second-level cache protects its secrets with a key that nothing keeps, so that no secrets are held unprotected.
+    internal static DriveCache CreateCache(SecondLevelCacheConfiguration? configuration)
+    {
+        return configuration is null
+            ? new DriveCache(null, DriveCryptography.CreateSecretsExporter(DriveCryptography.GenerateThrowAwaySecretsEncryptionKey()))
+            : new DriveCache(configuration.Repository, DriveCryptography.CreateSecretsExporter(configuration.SecretsEncryptionKey));
+    }
+
     private readonly record struct CreationParameters(
         IProtonAccountClient AccountClient,
         IDriveApiClients Api,
@@ -396,11 +402,12 @@ public sealed partial class ProtonDriveClient
         public static CreationParameters Create(
             IHttpClientFactory httpClientFactory,
             IProtonAccountClient accountClient,
-            ICacheRepository? cacheRepository,
             IFeatureFlagProvider featureFlagProvider,
             ITelemetry telemetry,
             ProtonDriveClientOptions? options = null)
         {
+            var cache = CreateCache(options?.SecondLevelCache);
+
             var defaultHttpClient = new SdkHttpClientFactoryDecorator(httpClientFactory, options?.BindingsLanguage).CreateClientWithTimeout(
                 options?.DefaultApiTimeoutSecondsOverride ?? ProtonApiDefaults.DefaultTimeoutSeconds);
 
@@ -414,7 +421,7 @@ public sealed partial class ProtonDriveClient
             return new CreationParameters(
                 accountClient,
                 api,
-                new DriveCache(cacheRepository),
+                cache,
                 new BlockVerifierFactory(defaultHttpClient, cryptography),
                 featureFlagProvider,
                 telemetry,

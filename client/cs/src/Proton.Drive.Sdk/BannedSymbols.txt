@@ -15,11 +15,13 @@
 //   not read a member, test one with a property pattern ({ HashKey: null }), copy one with a with expression or construct one: all are reported.
 //   The analyzer does not report deconstruction or positional patterns, so the kinds declare no Deconstruct.
 //   The implicit conversions between the kinds are not banned.
-//   SecretsSerializer is not banned because the cache calls it; only the cache calls it outside Cryptography/.
+//   SecretsExporter is not banned because the cache names it; ISecretsProtector sits beside it outside Implementation.
+//   The constructor of SecretsExporter is banned below: only DriveCryptography.CreateSecretsExporter builds it. SecretsProtector, in Implementation,
+//   stays banned outside Cryptography/ and is only reached through that factory.
 //   The gap that remains: default(<kind>) and the implicit parameterless struct constructor new <kind>() build empty secrets without RS0030
 //   reporting them. Implementation reviews check for them.
 // - What stays in Cryptography/ outside Implementation is the DriveCryptography owner, the interfaces (the root, the area interfaces, IBlockCiphertextHash and IRevisionPlaintextHash),
-//   the payloads, and the secrets kinds and their serializer, plus HashingReadStream and HashingWriteStream. Those two streams only hash what
+//   the payloads, and the secrets kinds, their exporter and the secrets protector interface (ISecretsProtector), plus HashingReadStream and HashingWriteStream. Those two streams only hash what
 //   passes through them and cannot be built without an IncrementalHash, which is in the banned System.Security.Cryptography namespace, so
 //   business code cannot use them without a reported symbol. The key, session key and passphrase generators live in Implementation, so they are
 //   banned outside Cryptography/.
@@ -27,6 +29,9 @@
 N:Proton.Cryptography;Cryptography goes through IDriveCryptography
 N:System.Security.Cryptography;Cryptography goes through IDriveCryptography
 N:Proton.Drive.Sdk.Cryptography.Implementation;Use IDriveCryptography instead of the implementation helpers
+
+// The exporter is built by the factory, which gives it the protector of the secrets entries of the cache.
+M:Proton.Drive.Sdk.Cryptography.SecretsExporter.#ctor(Proton.Drive.Sdk.Cryptography.ISecretsProtector);Built only by DriveCryptography.CreateSecretsExporter
 
 // The account client returns keys: AccountKeyProvider is the only caller of these three methods, and it returns opaque key values.
 M:Proton.Drive.Sdk.IProtonAccountClient.GetAddressPrimaryPrivateKeyAsync(Proton.Drive.Sdk.Account.Addresses.AddressId,System.Threading.CancellationToken);Keys are only fetched by AccountKeyProvider

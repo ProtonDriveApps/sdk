@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Shares;
-using Proton.Drive.Sdk.Caching;
 using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Events;
 using Proton.Drive.Sdk.Http;
@@ -12,7 +11,6 @@ using Proton.Drive.Sdk.Nodes.Upload;
 using Proton.Drive.Sdk.Nodes.Upload.Verification;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk.Api;
-using Proton.Sdk.Caching;
 using Proton.Sdk.Configuration;
 using Proton.Sdk.Telemetry;
 
@@ -28,11 +26,12 @@ public sealed class ProtonPhotosClient
     public ProtonPhotosClient(
         IHttpClientFactory httpClientFactory,
         IProtonAccountClient accountClient,
-        ICacheRepository? cacheRepository,
         IFeatureFlagProvider featureFlagProvider,
         ITelemetry telemetry,
         ProtonDriveClientOptions? creationParameters = null)
     {
+        var cache = ProtonDriveClient.CreateCache(creationParameters?.SecondLevelCache);
+
         var httpClientFactoryDecorator = new SdkHttpClientFactoryDecorator(httpClientFactory, creationParameters?.BindingsLanguage);
         var defaultApiHttpClient = httpClientFactoryDecorator.CreateClientWithTimeout(
             creationParameters?.DefaultApiTimeoutSecondsOverride ?? ProtonApiDefaults.DefaultTimeoutSeconds);
@@ -44,7 +43,7 @@ public sealed class ProtonPhotosClient
         DriveClient = new ProtonDriveClient(
             accountClient,
             api,
-            new DriveCache(cacheRepository),
+            cache,
             new BlockVerifierFactory(defaultApiHttpClient, cryptography),
             featureFlagProvider,
             telemetry,

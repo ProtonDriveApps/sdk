@@ -27,6 +27,7 @@ import proton.drive.sdk.driveClientFreeRequest
 import proton.drive.sdk.httpClient
 import proton.drive.sdk.protonDriveClientOptions
 import proton.drive.sdk.request
+import proton.drive.sdk.secondLevelCacheConfiguration
 import proton.drive.sdk.telemetry
 
 class JniProtonDriveClient internal constructor() : JniBaseProtonDriveSdk() {
@@ -61,13 +62,17 @@ class JniProtonDriveClient internal constructor() : JniBaseProtonDriveSdk() {
                     cancellationAction = JniJob.getCancelPointer()
                 }
                 accountRequestAction = ProtonDriveSdkNativeClient.getAccountRequestPointer()
-                request.cachePath?.let { cachePath = it }
                 telemetry = telemetry {
                     loggerProviderHandle = request.loggerProvider.handle
                     recordMetricAction = ProtonDriveSdkNativeClient.getRecordMetricPointer()
                 }
                 featureEnabledFunction = ProtonDriveSdkNativeClient.getFeatureEnabledPointer()
-                request.cacheEncryptionKey?.let { cacheEncryptionKey = it.toByteString() }
+                request.secondLevelCache?.let { cache ->
+                    secondLevelCache = secondLevelCacheConfiguration {
+                        cachePath = cache.cachePath
+                        secretsEncryptionKey = cache.secretsEncryptionKey.toByteString()
+                    }
+                }
                 request.searchIndexPath?.let { searchIndexPath = it }
                 clientOptions = protonDriveClientOptions {
                     request.bindingsLanguage?.let { bindingsLanguage = it }

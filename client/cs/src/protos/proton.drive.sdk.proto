@@ -470,8 +470,17 @@ message ProtonDriveClientOptions {
     int32 block_transfer_parallelism = 5; // Optional
 }
 
+// What a client needs to use a second-level cache, read when an entry is not in its in-memory first-level cache: the path of an
+// SQLite file, in which the client encrypts the secrets it stores with the key.
+message SecondLevelCacheConfiguration {
+    string cache_path = 1;
+    bytes secrets_encryption_key = 2;
+}
+
 // The response value must be an Int64Value carrying a handle to an instance of ProtonDriveClient.
 message DriveClientCreateRequest {
+    reserved 5, 8;
+
     string base_url = 1;
     HttpClient http_client = 2;
     ProtonDriveClientOptions client_options = 3; // Optional
@@ -483,8 +492,6 @@ message DriveClientCreateRequest {
     //   sdk_handle: handle for the SDK
     int64 account_request_action = 4;
 
-    string cache_path = 5; // Optional
-
     Telemetry telemetry = 6; // Optional
 
     // Pointer to C function that will be called to check feature flags:
@@ -494,12 +501,10 @@ message DriveClientCreateRequest {
     //   returns: 0 for disabled, non-zero for enabled
     int64 feature_enabled_function = 7; // Optional
 
-    // Encryption key used to encrypt the cache. Must be a 32-byte
-    // random key. If a null value is provided, cache won't be encrypted.
-    bytes cache_encryption_key = 8; // Optional
-
     // Path to the dedicated search index key-value store (not the entity cache).
     string search_index_path = 9; // Optional; if not set, the search index is kept in memory. Used only by builds with search
+
+    SecondLevelCacheConfiguration second_level_cache = 10; // Optional; if not set, nothing is stored outside memory
 }
 
 // The response must not have a value.
@@ -1069,6 +1074,8 @@ message DownloadControllerFreeRequest {
 // Drive - Photos client
 
 message DrivePhotosClientCreateRequest {
+    reserved 5, 8;
+
     string base_url = 1;
     HttpClient http_client = 2;
     ProtonDriveClientOptions client_options = 3; // Optional
@@ -1080,8 +1087,6 @@ message DrivePhotosClientCreateRequest {
     //   sdk_handle: handle for the SDK
     int64 account_request_action = 4;
 
-    string cache_path = 5; // Optional
-
     Telemetry telemetry = 6; // Optional
 
     // Pointer to C function that will be called to check feature flags:
@@ -1091,9 +1096,7 @@ message DrivePhotosClientCreateRequest {
     //   returns: 0 for disabled, non-zero for enabled
     int64 feature_enabled_function = 7; // Optional
 
-    // Encryption key used to encrypt the cache. Must be a 32-byte
-    // random key. If a null value is provided, cache won't be encrypted.
-    bytes cache_encryption_key = 8; // Optional
+    SecondLevelCacheConfiguration second_level_cache = 9; // Optional; if not set, nothing is stored outside memory
 }
 
 // The response must not have a value.

@@ -4,7 +4,6 @@ using Google.Protobuf.WellKnownTypes;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
-using Proton.Sdk.Caching;
 using Proton.Sdk.Configuration;
 using Proton.Sdk.Telemetry;
 
@@ -19,20 +18,14 @@ internal static class InteropProtonDriveClient
             throw new UriFormatException("Base URL must end with a '/'");
         }
 
+        InteropSecondLevelCache.EnsureComplete(request.SecondLevelCache);
+
         var protonDriveClientOptions = new Sdk.ProtonDriveClientOptions(
             request.ClientOptions.HasUid ? request.ClientOptions.Uid : null,
             request.ClientOptions.HasBindingsLanguage ? request.ClientOptions.BindingsLanguage : null,
             request.ClientOptions.HasApiCallTimeout ? request.ClientOptions.ApiCallTimeout : null,
             request.ClientOptions.HasStorageCallTimeout ? request.ClientOptions.StorageCallTimeout : null,
             request.ClientOptions.HasBlockTransferParallelism ? request.ClientOptions.BlockTransferParallelism : null);
-
-#if PROTON_DRIVE_SEARCH
-        if (request.HasSearchIndexPath)
-        {
-            protonDriveClientOptions.SearchIndexStore = Proton.Sdk.Storage.SqliteBinaryKeyValueStore.OpenFile(request.SearchIndexPath);
-        }
-
-#endif
 
         var httpClientFactory = new InteropHttpClientFactory(
             bindingsHandle,
@@ -45,15 +38,6 @@ internal static class InteropProtonDriveClient
 
         var accountClient = new InteropProtonAccountClient(bindingsHandle, new InteropAction<nint, InteropArray<byte>, nint>(request.AccountRequestAction));
 
-        ICacheRepository? cacheRepository = request.HasCachePath
-            ? SqliteCacheRepository.OpenFile(request.CachePath)
-            : null;
-
-        if (request.HasCacheEncryptionKey && cacheRepository is not null)
-        {
-            cacheRepository = new EncryptedCacheRepository(cacheRepository, request.CacheEncryptionKey.ToByteArray());
-        }
-
         ITelemetry telemetry = request.Telemetry.ToTelemetry(bindingsHandle) is { } interopTelemetry
             ? new DriveInteropTelemetryDecorator(interopTelemetry)
             : NullTelemetry.Instance;
@@ -62,13 +46,31 @@ internal static class InteropProtonDriveClient
             ? new InteropFeatureFlagProvider(bindingsHandle, new InteropFunction<nint, InteropArray<byte>, int>(request.FeatureEnabledFunction))
             : AlwaysDisabledFeatureFlagProvider.Instance;
 
-        var client = new ProtonDriveClient(
-            httpClientFactory,
-            accountClient,
-            cacheRepository,
-            featureFlagProvider,
-            telemetry,
-            protonDriveClientOptions);
+        // Opened last, and closed with the search index store if anything below fails.
+        protonDriveClientOptions.SecondLevelCache = InteropSecondLevelCache.Open(request.SecondLevelCache);
+
+        ProtonDriveClient client;
+
+        try
+        {
+#if PROTON_DRIVE_SEARCH
+            if (request.HasSearchIndexPath)
+            {
+                protonDriveClientOptions.SearchIndexStore = Proton.Sdk.Storage.SqliteBinaryKeyValueStore.OpenFile(request.SearchIndexPath);
+            }
+
+#endif
+            client = new ProtonDriveClient(httpClientFactory, accountClient, featureFlagProvider, telemetry, protonDriveClientOptions);
+        }
+        catch
+        {
+            InteropSecondLevelCache.Close(protonDriveClientOptions.SecondLevelCache);
+#if PROTON_DRIVE_SEARCH
+            (protonDriveClientOptions.SearchIndexStore as IDisposable)?.Dispose();
+#endif
+
+            throw;
+        }
 
         return new Int64Value
         {

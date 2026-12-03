@@ -32,8 +32,7 @@ public struct ProtonDriveClientConfiguration: Sendable {
     let downloadOperationalResilience: OperationalResilience
     let uploadOperationalResilience: OperationalResilience
     
-    let cachePath: String?
-    let cacheEncryptionKey: Data?
+    let secondLevelCache: SecondLevelCacheConfiguration?
     let searchIndexPath: String?
 
     let boundStreamsCreator: @Sendable () throws -> (InputStream, OutputStream, Int)
@@ -49,8 +48,7 @@ public struct ProtonDriveClientConfiguration: Sendable {
         uploadOperationalResilience: OperationalResilience = BasicOperationalResilience.default,
         boundStreamsCreator: @Sendable @escaping () throws -> (InputStream, OutputStream, Int) = defaultBoundStreamsCreator,
         downloadStreamCreator: @Sendable @escaping (URLSession.AsyncBytes) -> AnyAsyncSequence<UInt8> = defaultDownloadStreamCreator,
-        cachePath: String? = nil, // if not set, in-memory cache is used
-        cacheEncryptionKey: Data? = nil, // if not set, no encryption will be used for cache
+        secondLevelCache: SecondLevelCacheConfiguration? = nil, // if not set, nothing is stored outside memory
         searchIndexPath: String? = nil // if not set, the search index is kept in memory; used only by builds with search
     ) {
         self.baseURL = baseURL
@@ -62,8 +60,7 @@ public struct ProtonDriveClientConfiguration: Sendable {
         self.uploadOperationalResilience = uploadOperationalResilience
         self.boundStreamsCreator = boundStreamsCreator
         self.downloadStreamCreator = downloadStreamCreator
-        self.cachePath = cachePath
-        self.cacheEncryptionKey = cacheEncryptionKey
+        self.secondLevelCache = secondLevelCache
         self.searchIndexPath = searchIndexPath
     }
 }

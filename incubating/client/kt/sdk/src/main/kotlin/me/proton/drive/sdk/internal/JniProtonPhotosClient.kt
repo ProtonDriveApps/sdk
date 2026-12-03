@@ -26,6 +26,7 @@ import proton.drive.sdk.drivePhotosClientSavePhotosToTimelineRequest
 import proton.drive.sdk.httpClient
 import proton.drive.sdk.protonDriveClientOptions
 import proton.drive.sdk.request
+import proton.drive.sdk.secondLevelCacheConfiguration
 import proton.drive.sdk.telemetry
 
 class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
@@ -60,8 +61,12 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
                     cancellationAction = JniJob.getCancelPointer()
                 }
                 accountRequestAction = ProtonDriveSdkNativeClient.getAccountRequestPointer()
-                request.cachePath?.let { cachePath = it }
-                request.cacheEncryptionKey?.let { cacheEncryptionKey = it.toByteString() }
+                request.secondLevelCache?.let { cache ->
+                    secondLevelCache = secondLevelCacheConfiguration {
+                        cachePath = cache.cachePath
+                        secretsEncryptionKey = cache.secretsEncryptionKey.toByteString()
+                    }
+                }
                 telemetry = telemetry {
                     loggerProviderHandle = request.loggerProvider.handle
                     recordMetricAction = ProtonDriveSdkNativeClient.getRecordMetricPointer()

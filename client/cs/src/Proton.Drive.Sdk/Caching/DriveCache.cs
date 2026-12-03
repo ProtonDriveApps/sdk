@@ -13,8 +13,9 @@ namespace Proton.Drive.Sdk.Caching;
 /// <summary>
 /// The cache of the Drive client.
 /// </summary>
-/// <param name="repository">The persistent repository, if any.</param>
-internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCache
+/// <param name="repository">The repository of the second-level cache, if any.</param>
+/// <param name="secretsExporter">Exports the secrets entries, protected under their entry key, before the repository sees them.</param>
+internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter secretsExporter) : IDriveCache
 {
     private const int ObjectSchemaVersion = 1;
     private const int SerializationVersion = 1;
@@ -30,14 +31,15 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
     private readonly HybridMemoryCache _memoryCache = new(MaxMemoryEntries, MemoryEvictionRatio);
 
     private readonly Lazy<Task<ICacheRepository>>? _getCacheRepository = repository is not null
-        ? new Lazy<Task<ICacheRepository>>(async () =>
-        {
-            // If this fails, the cache will remain unusable until the next app restart, which we can live with (for now?).
-            await repository.EnsureValueFormatVersionAsync(ComposeValueFormatVersion(SecretsSerializer.FormatVersion), CancellationToken.None)
-                .ConfigureAwait(false);
-            return repository;
-        })
+        ? CreateGetCacheRepository(repository, ComposeValueFormatVersion(SecretsExporter.ExportFormatVersion, secretsExporter.ProtectorFormatVersion))
         : null;
+
+    private delegate ReadOnlyMemory<byte> SecretsEntryExporter<in TSecrets>(SecretsExporter exporter, ReadOnlySpan<char> label, TSecrets secrets);
+
+    private delegate Result<TSecrets, SecretsImportError> SecretsEntryImporter<TSecrets>(
+        SecretsExporter exporter,
+        ReadOnlySpan<char> label,
+        ReadOnlyMemory<byte> bytes);
 
     public async ValueTask<VolumeId?> GetOrCreateMainVolumeIdAsync(Func<CancellationToken, ValueTask<VolumeId?>> factory, CancellationToken cancellationToken)
     {
@@ -71,16 +73,23 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
             key,
             async ct =>
             {
-                var readSecrets = await TryReadShareFromRepositoryAsync(key, ct).ConfigureAwait(false);
+                var readSecrets = await TryReadSecretsFromRepositoryAsync(
+                        key,
+                        static (exporter, label, bytes) => exporter.ImportShare(label, bytes),
+                        ct).ConfigureAwait(false);
 
-                if (readSecrets is { } storedSecrets)
+                if (readSecrets.TryGetValue(out var storedSecrets))
                 {
                     return storedSecrets;
                 }
 
                 var createdSecrets = await factory.Invoke(ct).ConfigureAwait(false);
 
-                await WriteBytesToRepositoryAsync(key, () => SecretsSerializer.Serialize(createdSecrets), ct).ConfigureAwait(false);
+                await WriteSecretsToRepositoryAsync(
+                        key,
+                        createdSecrets,
+                        static (exporter, label, entrySecrets) => exporter.Export(label, entrySecrets),
+                        ct).ConfigureAwait(false);
 
                 return createdSecrets;
             },
@@ -93,7 +102,11 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
 
         _memoryCache.Set(key, secrets);
 
-        return WriteBytesToRepositoryAsync(key, () => SecretsSerializer.Serialize(secrets), cancellationToken);
+        return WriteSecretsToRepositoryAsync(
+            key,
+            secrets,
+            static (exporter, label, entrySecrets) => exporter.Export(label, entrySecrets),
+            cancellationToken);
     }
 
     public ValueTask RemoveShareAsync(ShareId shareId, CancellationToken cancellationToken)
@@ -110,25 +123,15 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
             return liveSecrets;
         }
 
-        var bytes = await TryReadBytesFromRepositoryAsync(key, cancellationToken).ConfigureAwait(false);
+        var storedSecrets = await TryReadSecretsFromRepositoryAsync(
+                key,
+                static (exporter, label, bytes) => exporter.ImportNode(label, bytes),
+                cancellationToken).ConfigureAwait(false);
 
-        if (bytes is null)
+        if (storedSecrets.TryGetValue(out var secrets))
         {
-            return null;
+            _memoryCache.Set(key, secrets);
         }
-
-        var secrets = SecretsSerializer.DeserializeNode(bytes);
-
-        if (secrets is null)
-        {
-            // The stored entry is of no use: it is removed, so that the node is fetched again and the entry written again. Memory is left
-            // alone, which holds nothing for it, or a live entry that something else just put there.
-            await RemoveFromRepositoryAsync(key, cancellationToken).ConfigureAwait(false);
-
-            return null;
-        }
-
-        _memoryCache.Set(key, secrets);
 
         return secrets;
     }
@@ -139,7 +142,11 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
 
         _memoryCache.Set(key, secrets);
 
-        return WriteBytesToRepositoryAsync(key, () => SecretsSerializer.Serialize(secrets), cancellationToken);
+        return WriteSecretsToRepositoryAsync(
+            key,
+            secrets,
+            static (exporter, label, entrySecrets) => exporter.Export(label, entrySecrets),
+            cancellationToken);
     }
 
     public ValueTask RemoveNodeAsync(NodeUid nodeId, CancellationToken cancellationToken)
@@ -151,21 +158,34 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
     {
         _memoryCache.Clear();
 
-        if (_getCacheRepository is not null)
+        var repo = await GetRepositoryAsync().ConfigureAwait(false);
+
+        if (repo is not null)
         {
-            var repo = await _getCacheRepository.Value.ConfigureAwait(false);
             await repo.ClearAsync().ConfigureAwait(false);
         }
     }
 
-    // Equal to the version of the secrets' serialized form, the value format version stays the one that earlier versions of the SDK
-    // wrote, so that their caches remain valid. Otherwise it holds both, so that the persistent cache is discarded on an upgrade and on
-    // a downgrade.
-    internal static string ComposeValueFormatVersion(string secretsFormatVersion)
+    // The cache's own token, then the export format token of the secrets exporter if it has one, then its protector token: the second-level
+    // cache is discarded on an upgrade and on a downgrade when the version differs, and kept when it does not.
+    internal static string ComposeValueFormatVersion(string? exportFormatVersion, string protectorFormatVersion)
     {
-        return string.Equals(secretsFormatVersion, OwnValueFormatVersion, StringComparison.Ordinal)
+        var secretsComposedFormatVersion = exportFormatVersion is null
             ? OwnValueFormatVersion
-            : $"{OwnValueFormatVersion}/secrets:{secretsFormatVersion}";
+            : $"{OwnValueFormatVersion}/secrets:{exportFormatVersion}";
+
+        return $"{secretsComposedFormatVersion}.{protectorFormatVersion}";
+    }
+
+    // If this fails, the cache will remain unusable until the next app restart, which we can live with (for now?).
+    private static Lazy<Task<ICacheRepository>> CreateGetCacheRepository(ICacheRepository repository, string valueFormatVersion)
+    {
+        return new Lazy<Task<ICacheRepository>>(async () =>
+        {
+            await repository.EnsureValueFormatVersionAsync(valueFormatVersion, CancellationToken.None).ConfigureAwait(false);
+
+            return repository;
+        });
     }
 
     private static string GetShareCacheKey(ShareId shareId)
@@ -198,7 +218,7 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
             key,
             async ct =>
             {
-                var repositoryValueOrNone = await TryReadFromRepositoryAsync(key, typeInfo, convertToCacheHitOption, ct).ConfigureAwait(false);
+                var repositoryValueOrNone = await TryReadValueFromRepositoryAsync(key, typeInfo, convertToCacheHitOption, ct).ConfigureAwait(false);
 
                 if (repositoryValueOrNone.TryGetValue(out var repositoryValue))
                 {
@@ -207,7 +227,7 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
 
                 var value = await factory.Invoke(ct).ConfigureAwait(false);
 
-                await WriteToRepositoryAsync(key, value, typeInfo, ct).ConfigureAwait(false);
+                await WriteValueToRepositoryAsync(key, value, typeInfo, ct).ConfigureAwait(false);
 
                 return value;
             },
@@ -218,90 +238,110 @@ internal sealed class DriveCache(ICacheRepository? repository = null) : IDriveCa
     {
         _memoryCache.Set(key, value);
 
-        return WriteToRepositoryAsync(key, value, typeInfo, cancellationToken);
+        return WriteValueToRepositoryAsync(key, value, typeInfo, cancellationToken);
     }
 
-    private async ValueTask<Option<T>> TryReadFromRepositoryAsync<T>(
+    private async ValueTask<Option<T>> TryReadValueFromRepositoryAsync<T>(
         string key,
         JsonTypeInfo<T> typeInfo,
         Func<T?, Option<T>> convertToCacheHitOption,
         CancellationToken cancellationToken)
     {
-        if (_getCacheRepository is null)
+        var repo = await GetRepositoryAsync().ConfigureAwait(false);
+
+        if (repo is null)
         {
             return Option<T>.None;
         }
 
-        var repo = await _getCacheRepository.Value.ConfigureAwait(false);
         return await repo.TryGetDeserializedValueAsync(key, typeInfo, convertToCacheHitOption, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask WriteToRepositoryAsync<T>(string key, T value, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
+    private async ValueTask WriteValueToRepositoryAsync<T>(string key, T value, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
-        await WriteBytesToRepositoryAsync(key, () => JsonSerializer.SerializeToUtf8Bytes(value, typeInfo), cancellationToken).ConfigureAwait(false);
-    }
+        var repo = await GetRepositoryAsync().ConfigureAwait(false);
 
-    // A stored share that cannot be read is removed, so that the share is decrypted again and the entry written again.
-    private async ValueTask<ShareSecrets?> TryReadShareFromRepositoryAsync(string key, CancellationToken cancellationToken)
-    {
-        var bytes = await TryReadBytesFromRepositoryAsync(key, cancellationToken).ConfigureAwait(false);
-
-        if (bytes is null)
-        {
-            return null;
-        }
-
-        var secrets = SecretsSerializer.DeserializeShare(bytes);
-
-        if (secrets is null)
-        {
-            await RemoveFromRepositoryAsync(key, cancellationToken).ConfigureAwait(false);
-        }
-
-        return secrets;
-    }
-
-    private async ValueTask<byte[]?> TryReadBytesFromRepositoryAsync(string key, CancellationToken cancellationToken)
-    {
-        if (_getCacheRepository is null)
-        {
-            return null;
-        }
-
-        var repo = await _getCacheRepository.Value.ConfigureAwait(false);
-
-        return await repo.TryGetAsync(key, cancellationToken).ConfigureAwait(false);
-    }
-
-    // The bytes are only produced when there is a repository to store them in.
-    private async ValueTask WriteBytesToRepositoryAsync(string key, Func<byte[]> getBytes, CancellationToken cancellationToken)
-    {
-        if (_getCacheRepository is null)
+        if (repo is null)
         {
             return;
         }
 
-        var repo = await _getCacheRepository.Value.ConfigureAwait(false);
+        await repo.SetAsync(key, JsonSerializer.SerializeToUtf8Bytes(value, typeInfo), cancellationToken).ConfigureAwait(false);
+    }
 
-        await repo.SetAsync(key, getBytes.Invoke(), cancellationToken).ConfigureAwait(false);
+    private async ValueTask WriteSecretsToRepositoryAsync<TSecrets>(
+        string key,
+        TSecrets secrets,
+        SecretsEntryExporter<TSecrets> export,
+        CancellationToken cancellationToken)
+    {
+        var repo = await GetRepositoryAsync().ConfigureAwait(false);
+
+        if (repo is null)
+        {
+            return;
+        }
+
+        await repo.SetAsync(key, export.Invoke(secretsExporter, key, secrets), cancellationToken).ConfigureAwait(false);
+    }
+
+    // A stored entry that cannot be decrypted means that the key is not the one that wrote it, or that the data was tampered with or moved: the
+    // whole second-level cache is discarded, as its entries cannot be trusted. An entry that decrypts but cannot be read is of no use alone: it
+    // is removed, so that it is fetched or decrypted again and the entry written again. Memory is left alone, which holds nothing for the
+    // entry, or a live entry that something else just put there.
+    private async ValueTask<Option<TSecrets>> TryReadSecretsFromRepositoryAsync<TSecrets>(
+        string key,
+        SecretsEntryImporter<TSecrets> import,
+        CancellationToken cancellationToken)
+    {
+        var repo = await GetRepositoryAsync().ConfigureAwait(false);
+
+        if (repo is null)
+        {
+            return Option<TSecrets>.None;
+        }
+
+        var bytes = await repo.TryGetAsync(key, cancellationToken).ConfigureAwait(false);
+
+        if (bytes is null)
+        {
+            return Option<TSecrets>.None;
+        }
+
+        var imported = import.Invoke(secretsExporter, key, bytes);
+
+        if (imported.TryGetValueElseError(out var secrets, out var error))
+        {
+            return Option<TSecrets>.Some(secrets);
+        }
+
+        if (error is SecretsImportError.DecryptionFailed)
+        {
+            await repo.ClearAsync().ConfigureAwait(false);
+        }
+        else if (error is SecretsImportError.UnreadableContent)
+        {
+            await repo.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Option<TSecrets>.None;
     }
 
     private async ValueTask RemoveAsync(string key, CancellationToken cancellationToken)
     {
         _memoryCache.Remove(key);
 
-        await RemoveFromRepositoryAsync(key, cancellationToken).ConfigureAwait(false);
+        var repo = await GetRepositoryAsync().ConfigureAwait(false);
+
+        if (repo is not null)
+        {
+            await repo.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
+        }
     }
 
-    private async ValueTask RemoveFromRepositoryAsync(string key, CancellationToken cancellationToken)
+    // The version-checked repository, or null if there is none.
+    private async ValueTask<ICacheRepository?> GetRepositoryAsync()
     {
-        if (_getCacheRepository is null)
-        {
-            return;
-        }
-
-        var repo = await _getCacheRepository.Value.ConfigureAwait(false);
-
-        await repo.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
+        return _getCacheRepository is null ? null : await _getCacheRepository.Value.ConfigureAwait(false);
     }
 }
