@@ -29,9 +29,9 @@
       },
       "Proton.Cryptography": {
         "type": "Direct",
-        "requested": "[0.40.2, )",
-        "resolved": "0.40.2",
-        "contentHash": "EeYIQRSpGge43mraLNk6ZNt33qVCmFWxfmj/kLsQSE6z8r6ozMSrM/xIADQXkPgeLkN2ncqiuecdVy8chM7r9g==",
+        "requested": "[0.41.0, )",
+        "resolved": "0.41.0",
+        "contentHash": "obsyywlXCQO8hlxkd3mkjun0eGcWXgpdpZRwdkYf0omjFtp3KABer3AJDhQjFx0kvoGKxBQOSvdGR0U38XgwHg==",
         "dependencies": {
           "CommunityToolkit.HighPerformance": "8.4.2"
         }
