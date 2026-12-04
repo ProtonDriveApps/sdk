@@ -24,7 +24,7 @@ internal sealed class FoldersApiClient(HttpClient httpClient) : IFoldersApiClien
         CancellationToken cancellationToken)
     {
         return await _httpClient
-            .Expecting(DriveApiSerializerContext.Default.FolderCreationResponse)
+            .Expecting(DriveApiSerializerContext.Default.FolderCreationResponse, DriveApiSerializerContext.Default.DetailedApiResponse)
             .PostAsync($"v2/volumes/{volumeId}/folders", request, DriveApiSerializerContext.Default.FolderCreationRequest, cancellationToken)
             .ConfigureAwait(false);
     }

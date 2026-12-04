@@ -1,11 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Api.Folders;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Serialization;
 using Proton.Drive.Sdk.Volumes;
+using Proton.Sdk.Api;
 
 namespace Proton.Drive.Sdk.Nodes;
 
@@ -101,7 +103,15 @@ internal static class FolderOperations
             ExtendedAttributes = creationPayload.ExtendedAttributes,
         };
 
-        var response = await client.Api.Folders.CreateFolderAsync(parentUid.VolumeId, request, cancellationToken).ConfigureAwait(false);
+        FolderCreationResponse response;
+        try
+        {
+            response = await client.Api.Folders.CreateFolderAsync(parentUid.VolumeId, request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ProtonApiException<DetailedApiResponse> e) when (e.Code is DriveApiResponseCodes.AlreadyExists)
+        {
+            throw new NodeWithSameNameExistsException(parentUid.VolumeId, e);
+        }
 
         var folderUid = new NodeUid(parentUid.VolumeId, response.FolderId.Value);
 
