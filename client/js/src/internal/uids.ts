@@ -33,11 +33,6 @@ export function makeNodeThumbnailUid(volumeId: string, nodeId: string, thumbnail
     return makeUid(volumeId, nodeId, thumbnailId);
 }
 
-export function splitNodeThumbnailUid(nodeThumbnailUid: string) {
-    const [volumeId, nodeId, thumbnailId] = splitUid(nodeThumbnailUid, 3, 'thumbnail');
-    return { volumeId, nodeId, thumbnailId };
-}
-
 export function makeInvitationUid(shareId: string, invitationId: string) {
     return makeUid(shareId, invitationId);
 }

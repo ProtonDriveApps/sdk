@@ -1,21 +1,22 @@
+import { ThumbnailType } from '../../interface';
 import { DriveAPIService, drivePaths, ObserverStream } from '../apiService';
 import { batch } from '../batch';
-import { makeNodeThumbnailUid, splitNodeRevisionUid, splitNodeThumbnailUid } from '../uids';
+import { splitNodeRevisionUid } from '../uids';
 import { readStreamToUint8Array } from '../upload/streamReader';
 import { BlockMetadata } from './interface';
 
 const BLOCKS_PAGE_SIZE = 20;
-const MAX_THUMBNAIL_IDS_PER_REQUEST = 30;
+const MAX_REVISION_IDS_PER_THUMBNAILS_REQUEST = 150;
 
 type GetRevisionResponse =
     drivePaths['/drive/v2/volumes/{volumeID}/files/{linkID}/revisions/{revisionID}']['get']['responses']['200']['content']['application/json'];
 
-type PostGetThumbnailsRequest = Extract<
-    drivePaths['/drive/volumes/{volumeID}/thumbnails']['post']['requestBody'],
+type PostGetRevisionThumbnailsRequest = Extract<
+    drivePaths['/drive/volumes/{volumeID}/revisions/thumbnails']['post']['requestBody'],
     { content: object }
 >['content']['application/json'];
-type PostGetThumbnailsResponse =
-    drivePaths['/drive/volumes/{volumeID}/thumbnails']['post']['responses']['200']['content']['application/json'];
+type PostGetRevisionThumbnailsResponse =
+    drivePaths['/drive/volumes/{volumeID}/revisions/thumbnails']['post']['responses']['200']['content']['application/json'];
 
 export class DownloadAPIService {
     constructor(private apiService: DriveAPIService) {
@@ -104,39 +105,50 @@ export class DownloadAPIService {
         return encryptedBlock;
     }
 
+    /**
+     * Iterates the download tokens of the thumbnails of the given revisions.
+     *
+     * Results are identified by the node revision UID. In the public link
+     * context, the `UnauthDriveAPIService` sends the request to the `unauth`
+     * variant of the endpoint.
+     */
     async *iterateThumbnails(
-        thumbnailUids: string[],
+        nodeRevisionUids: string[],
+        thumbnailType: ThumbnailType,
         signal?: AbortSignal,
     ): AsyncGenerator<
         { uid: string; ok: true; bareUrl: string; token: string } | { uid: string; ok: false; error: string }
     > {
-        const splitedThumbnailsIds = thumbnailUids.map(splitNodeThumbnailUid);
-
-        const thumbnailIdsByVolumeId = new Map<string, { volumeId: string; thumbnailId: string; nodeId: string }[]>();
-        for (const { volumeId, thumbnailId, nodeId } of splitedThumbnailsIds) {
-            if (!thumbnailIdsByVolumeId.has(volumeId)) {
-                thumbnailIdsByVolumeId.set(volumeId, []);
+        const revisionsByVolumeId = new Map<string, { nodeRevisionUid: string; revisionId: string }[]>();
+        for (const nodeRevisionUid of nodeRevisionUids) {
+            const { volumeId, revisionId } = splitNodeRevisionUid(nodeRevisionUid);
+            if (!revisionsByVolumeId.has(volumeId)) {
+                revisionsByVolumeId.set(volumeId, []);
             }
-            thumbnailIdsByVolumeId.get(volumeId)?.push({ volumeId, thumbnailId, nodeId });
+            revisionsByVolumeId.get(volumeId)?.push({ nodeRevisionUid, revisionId });
         }
 
-        for (const [volumeId, thumbnailIds] of thumbnailIdsByVolumeId.entries()) {
-            for (const thumbnailIdBatch of batch(thumbnailIds, MAX_THUMBNAIL_IDS_PER_REQUEST)) {
-                const result = await this.apiService.post<PostGetThumbnailsRequest, PostGetThumbnailsResponse>(
-                    `drive/volumes/${volumeId}/thumbnails`,
+        for (const [volumeId, revisions] of revisionsByVolumeId.entries()) {
+            for (const revisionBatch of batch(revisions, MAX_REVISION_IDS_PER_THUMBNAILS_REQUEST)) {
+                const result = await this.apiService.post<
+                    PostGetRevisionThumbnailsRequest,
+                    PostGetRevisionThumbnailsResponse
+                >(
+                    `drive/volumes/${volumeId}/revisions/thumbnails`,
                     {
-                        ThumbnailIDs: thumbnailIdBatch.map(({ thumbnailId }) => thumbnailId),
+                        RevisionIDs: revisionBatch.map(({ revisionId }) => revisionId),
+                        Type: thumbnailType,
                     },
                     signal,
                 );
 
                 for (const thumbnail of result.Thumbnails) {
-                    const id = thumbnailIdBatch.find(({ thumbnailId }) => thumbnailId === thumbnail.ThumbnailID);
-                    if (!id) {
+                    const revision = revisionBatch.find(({ revisionId }) => revisionId === thumbnail.RevisionID);
+                    if (!revision) {
                         continue;
                     }
                     yield {
-                        uid: makeNodeThumbnailUid(id.volumeId, id.nodeId, thumbnail.ThumbnailID),
+                        uid: revision.nodeRevisionUid,
                         ok: true,
                         bareUrl: thumbnail.BareURL,
                         token: thumbnail.Token,
@@ -144,12 +156,12 @@ export class DownloadAPIService {
                 }
 
                 for (const error of result.Errors) {
-                    const id = thumbnailIdBatch.find(({ thumbnailId }) => thumbnailId === error.ThumbnailID);
-                    if (!id) {
+                    const revision = revisionBatch.find(({ revisionId }) => revisionId === error.RevisionID);
+                    if (!revision) {
                         continue;
                     }
                     yield {
-                        uid: makeNodeThumbnailUid(id.volumeId, id.nodeId, error.ThumbnailID),
+                        uid: revision.nodeRevisionUid,
                         ok: false,
                         error: error.Error,
                     };

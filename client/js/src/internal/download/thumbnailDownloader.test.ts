@@ -1,4 +1,4 @@
-import { ProtonDriveTelemetry } from '../../interface';
+import { ProtonDriveTelemetry, ThumbnailType } from '../../interface';
 import { getMockTelemetry } from '../../tests/telemetry';
 import { DownloadAPIService } from './apiService';
 import { DownloadCryptoService } from './cryptoService';
@@ -23,6 +23,7 @@ describe('ThumbnailDownloader', () => {
                         uid: nodeUid,
                         type: 'file',
                         activeRevision: {
+                            uid: `rev-${nodeUid}`,
                             thumbnails: [{ type: 1, uid: `thumb-${nodeUid}` }],
                         },
                     };
@@ -35,13 +36,13 @@ describe('ThumbnailDownloader', () => {
 
         // @ts-expect-error No need to implement all methods for mocking
         apiService = {
-            iterateThumbnails: jest.fn().mockImplementation(async function* (thumbnailUids: string[]) {
-                for (const thumbnailUid of thumbnailUids) {
+            iterateThumbnails: jest.fn().mockImplementation(async function* (nodeRevisionUids: string[]) {
+                for (const nodeRevisionUid of nodeRevisionUids) {
                     yield {
-                        uid: thumbnailUid,
+                        uid: nodeRevisionUid,
                         ok: true,
-                        bareUrl: `url-${thumbnailUid}`,
-                        token: `token-${thumbnailUid}`,
+                        bareUrl: `url-${nodeRevisionUid}`,
+                        token: `token-${nodeRevisionUid}`,
                     };
                 }
             }),
@@ -65,8 +66,10 @@ describe('ThumbnailDownloader', () => {
             { nodeUid: 'node3', ok: true, thumbnail: new Uint8Array([1, 2, 3]) },
         ]);
         expect(nodesService.iterateNodes).toHaveBeenCalledWith(['node1', 'node2', 'node3'], undefined);
+        expect(apiService.iterateThumbnails).toHaveBeenCalledTimes(1);
         expect(apiService.iterateThumbnails).toHaveBeenCalledWith(
-            ['thumb-node1', 'thumb-node2', 'thumb-node3'],
+            ['rev-node1', 'rev-node2', 'rev-node3'],
+            ThumbnailType.Type1,
             undefined,
         );
         expect(nodesService.getNodeKeys).toHaveBeenCalledTimes(3);
@@ -129,9 +132,30 @@ describe('ThumbnailDownloader', () => {
         expect(apiService.iterateThumbnails).not.toHaveBeenCalled();
     });
 
+    it('should request HD thumbnails by the revisions of the nodes', async () => {
+        // Arrange
+        nodesService.iterateNodes = jest.fn().mockImplementation(async function* () {
+            yield { uid: 'node1', type: 'file', activeRevision: { uid: 'rev-node1', thumbnails: [{ type: 2 }] } };
+            yield { uid: 'node2', type: 'file', activeRevision: { uid: 'rev-node2', thumbnails: [{ type: 1 }] } };
+        });
+
+        // Act
+        const results = await Array.fromAsync(
+            downloader.iterateThumbnails(['node1', 'node2'], ThumbnailType.Type2),
+        );
+
+        // Assert
+        expect(results).toEqual([
+            { nodeUid: 'node2', ok: false, error: 'This item has no image preview' },
+            { nodeUid: 'node1', ok: true, thumbnail: new Uint8Array([1, 2, 3]) },
+        ]);
+        expect(apiService.iterateThumbnails).toHaveBeenCalledTimes(1);
+        expect(apiService.iterateThumbnails).toHaveBeenCalledWith(['rev-node1'], ThumbnailType.Type2, undefined);
+    });
+
     it('should handle API failure to provide token for thumbnail', async () => {
         apiService.iterateThumbnails = jest.fn().mockImplementation(async function* () {
-            yield { uid: 'thumb-node1', ok: false, error: 'Something went wrong' };
+            yield { uid: 'rev-node1', ok: false, error: 'Something went wrong' };
         });
 
         const results = await Array.fromAsync(downloader.iterateThumbnails(['node1']));
@@ -142,7 +166,7 @@ describe('ThumbnailDownloader', () => {
 
     it('should handle API providing unexpected thumbnail', async () => {
         apiService.iterateThumbnails = jest.fn().mockImplementation(async function* () {
-            yield { uid: 'thumb-unexpected', ok: true, thumbnail: new Uint8Array([1, 2, 3]) };
+            yield { uid: 'rev-unexpected', ok: true, thumbnail: new Uint8Array([1, 2, 3]) };
         });
 
         const results = await Array.fromAsync(downloader.iterateThumbnails(['node1']));

@@ -21,7 +21,7 @@ const MAX_THUMBNAIL_DOWNLOAD_ATTEMPTS = 2;
 export class ThumbnailDownloader {
     private logger: Logger;
 
-    private batchThumbnailToNodeUids = new Map<string, string>();
+    private batchRevisionToNodeUids = new Map<string, string>();
     private ongoingDownloads = new Map<string, Promise<void>>();
     private bufferedThumbnails: (
         | { nodeUid: string; ok: true; thumbnail: Uint8Array<ArrayBuffer> }
@@ -49,15 +49,15 @@ export class ThumbnailDownloader {
             return;
         }
 
-        for await (const result of this.iterateThumbnailUids(nodeUids, thumbnailType, signal)) {
+        for await (const result of this.iterateRevisionUids(nodeUids, thumbnailType, signal)) {
             if (!result.ok) {
                 yield result;
                 continue;
             }
 
-            this.batchThumbnailToNodeUids.set(result.thumbnailUid, result.nodeUid);
-            if (this.batchThumbnailToNodeUids.size >= MAX_DOWNLOAD_THUMBNAILS) {
-                await this.requestBatchedThumbnailDownloads(signal);
+            this.batchRevisionToNodeUids.set(result.nodeRevisionUid, result.nodeUid);
+            if (this.batchRevisionToNodeUids.size >= MAX_DOWNLOAD_THUMBNAILS) {
+                await this.requestBatchedThumbnailDownloads(thumbnailType, signal);
             }
 
             while (this.ongoingDownloads.size >= MAX_DOWNLOAD_THUMBNAILS) {
@@ -67,7 +67,7 @@ export class ThumbnailDownloader {
             }
         }
 
-        await this.requestBatchedThumbnailDownloads(signal);
+        await this.requestBatchedThumbnailDownloads(thumbnailType, signal);
 
         while (this.ongoingDownloads.size > 0) {
             await Promise.race(this.ongoingDownloads.values());
@@ -79,12 +79,17 @@ export class ThumbnailDownloader {
         this.bufferedThumbnails = [];
     }
 
-    private async *iterateThumbnailUids(
+    /**
+     * Iterates the active revision of each node that has a thumbnail
+     * of the requested type. Nodes that are missing or have no such
+     * thumbnail are reported as failures.
+     */
+    private async *iterateRevisionUids(
         nodeUids: string[],
         thumbnailType: ThumbnailType,
         signal?: AbortSignal,
     ): AsyncGenerator<
-        { nodeUid: string; ok: true; thumbnailUid: string } | { nodeUid: string; ok: false; error: string }
+        { nodeUid: string; ok: true; nodeRevisionUid: string } | { nodeUid: string; ok: false; error: string }
     > {
         for await (const node of this.nodesService.iterateNodes(nodeUids, signal)) {
             if ('missingUid' in node) {
@@ -96,8 +101,8 @@ export class ThumbnailDownloader {
                 continue;
             }
 
-            const thumbnail = node.activeRevision?.thumbnails?.find((t) => t.type === thumbnailType);
-            if (!thumbnail) {
+            const hasThumbnail = node.activeRevision?.thumbnails?.some((t) => t.type === thumbnailType);
+            if (!node.activeRevision || !hasThumbnail) {
                 yield {
                     nodeUid: node.uid,
                     ok: false,
@@ -109,19 +114,19 @@ export class ThumbnailDownloader {
             yield {
                 nodeUid: node.uid,
                 ok: true,
-                thumbnailUid: thumbnail.uid,
+                nodeRevisionUid: node.activeRevision.uid,
             };
         }
     }
 
-    private async requestBatchedThumbnailDownloads(signal?: AbortSignal) {
-        if (this.batchThumbnailToNodeUids.size === 0) {
+    private async requestBatchedThumbnailDownloads(thumbnailType: ThumbnailType, signal?: AbortSignal) {
+        if (this.batchRevisionToNodeUids.size === 0) {
             return;
         }
 
-        this.logger.debug(`Downloading thumbnail batch of size ${this.batchThumbnailToNodeUids.size}`);
+        this.logger.debug(`Downloading thumbnail batch of size ${this.batchRevisionToNodeUids.size}`);
 
-        for await (const downloadResult of this.iterateThumbnailDownloads(signal)) {
+        for await (const downloadResult of this.iterateThumbnailDownloads(thumbnailType, signal)) {
             if (!downloadResult.ok) {
                 this.bufferedThumbnails.push({
                     nodeUid: downloadResult.nodeUid,
@@ -154,28 +159,30 @@ export class ThumbnailDownloader {
             );
         }
 
-        this.batchThumbnailToNodeUids.clear();
+        this.batchRevisionToNodeUids.clear();
     }
 
     private async *iterateThumbnailDownloads(
+        thumbnailType: ThumbnailType,
         signal?: AbortSignal,
     ): AsyncGenerator<
         | { nodeUid: string; ok: true; downloadPromise: Promise<Uint8Array<ArrayBuffer>> }
         | { nodeUid: string; ok: false; error: string }
     > {
-        const missingThumbnailUids = new Set(this.batchThumbnailToNodeUids.keys());
+        const missingRevisionUids = new Set(this.batchRevisionToNodeUids.keys());
 
         for await (const result of this.apiService.iterateThumbnails(
-            Array.from(this.batchThumbnailToNodeUids.keys()),
+            Array.from(this.batchRevisionToNodeUids.keys()),
+            thumbnailType,
             signal,
         )) {
-            const nodeUid = this.batchThumbnailToNodeUids.get(result.uid);
+            const nodeUid = this.batchRevisionToNodeUids.get(result.uid);
             if (!nodeUid) {
-                this.logger.warn(`Unexpected thumbnail UID ${result.uid} returned from API`);
+                this.logger.warn(`Unexpected revision UID ${result.uid} returned from API`);
                 continue;
             }
 
-            missingThumbnailUids.delete(result.uid);
+            missingRevisionUids.delete(result.uid);
 
             if (!result.ok) {
                 yield {
@@ -193,9 +200,9 @@ export class ThumbnailDownloader {
             };
         }
 
-        for (const uid of missingThumbnailUids) {
-            const nodeUid = this.batchThumbnailToNodeUids.get(uid)!;
-            this.logger.warn(`Thumbnail UID ${uid} not found in API response`);
+        for (const uid of missingRevisionUids) {
+            const nodeUid = this.batchRevisionToNodeUids.get(uid)!;
+            this.logger.warn(`Thumbnail of revision UID ${uid} not found in API response`);
             yield {
                 nodeUid,
                 ok: false,
