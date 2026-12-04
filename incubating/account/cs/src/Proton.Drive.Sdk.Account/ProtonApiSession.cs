@@ -18,7 +18,7 @@ public sealed class ProtonApiSession
     private Action? _ended;
 
     internal ProtonApiSession(
-        SessionId sessionId,
+        ProtonSessionId sessionId,
         string username,
         UserId userId,
         TokenCredential tokenCredential,
@@ -57,7 +57,7 @@ public sealed class ProtonApiSession
         }
     }
 
-    public SessionId SessionId { get; }
+    public ProtonSessionId SessionId { get; }
 
     public string Username { get; }
 
@@ -158,7 +158,7 @@ public sealed class ProtonApiSession
     }
 
     public static ProtonApiSession Resume(
-        SessionId sessionId,
+        ProtonSessionId sessionId,
         string username,
         UserId userId,
         string accessToken,
@@ -184,7 +184,7 @@ public sealed class ProtonApiSession
     }
 
     public static ProtonApiSession Resume(
-        SessionId sessionId,
+        ProtonSessionId sessionId,
         string username,
         UserId userId,
         string accessToken,
@@ -227,7 +227,7 @@ public sealed class ProtonApiSession
 
     public static ProtonApiSession Renew(
         ProtonApiSession expiredSession,
-        SessionId sessionId,
+        ProtonSessionId sessionId,
         string accessToken,
         string refreshToken,
         IEnumerable<string> scopes,
@@ -255,7 +255,12 @@ public sealed class ProtonApiSession
             expiredSession.ClientConfiguration);
     }
 
-    public static async Task EndAsync(string id, string accessToken, string appVersion, Uri? accountBaseUrl = null, ProtonClientOptions? options = null)
+    public static async Task EndAsync(
+        ProtonSessionId id,
+        string accessToken,
+        string appVersion,
+        Uri? accountBaseUrl = null,
+        ProtonClientOptions? options = null)
     {
         var configuration = new ProtonClientConfiguration(appVersion, options);
 

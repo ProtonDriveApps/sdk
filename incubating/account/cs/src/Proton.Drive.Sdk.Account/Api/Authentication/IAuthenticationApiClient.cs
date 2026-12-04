@@ -18,10 +18,10 @@ internal interface IAuthenticationApiClient
 
     Task<ApiResponse> EndSessionAsync();
 
-    Task<ApiResponse> EndSessionAsync(string sessionId, string accessToken);
+    Task<ApiResponse> EndSessionAsync(ProtonSessionId sessionId, string accessToken);
 
     Task<SessionRefreshResponse> RefreshSessionAsync(
-        SessionId sessionId,
+        ProtonSessionId sessionId,
         string accessToken,
         string refreshToken,
         CancellationToken cancellationToken);

@@ -61,15 +61,15 @@ internal sealed class AuthenticationApiClient(HttpClient httpClient, Uri refresh
             .DeleteAsync("auth/v4", CancellationToken.None).ConfigureAwait(false);
     }
 
-    public async Task<ApiResponse> EndSessionAsync(string sessionId, string accessToken)
+    public async Task<ApiResponse> EndSessionAsync(ProtonSessionId sessionId, string accessToken)
     {
         return await _httpClient
             .Expecting(ProtonApiSerializerContext.Default.ApiResponse)
-            .DeleteAsync("auth/v4", sessionId, accessToken, CancellationToken.None).ConfigureAwait(false);
+            .DeleteAsync("auth/v4", sessionId.ToString(), accessToken, CancellationToken.None).ConfigureAwait(false);
     }
 
     public async Task<SessionRefreshResponse> RefreshSessionAsync(
-        SessionId sessionId,
+        ProtonSessionId sessionId,
         string accessToken,
         string refreshToken,
         CancellationToken cancellationToken)

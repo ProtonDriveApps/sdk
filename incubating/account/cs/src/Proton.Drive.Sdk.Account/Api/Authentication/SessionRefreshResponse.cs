@@ -13,7 +13,7 @@ internal sealed class SessionRefreshResponse : ApiResponse
     public required IReadOnlyList<string> Scopes { get; init; }
 
     [JsonPropertyName("UID")]
-    public required SessionId SessionId { get; init; }
+    public required ProtonSessionId SessionId { get; init; }
 
     public required string RefreshToken { get; init; }
 }

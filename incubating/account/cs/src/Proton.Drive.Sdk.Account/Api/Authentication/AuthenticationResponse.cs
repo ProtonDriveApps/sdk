@@ -9,7 +9,7 @@ namespace Proton.Drive.Sdk.Account.Api.Authentication;
 internal sealed class AuthenticationResponse : ApiResponse
 {
     [JsonPropertyName("UID")]
-    public required SessionId SessionId { get; init; }
+    public required ProtonSessionId SessionId { get; init; }
 
     [JsonPropertyName("UserID")]
     public required UserId UserId { get; init; }

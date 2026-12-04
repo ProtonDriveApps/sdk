@@ -8,12 +8,17 @@ namespace Proton.Drive.Sdk.Account.Authentication;
 public sealed class TokenCredential
 {
     private readonly IAuthenticationApiClient _client;
-    private readonly SessionId _sessionId;
+    private readonly ProtonSessionId _sessionId;
     private readonly ILogger _logger;
 
     private Lazy<Task<(string AccessToken, string RefreshToken)>> _tokensTask;
 
-    internal TokenCredential(IAuthenticationApiClient client, SessionId sessionId, string accessToken, string refreshToken, ILogger<TokenCredential> logger)
+    internal TokenCredential(
+        IAuthenticationApiClient client,
+        ProtonSessionId sessionId,
+        string accessToken,
+        string refreshToken,
+        ILogger<TokenCredential> logger)
     {
         _client = client;
         _sessionId = sessionId;
