@@ -19,7 +19,7 @@
         "@swc/jest": "^0.2.38",
         "@types/bun": "^1.4.2",
         "@types/jest": "^30.0.0",
-        "@types/sharedworker": "^0.0.239",
+        "@types/sharedworker": "^0.0.240",
         "@typescript-eslint/eslint-plugin": "^8.58.1",
         "@typescript-eslint/parser": "^8.58.1",
         "bun-types": "^1.4.2",
@@ -517,7 +517,7 @@
 
     "@protontech/crypto": ["@protontech/crypto@2.2.0", "https://pkg.protontech.ch/npm/npm-public/@protontech/crypto/-/crypto-2.2.0.tgz", { "dependencies": { "@noble/hashes": "^2.4.0", "@openpgp/web-stream-tools": "~0.3.1", "bcryptjs": "^3.0.3", "comlink": "^4.4.2", "core-js": "^3.50.0", "openpgp": "npm:@protontech/openpgp@~6.3.1" } }, "sha512-WjoNBMn07LxnYE6QLgniEnNfP0Apmvqgi8P48udFtvAxhSnVwiHqmXxMaVHJxBRaJev/DlOKJ67OGYj+3yGYPA=="],
 
-    "@protontech/drive-sdk": ["@protontech/drive-sdk@file:../client/js", { "dependencies": { "@boltffi/runtime": "0.32.1", "@noble/hashes": "^2.0.0", "comlink": "^4.4.2", "ttag": "^1.8.7" }, "devDependencies": { "@protontech/crypto": "^2.2.0", "@protontech/global-types": "^1.0.0", "@swc/cli": "^0.8.1", "@swc/core": "^1.12.3", "@swc/jest": "^0.2.38", "@types/jest": "^30.0.0", "@types/node": "^26.0.0", "@typescript-eslint/eslint-plugin": "^8.58.1", "@typescript-eslint/parser": "^8.58.1", "eslint": "^10.0.0", "eslint-plugin-simple-import-sort": "^14.0.0", "eslint-plugin-tsdoc": "^0.5.0", "glob": "^14.0.0", "jest": "^30.0.0", "openapi-typescript": "^7.4.1", "prettier": "^3.6.2", "ttag-cli": "^1.12.0", "typedoc": "^0.28.20", "typescript": "^5.9.3" }, "optionalDependencies": { "@xmldom/xmldom": "^0.9.12", "exifreader": "^4.44.0" }, "peerDependencies": { "@protontech/crypto": "^2.2.0" } }],
+    "@protontech/drive-sdk": ["@protontech/drive-sdk@file:../client/js", { "dependencies": { "@boltffi/runtime": "0.32.1", "@noble/hashes": "^2.0.0", "comlink": "^4.4.2", "ttag": "^1.8.7" }, "devDependencies": { "@protontech/crypto": "^2.2.0", "@protontech/global-types": "^1.0.0", "@swc/cli": "^0.8.1", "@swc/core": "^1.12.3", "@swc/jest": "^0.2.38", "@types/jest": "^30.0.0", "@types/node": "^26.0.0", "@typescript-eslint/eslint-plugin": "^8.58.1", "@typescript-eslint/parser": "^8.58.1", "eslint": "^10.0.0", "eslint-plugin-simple-import-sort": "^14.0.0", "eslint-plugin-tsdoc": "^0.5.0", "glob": "^15.0.0", "jest": "^30.0.0", "openapi-typescript": "^7.4.1", "prettier": "^3.6.2", "ttag-cli": "^1.12.0", "typedoc": "^0.28.20", "typescript": "^5.9.3" }, "optionalDependencies": { "@xmldom/xmldom": "^0.9.12", "exifreader": "^4.44.0" }, "peerDependencies": { "@protontech/crypto": "^2.2.0" } }],
 
     "@protontech/global-types": ["@protontech/global-types@1.1.0", "https://pkg.protontech.ch/npm/npm-public/@protontech/global-types/-/global-types-1.1.0.tgz", {}, "sha512-gMqOI4Vpr57wI5Th66D6okSDdNu93dvCc3tXnLQYN4BdZy/nc6mS/ih8yiLaw7L6anSDtoBEiQiadUNNVJVH6g=="],
 
@@ -673,7 +673,7 @@
 
     "@types/serve-static": ["@types/serve-static@2.2.0", "https://pkg.protontech.ch/npm/npm-public/@types/serve-static/-/serve-static-2.2.0.tgz", { "dependencies": { "@types/http-errors": "*", "@types/node": "*" } }, "sha512-8mam4H1NHLtu7nmtalF7eyBH14QyOASmcxHhSfEoRyr0nP/YdoesEtU+uSRvMe96TW/HPTtkoKqQLl53N7UXMQ=="],
 
-    "@types/sharedworker": ["@types/sharedworker@0.0.239", "https://pkg.protontech.ch/npm/npm-public/@types/sharedworker/-/sharedworker-0.0.239.tgz", {}, "sha512-dXrJO08R6qpu+CotAQbvgHguWktGRKcQqoBUPobIBMEDvWo9PwWpBQGxdBuSSouo1KM+7I/2zzVpBQDV9aoGqQ=="],
+    "@types/sharedworker": ["@types/sharedworker@0.0.240", "https://pkg.protontech.ch/npm/npm-public/@types/sharedworker/-/sharedworker-0.0.240.tgz", {}, "sha512-mG2nJfsPflLJh+/3Rz6JePx6GaAPAzA562WCktjKUSU96Lrbt9QNwB0FxBuLKq+C6KijzxAOC6yS6ji55F81TA=="],
 
     "@types/stack-utils": ["@types/stack-utils@2.0.3", "https://pkg.protontech.ch/npm/npm-public/@types/stack-utils/-/stack-utils-2.0.3.tgz", {}, "sha512-9aEbYZ3TbYMznPdcdr3SmIrLXwC/AKZXQeCf9Pgao5CKb8CyHuEX5jzWPTkvregvhRJHcpRO6BFoGW9ycaOkYw=="],
 
@@ -1087,7 +1087,7 @@
 
     "gettext-parser": ["gettext-parser@6.0.0", "https://pkg.protontech.ch/npm/npm-public/gettext-parser/-/gettext-parser-6.0.0.tgz", { "dependencies": { "content-type": "^1.0.4", "encoding": "^0.1.13", "readable-stream": "^4.1.0", "safe-buffer": "^5.2.1" } }, "sha512-eWFsR78gc/eKnzDgc919Us3cbxQbzxK1L8vAIZrKMQqOUgULyeqmczNlBjTlVTk2FaB7nV9C1oobd/PGBOqNmg=="],
 
-    "glob": ["glob@14.0.6", "https://pkg.protontech.ch/npm/npm-public/glob/-/glob-14.0.6.tgz", { "dependencies": { "minimatch": "^11.0.5", "minipass": "^7.1.3", "path-scurry": "^3.0.0" } }, "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="],
+    "glob": ["glob@15.0.0", "https://pkg.protontech.ch/npm/npm-public/glob/-/glob-15.0.0.tgz", { "dependencies": { "minimatch": "^11.0.5", "path-scurry": "^4.1.0" } }, "sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g=="],
 
     "glob-parent": ["glob-parent@6.0.2", "https://pkg.protontech.ch/npm/npm-public/glob-parent/-/glob-parent-6.0.2.tgz", { "dependencies": { "is-glob": "^4.0.3" } }, "sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A=="],
 
@@ -1295,7 +1295,7 @@
 
     "lowercase-keys": ["lowercase-keys@3.0.0", "https://pkg.protontech.ch/npm/npm-public/lowercase-keys/-/lowercase-keys-3.0.0.tgz", {}, "sha512-ozCC6gdQ+glXOQsveKD0YsDy8DSQFjDTz4zyzEHNV5+JP5D62LmfDZ6o1cycFx9ouG940M5dE8C8CTewdj2YWQ=="],
 
-    "lru-cache": ["lru-cache@11.5.3", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-11.5.3.tgz", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
+    "lru-cache": ["lru-cache@5.1.1", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-5.1.1.tgz", { "dependencies": { "yallist": "^3.0.2" } }, "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="],
 
     "lunr": ["lunr@2.3.9", "https://pkg.protontech.ch/npm/npm-public/lunr/-/lunr-2.3.9.tgz", {}, "sha512-zTU3DaZaF3Rt9rhN3uBMGQD3dD2/vFQqnvZCDv4dl5iOzq2IZQqTxu90r4E5J+nP70J3ilqVCrbho2eWaeW8Ow=="],
 
@@ -1401,7 +1401,7 @@
 
     "path-parse": ["path-parse@1.0.7", "https://pkg.protontech.ch/npm/npm-public/path-parse/-/path-parse-1.0.7.tgz", {}, "sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw=="],
 
-    "path-scurry": ["path-scurry@3.0.0", "https://pkg.protontech.ch/npm/npm-public/path-scurry/-/path-scurry-3.0.0.tgz", { "dependencies": { "lru-cache": "^11.0.0", "minipass": "^7.1.2" } }, "sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg=="],
+    "path-scurry": ["path-scurry@4.1.0", "https://pkg.protontech.ch/npm/npm-public/path-scurry/-/path-scurry-4.1.0.tgz", {}, "sha512-V/lmmLwmIUkQzwMR7vAvmTfFH6Pq3QLJryRRO7QSEH5ZpjxpWXA5hGVH1fVnUaT8q8qb1J08NGaaTu501JLRnA=="],
 
     "path-to-regexp": ["path-to-regexp@8.4.2", "https://pkg.protontech.ch/npm/npm-public/path-to-regexp/-/path-to-regexp-8.4.2.tgz", {}, "sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA=="],
 
@@ -1683,8 +1683,6 @@
 
     "@babel/core/semver": ["semver@6.3.2", "https://pkg.protontech.ch/npm/npm-public/semver/-/semver-6.3.2.tgz", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
-    "@babel/helper-compilation-targets/lru-cache": ["lru-cache@5.1.1", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-5.1.1.tgz", { "dependencies": { "yallist": "^3.0.2" } }, "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="],
-
     "@babel/helper-compilation-targets/semver": ["semver@6.3.2", "https://pkg.protontech.ch/npm/npm-public/semver/-/semver-6.3.2.tgz", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "@babel/helper-create-class-features-plugin/semver": ["semver@6.3.2", "https://pkg.protontech.ch/npm/npm-public/semver/-/semver-6.3.2.tgz", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
@@ -1720,6 +1718,8 @@
     "@redocly/openapi-core/js-yaml": ["js-yaml@4.3.2", "https://pkg.protontech.ch/npm/npm-public/js-yaml/-/js-yaml-4.3.2.tgz", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="],
 
     "@redocly/openapi-core/minimatch": ["minimatch@5.1.9", "https://pkg.protontech.ch/npm/npm-public/minimatch/-/minimatch-5.1.9.tgz", { "dependencies": { "brace-expansion": "^2.0.1" } }, "sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw=="],
+
+    "@sentry/bundler-plugins/glob": ["glob@14.0.6", "https://pkg.protontech.ch/npm/npm-public/glob/-/glob-14.0.6.tgz", { "dependencies": { "minimatch": "^11.0.5", "minipass": "^7.1.3", "path-scurry": "^3.0.0" } }, "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="],
 
     "@swc/cli/minimatch": ["minimatch@9.0.9", "https://pkg.protontech.ch/npm/npm-public/minimatch/-/minimatch-9.0.9.tgz", { "dependencies": { "brace-expansion": "^2.0.2" } }, "sha512-OBwBN9AL4dqmETlpS2zasx+vTeWclWzkblfZk7KTA5j3jeOONz/tRCnZomUyvNg83wL5Zv9Ss6HMJXAgL8R2Yg=="],
 
@@ -1849,6 +1849,8 @@
 
     "@redocly/openapi-core/minimatch/brace-expansion": ["brace-expansion@2.1.4", "https://pkg.protontech.ch/npm/npm-public/brace-expansion/-/brace-expansion-2.1.4.tgz", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-hGfVzPxthbf3+2yjg/RBs60cB0FhqBS/zvdV/4wn4/BmN0bNMMHPc4V/BbFieqf1TKAGGAHnY4eSjajCl0f2Xg=="],
 
+    "@sentry/bundler-plugins/glob/path-scurry": ["path-scurry@3.0.0", "https://pkg.protontech.ch/npm/npm-public/path-scurry/-/path-scurry-3.0.0.tgz", { "dependencies": { "lru-cache": "^11.0.0", "minipass": "^7.1.2" } }, "sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg=="],
+
     "@swc/cli/minimatch/brace-expansion": ["brace-expansion@2.1.4", "https://pkg.protontech.ch/npm/npm-public/brace-expansion/-/brace-expansion-2.1.4.tgz", { "dependencies": { "balanced-match": "^1.0.0" } }, "sha512-hGfVzPxthbf3+2yjg/RBs60cB0FhqBS/zvdV/4wn4/BmN0bNMMHPc4V/BbFieqf1TKAGGAHnY4eSjajCl0f2Xg=="],
 
     "@xhmikosr/decompress-unzip/get-stream/is-stream": ["is-stream@4.0.1", "https://pkg.protontech.ch/npm/npm-public/is-stream/-/is-stream-4.0.1.tgz", {}, "sha512-Dnz92NInDqYckGEUJv689RbRiTSEHCQ7wOVeALbkOz999YpqT46yMRIGtSNl2iCL1waAZSx40+h59NV/EwzV/A=="],
@@ -1925,7 +1927,11 @@
 
     "@istanbuljs/load-nyc-config/find-up/locate-path/p-locate": ["p-locate@4.1.0", "https://pkg.protontech.ch/npm/npm-public/p-locate/-/p-locate-4.1.0.tgz", { "dependencies": { "p-limit": "^2.2.0" } }, "sha512-R79ZZ/0wAxKGu3oYMlz8jy/kbhsNrS7SKZ7PxEHBgJ5+F2mtFW2fK2cOtBh1cHYkQsbzFV7I+EoRKe6Yt0oK7A=="],
 
+    "@jest/reporters/glob/path-scurry/lru-cache": ["lru-cache@11.5.3", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-11.5.3.tgz", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
+
     "@redocly/openapi-core/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "https://pkg.protontech.ch/npm/npm-public/balanced-match/-/balanced-match-1.0.2.tgz", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
+
+    "@sentry/bundler-plugins/glob/path-scurry/lru-cache": ["lru-cache@11.5.3", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-11.5.3.tgz", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
 
     "@swc/cli/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "https://pkg.protontech.ch/npm/npm-public/balanced-match/-/balanced-match-1.0.2.tgz", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
 
@@ -1943,6 +1949,10 @@
 
     "eslint-plugin-tsdoc/@typescript-eslint/utils/@typescript-eslint/typescript-estree/minimatch": ["minimatch@10.2.6", "https://pkg.protontech.ch/npm/npm-public/minimatch/-/minimatch-10.2.6.tgz", { "dependencies": { "brace-expansion": "^5.0.8" } }, "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A=="],
 
+    "jest-config/glob/path-scurry/lru-cache": ["lru-cache@11.5.3", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-11.5.3.tgz", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
+
+    "jest-runtime/glob/path-scurry/lru-cache": ["lru-cache@11.5.3", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-11.5.3.tgz", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
+
     "log-symbols/chalk/strip-ansi/ansi-regex": ["ansi-regex@2.1.1", "https://pkg.protontech.ch/npm/npm-public/ansi-regex/-/ansi-regex-2.1.1.tgz", {}, "sha512-TIGnTpdo+E3+pCyAluZvtED5p5wCqLdezCyhPZzKPcxvFplEt4i+W7OONCKgeZFT3+y5NZZfOOS/Bdcanm1MYA=="],
 
     "ora/chalk/strip-ansi/ansi-regex": ["ansi-regex@2.1.1", "https://pkg.protontech.ch/npm/npm-public/ansi-regex/-/ansi-regex-2.1.1.tgz", {}, "sha512-TIGnTpdo+E3+pCyAluZvtED5p5wCqLdezCyhPZzKPcxvFplEt4i+W7OONCKgeZFT3+y5NZZfOOS/Bdcanm1MYA=="],
@@ -1956,6 +1966,8 @@
     "ttag-cli/chalk/ansi-styles/color-convert": ["color-convert@1.9.3", "https://pkg.protontech.ch/npm/npm-public/color-convert/-/color-convert-1.9.3.tgz", { "dependencies": { "color-name": "1.1.3" } }, "sha512-QfAUtd+vFdAtFQcC8CCyYt1fYWxSqAiK2cSD6zDB8N3cpsEBAvRxp9zOGg6G/SHHJYAT88/az/IuDGALsNVbGg=="],
 
     "ttag-cli/chalk/supports-color/has-flag": ["has-flag@3.0.0", "https://pkg.protontech.ch/npm/npm-public/has-flag/-/has-flag-3.0.0.tgz", {}, "sha512-sKJf1+ceQBr4SMkvQnBDNDtf4TXpVhVGateu0t918bl30FnbE2m4vNLX+VWe/dpjlb+HugGYzW7uQXH98HPEYw=="],
+
+    "ttag-cli/glob/path-scurry/lru-cache": ["lru-cache@11.5.3", "https://pkg.protontech.ch/npm/npm-public/lru-cache/-/lru-cache-11.5.3.tgz", {}, "sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg=="],
 
     "@istanbuljs/load-nyc-config/find-up/locate-path/p-locate/p-limit": ["p-limit@2.3.0", "https://pkg.protontech.ch/npm/npm-public/p-limit/-/p-limit-2.3.0.tgz", { "dependencies": { "p-try": "^2.0.0" } }, "sha512-//88mFWSJx8lxCzwdAABTJL2MyWB12+eIY7MDL2SqLmAkeKU9qxRvWuSyTjm3FUmpBEMuFfckAIqEaVGUDxb6w=="],
 
