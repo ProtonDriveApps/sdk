@@ -1,7 +1,7 @@
 import { c } from 'ttag';
 
 import { AbortError, ProtonDriveError, RateLimitedError, ServerError } from '../../errors';
-import { Logger, ProtonDriveHTTPClient, ProtonDriveTelemetry } from '../../interface';
+import { Logger, ProtonDriveHTTPClient, ProtonDriveHTTPClientJsonRequest, ProtonDriveTelemetry } from '../../interface';
 import { VERSION } from '../../version';
 import { isNetworkError } from '../errors';
 import { SDKEvents } from '../sdkEvents';
@@ -89,7 +89,7 @@ const GENERAL_RETRY_DELAY_SECONDS = 1;
  *
  * Error handling includes:
  *
- * * exception from HTTP client
+ * * exception from HTTP client, including while reading the JSON response body
  *   * retry on offline exc. (with delay from OFFLINE_RETRY_DELAY_SECONDS)
  *   * retry on transient network exc. (with delay from SERVER_ERROR_RETRY_DELAY_SECONDS)
  *   * retry ONCE on any exc. (with delay from GENERAL_RETRY_DELAY_SECONDS)
@@ -192,7 +192,7 @@ export class DriveAPIService {
             signal,
         };
 
-        const response = await this.fetch(request, () => this.httpClient.fetchJson(request));
+        const response = await this.fetch(request, () => this.fetchJsonAndDownloadBody(request));
 
         try {
             const result = await response.json();
@@ -210,6 +210,36 @@ export class DriveAPIService {
             }
             throw apiErrorFactory({ response, error });
         }
+    }
+
+    /**
+     * Downloads the whole JSON response body inside the `fetch` callback, so
+     * a network error while the body is still arriving (e.g. ECONNRESET after
+     * a 200) is retried like one before the headers. Before this, such errors
+     * escaped as `APIHTTPError(200)` without a retry.
+     *
+     * The body is read as raw bytes and the returned `Response` is rebuilt
+     * around them, because a body can be read only once and callers still
+     * need `json()`, `status` and `headers`. Parsing stays with the caller, so
+     * a malformed JSON body is not retried.
+     *
+     * If the HTTP client already read the body (e.g. `DiagnosticHTTPClient` on
+     * a non-JSON error), the response is returned unchanged and handled by
+     * its status.
+     */
+    private async fetchJsonAndDownloadBody(request: ProtonDriveHTTPClientJsonRequest): Promise<Response> {
+        const response = await this.httpClient.fetchJson(request);
+        if (response.bodyUsed) {
+            return response;
+        }
+        const body = await response.arrayBuffer();
+
+        // Same status and headers, with the body already in memory.
+        return new Response(body.byteLength > 0 ? body : null, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+        });
     }
 
     async getBlockStream(baseUrl: string, token: string, signal?: AbortSignal): Promise<ReadableStream<Uint8Array>> {

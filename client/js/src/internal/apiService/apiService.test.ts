@@ -12,6 +12,24 @@ function generateOkResponse() {
     return new Response(JSON.stringify({ Code: ErrorCode.OK }), { status: HTTPErrorCode.OK });
 }
 
+function generateConnectionResetError() {
+    return Object.assign(new Error('The connection was reset'), { code: 'ECONNRESET' });
+}
+
+/**
+ * Response whose headers arrived with 200 but whose body stream fails
+ * after the first chunk, as when the connection is reset mid-body.
+ */
+function generateResponseWithBrokenBody(error: Error) {
+    const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"Co'));
+            controller.error(error);
+        },
+    });
+    return new Response(body, { status: HTTPErrorCode.OK });
+}
+
 describe('DriveAPIService', () => {
     let telemetry: Telemetry<MetricEvent>;
     let sdkEvents: SDKEvents;
@@ -187,6 +205,27 @@ describe('DriveAPIService', () => {
             expectSDKEvents();
             expect(telemetry.recordMetric).not.toHaveBeenCalled();
         });
+
+        it('APIHTTPError on 5xx response whose body the HTTP client already read', async () => {
+            // Arrange
+            // Like DiagnosticHTTPClient, which reads error bodies and returns
+            // the original response when the body is not JSON.
+            httpClient.fetchJson = jest.fn(async () => {
+                const response = new Response('<html>Bad gateway</html>', {
+                    status: 502,
+                    statusText: 'Bad gateway',
+                });
+                await response.text();
+                return response;
+            });
+
+            // Act
+            const result = api.get('test');
+
+            // Assert
+            await expect(result).rejects.toMatchObject({ name: 'APIHTTPError', statusCode: 502 });
+            expect(httpClient.fetchJson).toHaveBeenCalledTimes(2);
+        });
     });
 
     describe('should retry', () => {
@@ -235,6 +274,39 @@ describe('DriveAPIService', () => {
             const result = api.get('test');
 
             await expect(result).resolves.toEqual({ Code: ErrorCode.OK });
+            expect(httpClient.fetchJson).toHaveBeenCalledTimes(3);
+            expectSDKEvents();
+            expect(telemetry.recordMetric).not.toHaveBeenCalled();
+        });
+
+        it('on connection reset while reading the response body', async () => {
+            // Arrange
+            const resetError = generateConnectionResetError();
+            httpClient.fetchJson = jest
+                .fn()
+                .mockResolvedValueOnce(generateResponseWithBrokenBody(resetError))
+                .mockResolvedValueOnce(generateOkResponse());
+
+            // Act
+            const result = api.get('test');
+
+            // Assert
+            await expect(result).resolves.toEqual({ Code: ErrorCode.OK });
+            expect(httpClient.fetchJson).toHaveBeenCalledTimes(2);
+            expectSDKEvents();
+            expect(telemetry.recordMetric).not.toHaveBeenCalled();
+        });
+
+        it('up to the network error limit on connection reset while reading the response body', async () => {
+            // Arrange
+            const resetError = generateConnectionResetError();
+            httpClient.fetchJson = jest.fn(() => Promise.resolve(generateResponseWithBrokenBody(resetError)));
+
+            // Act
+            const result = api.get('test');
+
+            // Assert
+            await expect(result).rejects.toBe(resetError);
             expect(httpClient.fetchJson).toHaveBeenCalledTimes(3);
             expectSDKEvents();
             expect(telemetry.recordMetric).not.toHaveBeenCalled();
@@ -362,8 +434,10 @@ describe('DriveAPIService', () => {
         it('only once on 5xx response', async () => {
             httpClient.fetchJson = jest
                 .fn()
-                .mockResolvedValue(
-                    new Response('', { status: HTTPErrorCode.INTERNAL_SERVER_ERROR, statusText: 'Some error' }),
+                .mockImplementation(() =>
+                    Promise.resolve(
+                        new Response('', { status: HTTPErrorCode.INTERNAL_SERVER_ERROR, statusText: 'Some error' }),
+                    ),
                 );
 
             const result = api.get('test');
@@ -391,8 +465,10 @@ describe('DriveAPIService', () => {
         it('limit 429 errors', async () => {
             httpClient.fetchJson = jest
                 .fn()
-                .mockResolvedValue(
-                    new Response('', { status: HTTPErrorCode.TOO_MANY_REQUESTS, statusText: 'Some error' }),
+                .mockImplementation(() =>
+                    Promise.resolve(
+                        new Response('', { status: HTTPErrorCode.TOO_MANY_REQUESTS, statusText: 'Some error' }),
+                    ),
                 );
 
             for (let i = 0; i < 20; i++) {
@@ -435,8 +511,10 @@ describe('DriveAPIService', () => {
         it('limit server errors', async () => {
             httpClient.fetchJson = jest
                 .fn()
-                .mockResolvedValue(
-                    new Response('', { status: HTTPErrorCode.INTERNAL_SERVER_ERROR, statusText: 'Some error' }),
+                .mockImplementation(() =>
+                    Promise.resolve(
+                        new Response('', { status: HTTPErrorCode.INTERNAL_SERVER_ERROR, statusText: 'Some error' }),
+                    ),
                 );
 
             for (let i = 0; i < 20; i++) {
