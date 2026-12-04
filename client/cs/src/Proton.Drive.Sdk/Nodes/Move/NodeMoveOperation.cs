@@ -135,8 +135,14 @@ internal static class NodeMoveOperation
 
         if (preparation.TryGetValueElseError(out var movePayload, out var preparationError))
         {
+            var batchItem = new NodeMoveBatchItem(
+                item,
+                ToApiRequest(item, secrets, movePayload),
+                movePayload.NodeIsSignedAnonymously,
+                CurrentNameDigestIsLocallyComputed: true);
+
             var results = AddToBatchAsync(
-                new NodeMoveBatchItem(item, ToApiRequest(item, movePayload), movePayload.NodeIsSignedAnonymously, CurrentNameDigestIsLocallyComputed: true),
+                batchItem,
                 client,
                 volumeId,
                 targetParentUid,
@@ -299,9 +305,11 @@ internal static class NodeMoveOperation
         }
     }
 
-    private static MoveMultipleLinksItem ToApiRequest(NodeMoveItem item, NodeMovePayload movePayload)
+    private static MoveMultipleLinksItem ToApiRequest(NodeMoveItem item, FileOrFolderSecrets secrets, NodeMovePayload movePayload)
     {
-        // TODO: set new media type
+        // The new media type only applies to files, and the API rejects an empty one.
+        var mediaType = secrets.FileOrFolder.IsFirst && !string.IsNullOrEmpty(item.NewMediaType) ? item.NewMediaType : null;
+
         return new MoveMultipleLinksItem
         {
             LinkId = item.NodeUid.LinkId,
@@ -310,6 +318,7 @@ internal static class NodeMoveOperation
             TargetNameDigest = movePayload.TargetNameHashDigest,
             CurrentNameDigest = movePayload.CurrentNameHashDigest,
             PassphraseSignature = movePayload.PassphraseSignature,
+            MediaType = mediaType,
         };
     }
 

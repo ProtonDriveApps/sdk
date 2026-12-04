@@ -25,4 +25,8 @@ internal sealed record MoveMultipleLinksItem
     [JsonPropertyName("NodePassphraseSignature")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public required PgpArmoredSignature? PassphraseSignature { get; init; }
+
+    [JsonPropertyName("MIMEType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public required string? MediaType { get; init; }
 }
