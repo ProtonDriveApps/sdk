@@ -32,7 +32,11 @@ internal interface IFilesApiClient
         bool withoutBlockUrls,
         CancellationToken cancellationToken);
 
-    ValueTask<ThumbnailBlockListResponse> GetThumbnailBlocksAsync(VolumeId volumeId, IEnumerable<string> thumbnailIds, CancellationToken cancellationToken);
+    ValueTask<RevisionThumbnailListResponse> GetRevisionThumbnailBlocksAsync(
+        VolumeId volumeId,
+        IEnumerable<RevisionId> revisionIds,
+        ThumbnailType type,
+        CancellationToken cancellationToken);
 
     ValueTask<ApiResponse> DeleteRevisionAsync(VolumeId volumeId, LinkId linkId, RevisionId revisionId, CancellationToken cancellationToken);
 

@@ -18,9 +18,9 @@ actor DownloadThumbnailsManager {
         }
     }
 
-    /// Download thumbnails for file UIDs
+    /// Download thumbnails for revision UIDs
     func downloadThumbnails(
-        fileUids: [SDKNodeUid],
+        revisionUids: [SDKRevisionUid],
         type: ThumbnailData.ThumbnailType,
         cancellationToken: UUID,
         onThumbnailDownloaded: @escaping ThumbnailCallback
@@ -37,7 +37,7 @@ actor DownloadThumbnailsManager {
 
         let thumbnailsRequest = Proton_Drive_Sdk_DriveClientEnumerateThumbnailsRequest.with {
             $0.clientHandle = Int64(clientHandle)
-            $0.fileUids = fileUids.map(\.sdkCompatibleIdentifier)
+            $0.revisionUids = revisionUids.map(\.sdkCompatibleIdentifier)
             $0.type = type.sdkType
             $0.cancellationTokenSourceHandle = Int64(cancellationTokenSource.handle)
             $0.yieldAction = Int64(ObjectHandle(callback: cThumbnailEnumerationCallback))
@@ -55,7 +55,7 @@ actor DownloadThumbnailsManager {
     }
 
     func downloadPhotoThumbnails(
-        photoUids: [SDKNodeUid],
+        revisionUids: [SDKRevisionUid],
         type: ThumbnailData.ThumbnailType,
         cancellationToken: UUID,
         onThumbnailDownloaded: @escaping ThumbnailCallback
@@ -72,7 +72,7 @@ actor DownloadThumbnailsManager {
 
         let thumbnailsRequest = Proton_Drive_Sdk_DrivePhotosClientEnumerateThumbnailsRequest.with {
             $0.clientHandle = Int64(clientHandle)
-            $0.photoUids = photoUids.map(\.sdkCompatibleIdentifier)
+            $0.revisionUids = revisionUids.map(\.sdkCompatibleIdentifier)
             $0.type = type.sdkType
             $0.cancellationTokenSourceHandle = Int64(cancellationTokenSource.handle)
             $0.yieldAction = Int64(ObjectHandle(callback: cThumbnailEnumerationCallback))

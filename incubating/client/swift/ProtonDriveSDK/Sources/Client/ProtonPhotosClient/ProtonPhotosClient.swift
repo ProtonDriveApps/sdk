@@ -571,13 +571,13 @@ extension ProtonPhotosClient {
 // MARK: - Download
 extension ProtonPhotosClient {
     public func downloadThumbnails(
-        photoUids: [SDKNodeUid],
+        revisionUids: [SDKRevisionUid],
         type: ThumbnailData.ThumbnailType,
         cancellationToken: UUID,
         onThumbnailDownloaded: @escaping ThumbnailCallback
     ) async throws {
         try await thumbnailsManager.downloadPhotoThumbnails(
-            photoUids: photoUids,
+            revisionUids: revisionUids,
             type: type,
             cancellationToken: cancellationToken,
             onThumbnailDownloaded: onThumbnailDownloaded

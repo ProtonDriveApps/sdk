@@ -1,6 +1,6 @@
 package me.proton.drive.sdk.entity
 
-data class FileThumbnail(
-    val uid: NodeUid,
+data class RevisionThumbnail(
+    val uid: RevisionUid,
     val result: Result<ByteArray>
 )

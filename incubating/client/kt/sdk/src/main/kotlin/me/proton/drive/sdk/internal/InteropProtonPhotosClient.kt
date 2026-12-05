@@ -18,11 +18,12 @@ import me.proton.drive.sdk.entity.AlbumItem
 import me.proton.drive.sdk.entity.AlbumNode
 import me.proton.drive.sdk.entity.DriveEvent
 import me.proton.drive.sdk.entity.DriveEventId
-import me.proton.drive.sdk.entity.FileThumbnail
 import me.proton.drive.sdk.entity.Node
 import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.RecentlyAccessedReportItem
+import me.proton.drive.sdk.entity.RevisionThumbnail
+import me.proton.drive.sdk.entity.RevisionUid
 import me.proton.drive.sdk.extension.toTimestamp
 import me.proton.drive.sdk.entity.PhotoTagsUpdate
 import me.proton.drive.sdk.entity.PhotosDownloaderRequest
@@ -64,22 +65,22 @@ internal class InteropProtonPhotosClient internal constructor(
 ) : SdkNode(null), ProtonPhotosClient {
 
     override fun enumerateThumbnails(
-        nodeUids: List<NodeUid>,
+        revisionUids: List<RevisionUid>,
         type: ThumbnailType,
-    ): Flow<FileThumbnail> = channelFlow {
-        log(INFO, "enumerateThumbnails(${nodeUids.size}, $type)")
+    ): Flow<RevisionThumbnail> = channelFlow {
+        log(INFO, "enumerateThumbnails(${revisionUids.size}, $type)")
         cancellationCoroutineScope { source ->
             bridge.enumerateThumbnails(
                 coroutineScope = this@channelFlow,
                 request = drivePhotosClientEnumerateThumbnailsRequest {
-                    this.photoUids += nodeUids.map { it.value }
+                    this.revisionUids += revisionUids.map { it.value }
                     this.type = type.toProto()
                     clientHandle = handle
                     cancellationTokenSourceHandle = source.handle
                     yieldAction = ProtonDriveSdkNativeClient.getYieldPointer()
                 },
-                yield = { fileThumbnail ->
-                    send(fileThumbnail.toEntity())
+                yield = { revisionThumbnail ->
+                    send(revisionThumbnail.toEntity())
                 }
             )
         }

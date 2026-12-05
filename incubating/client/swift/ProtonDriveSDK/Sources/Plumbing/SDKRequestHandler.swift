@@ -203,10 +203,10 @@ let sdkResponseCallbackWithState: CCallback = { stateHandle, responseArray in
             }
             stringListBox.resume(returning: strings)
 
-        case .value(let value) where value.isA(Proton_Drive_Sdk_FileThumbnailList.self):
-            let unpackedValue = try Proton_Drive_Sdk_FileThumbnailList(unpackingAny: value)
-            guard let uploadResultBox = box as? any Resumable<Proton_Drive_Sdk_FileThumbnailList> else {
-                throw ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Received unexpected state in the response. We expected Resumable<Proton_Drive_Sdk_FileThumbnailList>, we got \(type(of: box))"))
+        case .value(let value) where value.isA(Proton_Drive_Sdk_RevisionThumbnailList.self):
+            let unpackedValue = try Proton_Drive_Sdk_RevisionThumbnailList(unpackingAny: value)
+            guard let uploadResultBox = box as? any Resumable<Proton_Drive_Sdk_RevisionThumbnailList> else {
+                throw ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Received unexpected state in the response. We expected Resumable<Proton_Drive_Sdk_RevisionThumbnailList>, we got \(type(of: box))"))
             }
             uploadResultBox.resume(returning: unpackedValue)
 

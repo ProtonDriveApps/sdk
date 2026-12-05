@@ -104,6 +104,16 @@ internal static class InteropDriveErrorConverter
                 error.AdditionalData = Any.Pack(ToAdditionalData(e));
                 break;
 
+            case ThumbnailNotFoundException e:
+                if (e.Code is not null)
+                {
+                    error.PrimaryCode = e.Code.Value;
+                }
+
+                error.Domain = ErrorDomain.BusinessLogic;
+                error.AdditionalData = Any.Pack(ToAdditionalData(e));
+                break;
+
             case AlbumContainsPhotosNotInTimelineException e:
                 if (e.Code is not null)
                 {
@@ -207,6 +217,17 @@ internal static class InteropDriveErrorConverter
         if (e.NodeUid is { } nodeUid)
         {
             data.NodeUid = nodeUid.ToString();
+        }
+
+        return data;
+    }
+
+    private static ThumbnailNotFoundErrorData ToAdditionalData(ThumbnailNotFoundException e)
+    {
+        var data = new ThumbnailNotFoundErrorData();
+        if (e.RevisionUid is { } revisionUid)
+        {
+            data.RevisionUid = revisionUid.ToString();
         }
 
         return data;

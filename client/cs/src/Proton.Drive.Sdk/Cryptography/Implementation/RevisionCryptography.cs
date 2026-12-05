@@ -44,11 +44,16 @@ internal sealed class RevisionCryptography : IRevisionCryptography
         return new ContentReadingSecrets(fileKey, contentKey);
     }
 
-    public ThumbnailDecryptionSecrets GetThumbnailDecryptionSecretsOrThrow(FileSecrets secrets, NodeUid fileUid)
+    public bool TryGetThumbnailDecryptionSecrets(FileSecrets secrets, out ThumbnailDecryptionSecrets thumbnailSecrets)
     {
-        var contentKey = secrets.ContentKey ?? throw new InvalidOperationException($"Content key not available for file {fileUid}");
+        if (secrets.ContentKey is not { } contentKey)
+        {
+            thumbnailSecrets = default;
+            return false;
+        }
 
-        return new ThumbnailDecryptionSecrets(contentKey);
+        thumbnailSecrets = new ThumbnailDecryptionSecrets(contentKey);
+        return true;
     }
 
     public IRevisionPlaintextHash CreateRevisionPlaintextHash()

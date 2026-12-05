@@ -2,10 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace Proton.Drive.Sdk.Api.Files;
 
-internal sealed class ThumbnailBlockError
+internal sealed class RevisionThumbnailError
 {
-    [JsonPropertyName("ThumbnailID")]
-    public required string ThumbnailId { get; init; }
+    [JsonPropertyName("RevisionID")]
+    public required RevisionId RevisionId { get; init; }
 
     [JsonPropertyName("Error")]
     public required string Error { get; init; }

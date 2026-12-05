@@ -9,6 +9,7 @@ struct AdditionalErrorDataFactory {
             ?? ThumbnailCountMismatchErrorData(data: data)
             ?? ChecksumMismatchErrorData(data: data)
             ?? NodeNotFoundErrorData(data: data)
+            ?? ThumbnailNotFoundErrorData(data: data)
             ?? AlbumContainsPhotosNotInTimelineErrorData(data: data)
     }
 }
@@ -131,6 +132,33 @@ public struct ThumbnailCountMismatchErrorData: AdditionalErrorData {
 
     public func errorDescription() -> String {
         "uploadedBlockCount: \(uploadedBlockCount), expectedBlockCount: \(expectedBlockCount)"
+    }
+}
+
+public struct ThumbnailNotFoundErrorData: AdditionalErrorData {
+    public let revisionUID: SDKRevisionUid?
+
+    init?(data: Google_Protobuf_Any) {
+        do {
+            let errorData = try Proton_Drive_Sdk_ThumbnailNotFoundErrorData(unpackingAny: data)
+            let revisionUIDStr = errorData.hasRevisionUid ? errorData.revisionUid : ""
+            self.revisionUID = SDKRevisionUid(sdkCompatibleIdentifier: revisionUIDStr)
+        } catch {
+            return nil
+        }
+    }
+
+    public func toProtobufAny() -> Google_Protobuf_Any? {
+        let errorData = Proton_Drive_Sdk_ThumbnailNotFoundErrorData.with {
+            if let revisionUID = revisionUID {
+                $0.revisionUid = revisionUID.sdkCompatibleIdentifier
+            }
+        }
+        return try? Google_Protobuf_Any(message: errorData)
+    }
+
+    public func errorDescription() -> String {
+        "revisionUID: \(String(describing: revisionUID))"
     }
 }
 

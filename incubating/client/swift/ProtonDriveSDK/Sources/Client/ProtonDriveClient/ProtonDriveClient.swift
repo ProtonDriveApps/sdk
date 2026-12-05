@@ -169,13 +169,13 @@ public actor ProtonDriveClient: Sendable, ProtonSDKClient {
     }
 
     public func downloadThumbnails(
-        fileUids: [SDKNodeUid],
+        revisionUids: [SDKRevisionUid],
         type: ThumbnailData.ThumbnailType,
         cancellationToken: UUID,
         onThumbnailDownloaded: @escaping ThumbnailCallback
     ) async throws {
         try await thumbnailsManager.downloadThumbnails(
-            fileUids: fileUids,
+            revisionUids: revisionUids,
             type: type,
             cancellationToken: cancellationToken,
             onThumbnailDownloaded: onThumbnailDownloaded

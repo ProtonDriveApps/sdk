@@ -25,7 +25,6 @@ import me.proton.drive.sdk.entity.SearchHit
 import me.proton.drive.sdk.entity.DriveEventId
 import me.proton.drive.sdk.entity.FileDownloaderRequest
 import me.proton.drive.sdk.entity.FileRevisionUploaderRequest
-import me.proton.drive.sdk.entity.FileThumbnail
 import me.proton.drive.sdk.entity.FileUploaderRequest
 import me.proton.drive.sdk.entity.FolderNode
 import me.proton.drive.sdk.entity.Node
@@ -33,6 +32,8 @@ import me.proton.drive.sdk.entity.NodeMoveItem
 import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.RecentlyAccessedReportItem
+import me.proton.drive.sdk.entity.RevisionThumbnail
+import me.proton.drive.sdk.entity.RevisionUid
 import me.proton.drive.sdk.entity.ScopeId
 import me.proton.drive.sdk.entity.ThumbnailType
 import me.proton.drive.sdk.extension.toEntity
@@ -93,22 +94,22 @@ internal class InteropProtonDriveClient internal constructor(
     }
 
     override fun enumerateThumbnails(
-        nodeUids: List<NodeUid>,
+        revisionUids: List<RevisionUid>,
         type: ThumbnailType,
-    ): Flow<FileThumbnail> = channelFlow {
-        log(INFO, "enumerateThumbnails(${nodeUids.size}, $type)")
+    ): Flow<RevisionThumbnail> = channelFlow {
+        log(INFO, "enumerateThumbnails(${revisionUids.size}, $type)")
         cancellationCoroutineScope { source ->
             bridge.enumerateThumbnails(
                 coroutineScope = this@channelFlow,
                 request = driveClientEnumerateThumbnailsRequest {
-                    this.fileUids += nodeUids.map { it.value }
+                    this.revisionUids += revisionUids.map { it.value }
                     this.type = type.toProto()
                     clientHandle = handle
                     cancellationTokenSourceHandle = source.handle
                     yieldAction = ProtonDriveSdkNativeClient.getYieldPointer()
                 },
-                yield = { fileThumbnail ->
-                    send(fileThumbnail.toEntity())
+                yield = { revisionThumbnail ->
+                    send(revisionThumbnail.toEntity())
                 }
             )
         }

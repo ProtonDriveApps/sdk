@@ -74,6 +74,12 @@ data class ProtonSdkError(
             override fun toSafe() = this
         }
 
+        data class ThumbnailNotFound(
+            val revisionUid: RevisionUid?,
+        ) : Data<ThumbnailNotFound> {
+            override fun toSafe() = this
+        }
+
         data class AlbumContainsPhotosNotInTimeline(
             val photoUids: List<NodeUid>,
         ) : Data<AlbumContainsPhotosNotInTimeline> {

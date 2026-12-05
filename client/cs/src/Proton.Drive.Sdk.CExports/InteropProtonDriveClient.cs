@@ -199,13 +199,13 @@ internal static class InteropProtonDriveClient
         var client = Interop.GetFromHandle<ProtonDriveClient>(request.ClientHandle);
 
         var thumbnailsEnumerable = client.EnumerateThumbnailsAsync(
-            request.FileUids.Select(NodeUid.Parse),
+            request.RevisionUids.Select(RevisionUid.Parse),
             (Nodes.ThumbnailType)request.Type,
             cancellationToken);
 
         await foreach (var x in thumbnailsEnumerable.ConfigureAwait(false))
         {
-            var thumbnail = new FileThumbnail { FileUid = x.FileUid.ToString() };
+            var thumbnail = new RevisionThumbnail { RevisionUid = x.RevisionUid.ToString() };
 
             if (x.Result.TryGetValueElseError(out var data, out var error))
             {

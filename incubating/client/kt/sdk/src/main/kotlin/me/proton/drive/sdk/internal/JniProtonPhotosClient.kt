@@ -86,12 +86,12 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
     suspend fun enumerateThumbnails(
         coroutineScope: CoroutineScope,
         request: ProtonDriveSdk.DrivePhotosClientEnumerateThumbnailsRequest,
-        yield: suspend (ProtonDriveSdk.FileThumbnail) -> Unit,
+        yield: suspend (ProtonDriveSdk.RevisionThumbnail) -> Unit,
     ): Unit = executeEnumerate(
         name = "enumerateThumbnails",
         callback = UnitResponseCallback,
         yield = yield,
-        parser = ProtonDriveSdk.FileThumbnail::parseFrom,
+        parser = ProtonDriveSdk.RevisionThumbnail::parseFrom,
         coroutineScopeProvider = { coroutineScope },
     ) {
         drivePhotosClientEnumerateThumbnails = request

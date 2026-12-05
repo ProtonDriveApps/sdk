@@ -168,12 +168,23 @@ public sealed partial class ProtonDriveClient
         return FolderOperations.EnumerateChildrenAsync(this, folderId, cancellationToken);
     }
 
-    public IAsyncEnumerable<FileThumbnail> EnumerateThumbnailsAsync(
-        IEnumerable<NodeUid> fileUids,
+    /// <summary>
+    /// Enumerates the thumbnails of the given revisions, yielding one result per distinct revision UID, in no particular order.
+    /// </summary>
+    /// <remarks>
+    /// The result of a revision with no thumbnail available holds a <see cref="ThumbnailNotFoundException"/>.
+    /// Requires a back-end with the revision thumbnails endpoint. Revision UIDs issued by the SDK are always well formed:
+    /// a hand-made or corrupted one with a malformed revision ID ends the enumeration with the back-end's validation error.
+    /// </remarks>
+    /// <param name="revisionUids">The UIDs of the revisions, such as the active revision of a file node.</param>
+    /// <param name="type">The type of thumbnail to get.</param>
+    /// <param name="cancellationToken">The token to cancel the enumeration.</param>
+    public IAsyncEnumerable<RevisionThumbnail> EnumerateThumbnailsAsync(
+        IEnumerable<RevisionUid> revisionUids,
         ThumbnailType type,
         CancellationToken cancellationToken = default)
     {
-        return FileOperations.EnumerateThumbnailsAsync(this, fileUids, type, cancellationToken);
+        return FileOperations.EnumerateThumbnailsAsync(this, revisionUids, type, cancellationToken);
     }
 
     [Experimental("TryTransferQueuing")]

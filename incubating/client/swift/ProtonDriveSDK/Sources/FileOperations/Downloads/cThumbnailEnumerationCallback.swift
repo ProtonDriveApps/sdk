@@ -14,8 +14,8 @@ final class ThumbnailEnumerationCallbackWrapper: Sendable {
 
 let cThumbnailEnumerationCallback: CCallback = { stateHandle, byteArray in
     typealias BoxType = BoxedCompletionBlock<Void, WeakReference<ThumbnailEnumerationCallbackWrapper>>
-    let fileThumbnail = Proton_Drive_Sdk_FileThumbnail(byteArray: byteArray)
-    let result = ThumbnailDataWithId(fileThumbnail: fileThumbnail)
+    let revisionThumbnail = Proton_Drive_Sdk_RevisionThumbnail(byteArray: byteArray)
+    let result = ThumbnailDataWithId(revisionThumbnail: revisionThumbnail)
 
     guard let box: BoxType = CallbackHandleRegistry.shared.get(stateHandle) else {
         return

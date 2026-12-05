@@ -383,11 +383,7 @@ internal static class InteropProtonPhotosClient
 
         await foreach (var x in client.EnumerateTimelineAsync(cancellationToken).ConfigureAwait(false))
         {
-            yieldAction.InvokeWithMessage(bindingsHandle, new PhotosTimelineItem
-            {
-                NodeUid = x.Uid.ToString(),
-                CaptureTime = x.CaptureTime.ToUniversalTime().ToTimestamp(),
-            });
+            yieldAction.InvokeWithMessage(bindingsHandle, x.ToInterop());
         }
 
         return null;
@@ -417,11 +413,7 @@ internal static class InteropProtonPhotosClient
 
         await foreach (var x in client.EnumerateAlbumAsync(albumUid, cancellationToken).ConfigureAwait(false))
         {
-            yieldAction.InvokeWithMessage(bindingsHandle, new AlbumItem
-            {
-                NodeUid = x.Uid.ToString(),
-                CaptureTime = x.CaptureTime.ToUniversalTime().ToTimestamp(),
-            });
+            yieldAction.InvokeWithMessage(bindingsHandle, x.ToInterop());
         }
 
         return null;
@@ -458,13 +450,13 @@ internal static class InteropProtonPhotosClient
         var client = Interop.GetFromHandle<ProtonPhotosClient>(request.ClientHandle);
 
         var thumbnailsEnumerable = client.EnumerateThumbnailsAsync(
-            request.PhotoUids.Select(NodeUid.Parse),
+            request.RevisionUids.Select(RevisionUid.Parse),
             (Nodes.ThumbnailType)request.Type,
             cancellationToken);
 
         await foreach (var x in thumbnailsEnumerable.ConfigureAwait(false))
         {
-            var thumbnail = new FileThumbnail { FileUid = x.FileUid.ToString() };
+            var thumbnail = new RevisionThumbnail { RevisionUid = x.RevisionUid.ToString() };
             if (x.Result.TryGetValueElseError(out var data, out var error))
             {
                 thumbnail.Data = ByteString.CopyFrom(data.Span);

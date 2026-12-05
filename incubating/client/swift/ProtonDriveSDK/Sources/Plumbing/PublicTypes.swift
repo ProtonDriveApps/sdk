@@ -805,32 +805,42 @@ public struct UploadedFileIdentifiers: Sendable {
 public struct PhotoTimelineItem: Sendable {
     public let nodeUid: SDKNodeUid
     public let captureTime: Double
+    public let activeRevisionUid: SDKRevisionUid
 
-    public init(nodeUid: SDKNodeUid, captureTime: Double) {
+    public init(nodeUid: SDKNodeUid, captureTime: Double, activeRevisionUid: SDKRevisionUid) {
         self.nodeUid = nodeUid
         self.captureTime = captureTime
+        self.activeRevisionUid = activeRevisionUid
     }
 
     init?(item: Proton_Drive_Sdk_PhotosTimelineItem) {
-        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: item.nodeUid) else { return nil }
+        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: item.nodeUid),
+              let activeRevisionUid = SDKRevisionUid(sdkCompatibleIdentifier: item.activeRevisionUid)
+        else { return nil }
         self.nodeUid = nodeUid
         self.captureTime = item.captureTime.timeIntervalSince1970
+        self.activeRevisionUid = activeRevisionUid
     }
 }
 
 public struct AlbumItem: Sendable {
     public let nodeUid: SDKNodeUid
     public let captureTime: Double
+    public let activeRevisionUid: SDKRevisionUid
 
-    public init(nodeUid: SDKNodeUid, captureTime: Double) {
+    public init(nodeUid: SDKNodeUid, captureTime: Double, activeRevisionUid: SDKRevisionUid) {
         self.nodeUid = nodeUid
         self.captureTime = captureTime
+        self.activeRevisionUid = activeRevisionUid
     }
 
     init?(item: Proton_Drive_Sdk_AlbumItem) {
-        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: item.nodeUid) else { return nil }
+        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: item.nodeUid),
+              let activeRevisionUid = SDKRevisionUid(sdkCompatibleIdentifier: item.activeRevisionUid)
+        else { return nil }
         self.nodeUid = nodeUid
         self.captureTime = item.captureTime.timeIntervalSince1970
+        self.activeRevisionUid = activeRevisionUid
     }
 }
 
@@ -1114,23 +1124,23 @@ public struct SearchHit: Sendable {
 @_spi(ExperimentalSearch)
 public typealias SearchHitCallback = @Sendable (Result<SearchHit, Error>) -> Void
 
-/// Thumbnail with file id
+/// Thumbnail with the UID of the revision it belongs to
 public struct ThumbnailDataWithId: Sendable {
-    public let fileUid: SDKNodeUid
+    public let revisionUid: SDKRevisionUid
     public let result: Result<Data, ProtonDriveSDKError>
 
-    public init(fileUid: SDKNodeUid,
+    public init(revisionUid: SDKRevisionUid,
                 result: Result<Data, ProtonDriveSDKError>) {
-        self.fileUid = fileUid
+        self.revisionUid = revisionUid
         self.result = result
     }
 
-    init?(fileThumbnail: Proton_Drive_Sdk_FileThumbnail) {
-        guard let fileUid = SDKNodeUid(sdkCompatibleIdentifier: fileThumbnail.fileUid) else {
+    init?(revisionThumbnail: Proton_Drive_Sdk_RevisionThumbnail) {
+        guard let revisionUid = SDKRevisionUid(sdkCompatibleIdentifier: revisionThumbnail.revisionUid) else {
             return nil
         }
-        self.fileUid = fileUid
-        switch fileThumbnail.result {
+        self.revisionUid = revisionUid
+        switch revisionThumbnail.result {
         case .data(let data):
             self.result = .success(data)
         case .error(let error):
@@ -1143,8 +1153,8 @@ public struct ThumbnailDataWithId: Sendable {
 
     #if DEBUG
     // Only for test
-    public init?(uid: SDKNodeUid, successData: Data?, errorMessage: String?) {
-        self.fileUid = uid
+    public init?(uid: SDKRevisionUid, successData: Data?, errorMessage: String?) {
+        self.revisionUid = uid
         if let successData {
             self.result = .success(successData)
         } else if let errorMessage {

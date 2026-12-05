@@ -426,16 +426,18 @@ message Thumbnail {
     int64 data_length = 3;
 }
 
-message FileThumbnail {
-    string file_uid = 1;
+message RevisionThumbnail {
+    reserved 1;
+    reserved file_uid;
+    string revision_uid = 4;
     oneof result {
         bytes data = 2;
         Error error = 3;
     }
 }
 
-message FileThumbnailList {
-    repeated FileThumbnail thumbnails = 1;
+message RevisionThumbnailList {
+    repeated RevisionThumbnail thumbnails = 1;
 }
 
 message UploadResult {
@@ -698,11 +700,13 @@ message DriveClientEmptyTrashRequest {
 
 // The response must not have a value, yield_action will be call for each item.
 message DriveClientEnumerateThumbnailsRequest {
+    reserved 2;
+    reserved file_uids;
     int64 client_handle = 1;
-    repeated string file_uids = 2;
     ThumbnailType type = 3;
     int64 yield_action = 4;
     int64 cancellation_token_source_handle = 5;
+    repeated string revision_uids = 6;
 }
 
 // The response must not have a value, yield_action will be called for each item.
@@ -1106,11 +1110,13 @@ message DrivePhotosClientFreeRequest {
 
 // The response must not have a value, yield_action will be call for each item.
 message DrivePhotosClientEnumerateThumbnailsRequest {
+    reserved 2;
+    reserved photo_uids;
     int64 client_handle = 1;
-    repeated string photo_uids = 2;
     ThumbnailType type = 3;
     int64 yield_action = 4;
     int64 cancellation_token_source_handle = 5;
+    repeated string revision_uids = 6;
 }
 
 // The response must not have a value, yield_action will be called for each item.
@@ -1145,11 +1151,13 @@ message DrivePhotosClientGetNodeRequest {
 message PhotosTimelineItem {
     string node_uid = 1;
     google.protobuf.Timestamp capture_time = 2;
+    string active_revision_uid = 3;
 }
 
 message AlbumItem {
     string node_uid = 1;
     google.protobuf.Timestamp capture_time = 2;
+    string active_revision_uid = 3;
 }
 
 // The response value must be an Int64Value carrying a handle to an instance of PhotosFileDownloader (or 0 if no_waiting is true and no slot was free)..
@@ -1578,6 +1586,10 @@ message ChecksumMismatchErrorData {
 
 message NodeNotFoundErrorData {
     string node_uid = 1;
+}
+
+message ThumbnailNotFoundErrorData {
+    string revision_uid = 1;
 }
 
 message AlbumContainsPhotosNotInTimelineErrorData {

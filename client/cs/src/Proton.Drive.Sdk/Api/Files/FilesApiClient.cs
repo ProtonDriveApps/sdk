@@ -100,17 +100,18 @@ internal sealed class FilesApiClient(HttpClient httpClient) : IFilesApiClient
             .ConfigureAwait(false);
     }
 
-    public async ValueTask<ThumbnailBlockListResponse> GetThumbnailBlocksAsync(
+    public async ValueTask<RevisionThumbnailListResponse> GetRevisionThumbnailBlocksAsync(
         VolumeId volumeId,
-        IEnumerable<string> thumbnailIds,
+        IEnumerable<RevisionId> revisionIds,
+        ThumbnailType type,
         CancellationToken cancellationToken)
     {
         return await _httpClient
-            .Expecting(DriveApiSerializerContext.Default.ThumbnailBlockListResponse)
+            .Expecting(DriveApiSerializerContext.Default.RevisionThumbnailListResponse)
             .PostAsync(
-                $"volumes/{volumeId}/thumbnails",
-                new ThumbnailBlockListRequest { ThumbnailIds = thumbnailIds },
-                DriveApiSerializerContext.Default.ThumbnailBlockListRequest,
+                $"volumes/{volumeId}/revisions/thumbnails",
+                new RevisionThumbnailListRequest { RevisionIds = revisionIds, Type = type },
+                DriveApiSerializerContext.Default.RevisionThumbnailListRequest,
                 cancellationToken)
             .ConfigureAwait(false);
     }

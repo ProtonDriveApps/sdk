@@ -79,9 +79,7 @@ internal static class PhotosNodeOperations
 
             foreach (var photo in response.Photos)
             {
-                var photoUid = new NodeUid(photosVolumeId, photo.Id);
-
-                yield return new PhotosTimelineItem(photoUid, photo.CaptureTime);
+                yield return ToTimelineItem(photosVolumeId, photo);
             }
         } while (anchorLinkId is not null);
     }
@@ -127,13 +125,25 @@ internal static class PhotosNodeOperations
 
             foreach (var photo in response.Photos)
             {
-                var photoUid = new NodeUid(albumUid.VolumeId, photo.Id);
-
-                yield return new AlbumItem(photoUid, photo.CaptureTime);
+                yield return ToAlbumItem(albumUid.VolumeId, photo);
             }
 
             anchorId = response is { More: true, AnchorId: not null } ? response.AnchorId : null;
         } while (anchorId is not null);
+    }
+
+    internal static PhotosTimelineItem ToTimelineItem(VolumeId volumeId, TimelinePhotoDto photo)
+    {
+        var photoUid = new NodeUid(volumeId, photo.Id);
+
+        return new PhotosTimelineItem(photoUid, photo.CaptureTime) { ActiveRevisionUid = new RevisionUid(photoUid, photo.ActiveRevisionId) };
+    }
+
+    internal static AlbumItem ToAlbumItem(VolumeId volumeId, AlbumItemDto photo)
+    {
+        var photoUid = new NodeUid(volumeId, photo.Id);
+
+        return new AlbumItem(photoUid, photo.CaptureTime) { ActiveRevisionUid = new RevisionUid(photoUid, photo.ActiveRevisionId) };
     }
 
     private static async ValueTask<FolderNode> CreatePhotosFolderAsync(ProtonDriveClient client, CancellationToken cancellationToken)

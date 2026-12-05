@@ -132,10 +132,9 @@ internal interface IRevisionCryptography
     /// secrets that decrypt it.
     /// </summary>
     /// <param name="secrets">The secrets of the file.</param>
-    /// <param name="fileUid">The identifier of the file, which the message of the failure contains.</param>
-    /// <returns>The secrets that decrypt a thumbnail of the file.</returns>
-    /// <exception cref="InvalidOperationException">The file has no content key.</exception>
-    ThumbnailDecryptionSecrets GetThumbnailDecryptionSecretsOrThrow(FileSecrets secrets, NodeUid fileUid);
+    /// <param name="thumbnailSecrets">The secrets that decrypt a thumbnail of the file, if it has a content key.</param>
+    /// <returns>False if the file has no content key.</returns>
+    bool TryGetThumbnailDecryptionSecrets(FileSecrets secrets, out ThumbnailDecryptionSecrets thumbnailSecrets);
 
     /// <summary>
     /// Creates a new hash of the plaintext content of a revision as it is read through it, which gives the SHA-1 digest of what was read so far.
@@ -165,7 +164,7 @@ internal interface IRevisionCryptography
     /// <summary>
     /// Opens a stream that gives the plaintext of an encrypted thumbnail of a file, as <see cref="DecryptBlock"/> does for a block: it
     /// makes no request, and disposing the returned stream leaves the encrypted stream open.
-    /// <see cref="GetThumbnailDecryptionSecretsOrThrow"/> checks that it can be decrypted.
+    /// <see cref="TryGetThumbnailDecryptionSecrets"/> checks that it can be decrypted.
     /// </summary>
     /// <param name="secrets">The secrets that decrypt a thumbnail of the file.</param>
     /// <param name="encryptedThumbnail">The encrypted thumbnail. The caller disposes it.</param>

@@ -212,6 +212,32 @@ internal static class InteropConversionExtensions
         }
     }
 
+    extension(Nodes.PhotosTimelineItem item)
+    {
+        public PhotosTimelineItem ToInterop()
+        {
+            return new PhotosTimelineItem
+            {
+                NodeUid = item.Uid.ToString(),
+                CaptureTime = item.CaptureTime.ToUniversalTime().ToTimestamp(),
+                ActiveRevisionUid = item.ActiveRevisionUid.ToString(),
+            };
+        }
+    }
+
+    extension(Nodes.AlbumItem item)
+    {
+        public AlbumItem ToInterop()
+        {
+            return new AlbumItem
+            {
+                NodeUid = item.Uid.ToString(),
+                CaptureTime = item.CaptureTime.ToUniversalTime().ToTimestamp(),
+                ActiveRevisionUid = item.ActiveRevisionUid.ToString(),
+            };
+        }
+    }
+
     extension(Devices.Device device)
     {
         public Device ToInterop()
