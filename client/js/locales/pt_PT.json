@@ -8,6 +8,9 @@
       "Bookmark password is not available": [
         "A palavra-passe do marcador não se encontra disponível."
       ],
+      "Cannot add photo to album without a valid name": [
+        "Não é possível adicionar a fotografia ao álbum sem um nome válido"
+      ],
       "Cannot download a folder": [
         "Não é possível transferir uma pasta."
       ],
@@ -16,6 +19,12 @@
       ],
       "Cannot verify the author of this file": [
         "Não é possível verificar o autor deste ficheiro"
+      ],
+      "Cannot verify who uploaded this file": [
+        "Não é possível verificar quem enviou este ficheiro"
+      ],
+      "Copy operation aborted": [
+        "Operação de coópia abortada"
       ],
       "Copying item to a non-folder is not allowed": [
         "Não é permitido copiar o item para um destino que não seja uma pasta"
@@ -58,6 +67,18 @@
       ],
       "Failed to decrypt node key: ${ message }": [
         "Erro ao desencriptar chave do nó: ${ message }"
+      ],
+      "Failed to get invitee keys": [
+        "Não foi possível obter as chaves do convidado"
+      ],
+      "Failed to load the membership": [
+        "Falha ao carregar a subscrição"
+      ],
+      "Failed to load the membership data": [
+        "Não foi possível carregar a data de adesão"
+      ],
+      "Failed to verify membership": [
+        "Falha ao verificar a subscrição"
       ],
       "File download failed due to empty response": [
         "Erro na transferência do ficheiro devido a uma resposta vazia"
@@ -129,6 +150,9 @@
       "Request aborted": [
         "Solicitação cancelada"
       ],
+      "Search index reached its storage quota": [
+        "O índice de pesquisa atingiu a quota de armazenamento"
+      ],
       "Signature is missing": [
         "A assinatura está em falta"
       ],
@@ -138,8 +162,17 @@
       "Signature verification for ${ signatureType } failed": [
         "Erro na verificação de assinatura para ${ signatureType }"
       ],
+      "Signature verification for ${ signatureType } failed: ${ errorMessage }": [
+        "A verificação da assinatura para ${ signatureType } falhou: ${ errorMessage }"
+      ],
+      "Some file data failed to upload. Please try again.": [
+        "Não foi possível carregar alguns dados do ficheiro. Por favor, tente novamente."
+      ],
       "Some file parts failed to upload. Please try again.": [
         "Não foi possível enviar algumas partes do ficheiro. Por favor, tente novamente."
+      ],
+      "Some invitations could not be loaded": [
+        "Não foi possível carregar alguns convites"
       ],
       "Something went wrong": [
         "Ocorreu um erro."
@@ -158,6 +191,9 @@
       ],
       "This file version could not be uploaded": [
         "Não foi possível enviar esta versão do ficheiro"
+      ],
+      "This item has no image preview": [
+        "O item não tem pré-visualização de imagem"
       ],
       "This item is no longer shared": [
         "Este item já não é partilhado"
@@ -180,11 +216,25 @@
       "Verification keys for ${ signatureType } are not available": [
         "As chaves de verificação para ${ signatureType } não estão disponíveis."
       ],
+      "You can create public links for your own files only": [
+        "Só pode criar hiperligações públicas para os seus próprios ficheiros"
+      ],
       "You can update a public link for your own files only": [
         "Pode atualizar uma hiperligação pública apenas para os seus próprios ficheiros "
       ],
       "You do not have access to this item": [
         "Não tem acesso a este item"
+      ],
+      "You do not have access to this shared item": [
+        "Não tem acesso para este item partilhado"
+      ],
+      "Your browser does not support features required for the search.": [
+        "O seu navegador não suporta as funcionalidades necessárias para a procura."
+      ]
+    },
+    "Info": {
+      "Author is not provided on public link": [
+        "O autor não disponibilizou uma hiperligação pública"
       ]
     },
     "Property": {
