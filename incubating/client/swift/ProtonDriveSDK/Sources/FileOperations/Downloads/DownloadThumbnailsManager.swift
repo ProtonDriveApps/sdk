@@ -90,14 +90,13 @@ actor DownloadThumbnailsManager {
     }
 
     func cancelDownload(with cancellationToken: UUID) async throws {
-        guard let downloadCancellationToken = activeDownloads[cancellationToken] else {
+        // Removed before the await: the actor is reentrant, and the download's `defer` must not free it too.
+        guard let downloadCancellationToken = activeDownloads.removeValue(forKey: cancellationToken) else {
             throw ProtonDriveSDKError(interopError: .noCancellationTokenForIdentifier(operation: "thumbnails download"))
         }
+        defer { downloadCancellationToken.free() }
 
         try await downloadCancellationToken.cancel()
-        downloadCancellationToken.free()
-
-        activeDownloads[cancellationToken] = nil
     }
 }
 

@@ -608,6 +608,12 @@ extension ProtonPhotosClient {
         try await downloadsManager.cancelDownload(with: cancellationToken)
     }
 
+    /// Cancels the `downloadThumbnails` call started on this client with the same `cancellationToken`.
+    /// - Throws: `noCancellationTokenForIdentifier` when that call is not running, for example because it already finished.
+    public func cancelPhotoThumbnailsDownload(cancellationToken: UUID) async throws {
+        try await thumbnailsManager.cancelDownload(with: cancellationToken)
+    }
+
     public func downloadOperation(
         photoUid: SDKNodeUid,
         destinationUrl: URL,

@@ -291,6 +291,12 @@ extension ProtonDriveClient {
     public func cancelDownload(cancellationToken: UUID) async throws {
         try await downloadsManager.cancelDownload(with: cancellationToken)
     }
+
+    /// Cancels the `downloadThumbnails` call started on this client with the same `cancellationToken`.
+    /// - Throws: `noCancellationTokenForIdentifier` when that call is not running, for example because it already finished.
+    public func cancelThumbnailsDownload(cancellationToken: UUID) async throws {
+        try await thumbnailsManager.cancelDownload(with: cancellationToken)
+    }
 }
 
 // MARK: - Upload file
