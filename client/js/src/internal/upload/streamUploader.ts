@@ -3,7 +3,7 @@ import { c } from 'ttag';
 import { AbortError, IntegrityError } from '../../errors';
 import { Logger, Thumbnail, ThumbnailType, UploadMetadata } from '../../interface';
 import { LoggerWithPrefix } from '../../telemetry';
-import { APIHTTPError, HTTPErrorCode, NotFoundAPIError } from '../apiService';
+import { APIHTTPError, HTTPErrorCode, isServerTimeoutError, NotFoundAPIError } from '../apiService';
 import { getErrorMessage } from '../errors';
 import { makeNodeUidFromRevisionUid } from '../uids';
 import { mergeUint8Arrays } from '../utils';
@@ -98,6 +98,9 @@ export class StreamUploader {
 
     protected encryptedThumbnails = new Map<ThumbnailType, EncryptedThumbnail>();
     protected encryptedBlocks = new Map<number, EncryptedBlock>();
+    // Upload tokens of encrypted thumbnails and blocks that are not uploading yet.
+    protected thumbnailUploadTokens = new Map<ThumbnailType, { type: ThumbnailType; bareUrl: string; token: string }>();
+    protected blockUploadTokens = new Map<number, { index: number; bareUrl: string; token: string }>();
     protected encryptionFinished = false;
 
     protected ongoingUploads = new Map<
@@ -179,6 +182,8 @@ export class StreamUploader {
 
             // Help the garbage collector to clean up the memory.
             this.encryptedBlocks.clear();
+            this.thumbnailUploadTokens.clear();
+            this.blockUploadTokens.clear();
             this.encryptedThumbnails.clear();
             this.ongoingUploads.clear();
             this.uploadedBlocks = [];
@@ -326,7 +331,10 @@ export class StreamUploader {
                             index,
                         );
                         if (integrityError) {
-                            void this.telemetry.logBlockVerificationError(makeNodeUidFromRevisionUid(this.revisionDraft.nodeRevisionUid), true);
+                            void this.telemetry.logBlockVerificationError(
+                                makeNodeUidFromRevisionUid(this.revisionDraft.nodeRevisionUid),
+                                true,
+                            );
                         }
                     } catch (error: unknown) {
                         // Do not retry or report anything if the upload was aborted.
@@ -347,7 +355,10 @@ export class StreamUploader {
 
                         this.logger.error(`Failed to encrypt block ${index}`, error);
                         if (integrityError) {
-                            void this.telemetry.logBlockVerificationError(makeNodeUidFromRevisionUid(this.revisionDraft.nodeRevisionUid), false);
+                            void this.telemetry.logBlockVerificationError(
+                                makeNodeUidFromRevisionUid(this.revisionDraft.nodeRevisionUid),
+                                false,
+                            );
                         }
                         throw error;
                     }
@@ -360,23 +371,54 @@ export class StreamUploader {
     }
 
     private async requestAndInitiateUpload(onProgress?: (uploadedBytes: number) => void): Promise<void> {
-        this.logger.info(`Requesting upload tokens for ${this.encryptedBlocks.size} blocks`);
+        // Start only as many blocks as there are free upload slots. The rest
+        // stays buffered and is started once ongoing uploads finish. Starting
+        // all buffered blocks at once would split the bandwidth among too many
+        // requests, and on slow connections every request would then take
+        // longer than the server allows.
+        const freeUploadSlots = Math.max(1, this.maxUploadingBlocks - this.ongoingUploads.size);
+
+        // Tokens are requested in batches for all buffered blocks, and only
+        // when there are not enough of them left to fill the free slots.
+        // Requesting a token per started block would add an API round trip
+        // before every block and many more requests to the API.
+        if (this.blockUploadTokens.size < freeUploadSlots || this.encryptedThumbnails.size > 0) {
+            await this.requestUploadTokens();
+        }
+
+        this.initiateThumbnailUploads(onProgress);
+        this.initiateBlockUploads(freeUploadSlots, onProgress);
+    }
+
+    /**
+     * Requests upload tokens for all encrypted thumbnails and blocks that do
+     * not have one yet. It only stores the tokens, the uploads are initiated
+     * separately.
+     */
+    private async requestUploadTokens(): Promise<void> {
+        const thumbnailsWithoutToken = Array.from(this.encryptedThumbnails.values()).filter(
+            (thumbnail) => !this.thumbnailUploadTokens.has(thumbnail.type),
+        );
+        const blocksWithoutToken = Array.from(this.encryptedBlocks.values()).filter(
+            (block) => !this.blockUploadTokens.has(block.index),
+        );
+        if (thumbnailsWithoutToken.length === 0 && blocksWithoutToken.length === 0) {
+            return;
+        }
+
+        this.logger.info(`Requesting upload tokens for ${blocksWithoutToken.length} blocks`);
         const uploadTokens = await this.apiService.requestBlockUpload(
             this.revisionDraft.nodeRevisionUid,
             this.revisionDraft.nodeKeys.signingKeys.addressId,
             {
-                contentBlocks: Array.from(
-                    this.encryptedBlocks.values().map((block) => ({
-                        index: block.index,
-                        armoredSignature: block.armoredSignature,
-                        verificationToken: block.verificationToken,
-                    })),
-                ),
-                thumbnails: Array.from(
-                    this.encryptedThumbnails.values().map((block) => ({
-                        type: block.type,
-                    })),
-                ),
+                contentBlocks: blocksWithoutToken.map((block) => ({
+                    index: block.index,
+                    armoredSignature: block.armoredSignature,
+                    verificationToken: block.verificationToken,
+                })),
+                thumbnails: thumbnailsWithoutToken.map((thumbnail) => ({
+                    type: thumbnail.type,
+                })),
             },
         );
 
@@ -387,12 +429,29 @@ export class StreamUploader {
         }
 
         for (const thumbnailToken of uploadTokens.thumbnailTokens) {
+            if (!this.encryptedThumbnails.has(thumbnailToken.type)) {
+                throw new Error(`Thumbnail ${thumbnailToken.type} not found`);
+            }
+            this.thumbnailUploadTokens.set(thumbnailToken.type, thumbnailToken);
+        }
+
+        for (const blockToken of uploadTokens.blockTokens) {
+            if (!this.encryptedBlocks.has(blockToken.index)) {
+                throw new Error(`Block ${blockToken.index} not found`);
+            }
+            this.blockUploadTokens.set(blockToken.index, blockToken);
+        }
+    }
+
+    private initiateThumbnailUploads(onProgress?: (uploadedBytes: number) => void): void {
+        for (const thumbnailToken of this.thumbnailUploadTokens.values()) {
             let encryptedThumbnail = this.encryptedThumbnails.get(thumbnailToken.type);
             if (!encryptedThumbnail) {
-                throw new Error(`Thumbnail ${thumbnailToken.type} not found`);
+                continue;
             }
 
             this.encryptedThumbnails.delete(thumbnailToken.type);
+            this.thumbnailUploadTokens.delete(thumbnailToken.type);
 
             const uploadKey = `thumbnail:${thumbnailToken.type}`;
             this.ongoingUploads.set(uploadKey, {
@@ -404,14 +463,25 @@ export class StreamUploader {
                 }),
             });
         }
+    }
 
-        for (const blockToken of uploadTokens.blockTokens) {
+    /**
+     * Initiates uploads of up to `freeUploadSlots` blocks that have a token,
+     * lowest index first.
+     */
+    private initiateBlockUploads(freeUploadSlots: number, onProgress?: (uploadedBytes: number) => void): void {
+        const blockTokensToUpload = Array.from(this.blockUploadTokens.values())
+            .sort((a, b) => a.index - b.index)
+            .slice(0, freeUploadSlots);
+
+        for (const blockToken of blockTokensToUpload) {
             let encryptedBlock = this.encryptedBlocks.get(blockToken.index);
             if (!encryptedBlock) {
-                throw new Error(`Block ${blockToken.index} not found`);
+                continue;
             }
 
             this.encryptedBlocks.delete(blockToken.index);
+            this.blockUploadTokens.delete(blockToken.index);
 
             const uploadKey = `block:${blockToken.index}`;
             this.ongoingUploads.set(uploadKey, {
@@ -535,6 +605,19 @@ export class StreamUploader {
                     continue;
                 }
 
+                // The server can give up on a slow upload before the client
+                // timeout is reached. Handle it the same way as the client
+                // timeout, but count the attempts so a server that keeps
+                // failing does not cause endless retries.
+                if (isServerTimeoutError(error) && attempt <= MAX_BLOCK_UPLOAD_RETRIES) {
+                    logger.warn(
+                        `Upload failed #${attempt} with server timeout, limiting upload capacity to 1 block: ${getErrorMessage(error)}`,
+                    );
+                    await this.limitUploadCapacity(uploadToken.index);
+                    logger.warn(`Upload server timeout, retrying`);
+                    continue;
+                }
+
                 if (
                     (error instanceof APIHTTPError && error.statusCode === HTTPErrorCode.NOT_FOUND) ||
                     error instanceof NotFoundAPIError
@@ -642,7 +725,8 @@ export class StreamUploader {
         // one block/thumbnail was uploaded and, when provided, that the
         // content hash matches.
         if (expectedSize !== null) {
-            const expectedBlockCount = Math.ceil(expectedSize / FILE_CHUNK_SIZE) + (thumbnails ? thumbnails?.length : 0);
+            const expectedBlockCount =
+                Math.ceil(expectedSize / FILE_CHUNK_SIZE) + (thumbnails ? thumbnails?.length : 0);
             if (this.uploadedBlockCount !== expectedBlockCount) {
                 throw new IntegrityError(c('Error').t`Some file parts failed to upload. Please try again.`, {
                     uploadedBlockCount: this.uploadedBlockCount,

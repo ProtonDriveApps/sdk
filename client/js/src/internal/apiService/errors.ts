@@ -119,3 +119,25 @@ export class NotFoundAPIError extends ValidationError {
 export class InvalidRequirementsAPIError extends ValidationError {
     name = 'InvalidRequirementsAPIError';
 }
+
+/**
+ * HTTP status codes the storage returns when it gives up on a request that
+ * takes too long, for example a block upload over a slow connection.
+ *
+ * 499 is not a standard code, but slow block uploads were observed to fail
+ * with it alongside 504, both after the same server-side cut-off time.
+ */
+const SERVER_TIMEOUT_STATUS_CODES = new Set([408, 499, 504]);
+
+export function isServerTimeoutStatusCode(statusCode: number): boolean {
+    return SERVER_TIMEOUT_STATUS_CODES.has(statusCode);
+}
+
+/**
+ * Block uploads through `postBlockStream` failing
+ * with a server timeout are always `APIHTTPError`, also when the response
+ * has a JSON body.
+ */
+export function isServerTimeoutError(error: unknown): boolean {
+    return error instanceof APIHTTPError && isServerTimeoutStatusCode(error.statusCode);
+}

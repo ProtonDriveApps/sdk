@@ -7,7 +7,7 @@ import { isNetworkError } from '../errors';
 import { SDKEvents } from '../sdkEvents';
 import { waitSeconds } from '../wait';
 import { HTTPErrorCode, isCodeOk, isCodeOkAsync } from './errorCodes';
-import { apiErrorFactory } from './errors';
+import { apiErrorFactory, isServerTimeoutStatusCode } from './errors';
 
 /**
  * The default timeout in milliseconds for all API requests (metadata).
@@ -257,7 +257,12 @@ export class DriveAPIService {
         onProgress?: (uploadedBytes: number) => void,
         signal?: AbortSignal,
     ): Promise<void> {
-        await this.makeStorageRequest('POST', baseUrl, token, data, onProgress, signal);
+        // A block upload that the server cut because it took too long is not
+        // retried here. The same retry would most likely take as long again;
+        // the uploader handles it instead by uploading fewer blocks at once.
+        await this.makeStorageRequest('POST', baseUrl, token, data, onProgress, signal, {
+            retryServerTimeouts: false,
+        });
     }
 
     protected async makeStorageRequest(
@@ -267,6 +272,7 @@ export class DriveAPIService {
         body?: XMLHttpRequestBodyInit,
         onProgress?: (uploadedBytes: number) => void,
         signal?: AbortSignal,
+        { retryServerTimeouts = true }: { retryServerTimeouts?: boolean } = {},
     ): Promise<Response> {
         const request = {
             url,
@@ -282,9 +288,18 @@ export class DriveAPIService {
             signal,
         };
 
-        const response = await this.fetch(request, () => this.httpClient.fetchBlob(request));
+        const response = await this.fetch(request, () => this.httpClient.fetchBlob(request), {
+            attempt: 0,
+            retryServerTimeouts,
+        });
 
         if (response.status >= 400) {
+            // When the caller handles server timeouts itself, keep the HTTP
+            // status even when the response has a JSON body, so the caller
+            // can recognise them.
+            if (!retryServerTimeouts && isServerTimeoutStatusCode(response.status)) {
+                throw apiErrorFactory({ response });
+            }
             try {
                 const result = await response.json();
                 throw apiErrorFactory({ response, result });
@@ -309,9 +324,11 @@ export class DriveAPIService {
         {
             attempt,
             previousError,
+            retryServerTimeouts = true,
         }: {
             attempt: number;
             previousError?: unknown;
+            retryServerTimeouts?: boolean;
         } = {
             attempt: 0,
         },
@@ -351,25 +368,41 @@ export class DriveAPIService {
                     this.offlineErrorHappened();
                     this.logger.info(`${request.method} ${request.url}: Offline error, retrying`);
                     await waitSeconds(OFFLINE_RETRY_DELAY_SECONDS);
-                    return this.fetch(request, callback, { attempt: attempt + 1, previousError: error });
+                    return this.fetch(request, callback, {
+                        attempt: attempt + 1,
+                        retryServerTimeouts,
+                        previousError: error,
+                    });
                 }
 
                 if (error.name === 'TimeoutError' && attempt + 1 < MAX_TIMEOUT_ERROR_RETRY_ATTEMPTS) {
                     this.logger.warn(`${request.method} ${request.url}: Timeout error, retrying`);
                     await waitSeconds(SERVER_ERROR_RETRY_DELAY_SECONDS);
-                    return this.fetch(request, callback, { attempt: attempt + 1, previousError: error });
+                    return this.fetch(request, callback, {
+                        attempt: attempt + 1,
+                        retryServerTimeouts,
+                        previousError: error,
+                    });
                 }
 
                 if (isNetworkError(error) && attempt + 1 < MAX_NETWORK_ERROR_RETRY_ATTEMPTS) {
                     this.logger.warn(`${request.method} ${request.url}: Network error, retrying`);
                     await waitSeconds(NETWORK_ERROR_RETRY_DELAY_SECONDS);
-                    return this.fetch(request, callback, { attempt: attempt + 1, previousError: error });
+                    return this.fetch(request, callback, {
+                        attempt: attempt + 1,
+                        retryServerTimeouts,
+                        previousError: error,
+                    });
                 }
             }
             if (attempt === 0) {
                 this.logger.error(`${request.method} ${request.url}: failed, retrying once`, error);
                 await waitSeconds(GENERAL_RETRY_DELAY_SECONDS);
-                return this.fetch(request, callback, { attempt: attempt + 1, previousError: error });
+                return this.fetch(request, callback, {
+                    attempt: attempt + 1,
+                    retryServerTimeouts,
+                    previousError: error,
+                });
             }
             this.logger.error(`${request.method} ${request.url}: failed`, error);
             throw error;
@@ -390,7 +423,11 @@ export class DriveAPIService {
             this.tooManyRequestsErrorHappened();
             const timeout = parseInt(response.headers.get('retry-after') || '0', 10) || DEFAULT_429_RETRY_DELAY_SECONDS;
             await waitSeconds(timeout);
-            return this.fetch(request, callback, { attempt: attempt + 1, previousError: response.status });
+            return this.fetch(request, callback, {
+                attempt: attempt + 1,
+                retryServerTimeouts,
+                previousError: response.status,
+            });
         } else {
             this.clearSubsequentTooManyRequestsError();
         }
@@ -402,9 +439,15 @@ export class DriveAPIService {
 
             if (attempt > 0) {
                 this.logger.warn(`${request.method} ${request.url}: ${response.status} - retry failed`);
+            } else if (!retryServerTimeouts && isServerTimeoutStatusCode(response.status)) {
+                this.logger.warn(`${request.method} ${request.url}: ${response.status} - server timeout, not retrying`);
             } else {
                 await waitSeconds(SERVER_ERROR_RETRY_DELAY_SECONDS);
-                return this.fetch(request, callback, { attempt: attempt + 1, previousError: response.status });
+                return this.fetch(request, callback, {
+                    attempt: attempt + 1,
+                    retryServerTimeouts,
+                    previousError: response.status,
+                });
             }
         } else {
             if (attempt > 0) {

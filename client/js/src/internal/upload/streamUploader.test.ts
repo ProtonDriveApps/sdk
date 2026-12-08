@@ -177,7 +177,10 @@ describe('StreamUploader', () => {
                 },
             );
             expect(telemetry.uploadFinished).toHaveBeenCalledTimes(1);
-            expect(telemetry.uploadFinished).toHaveBeenCalledWith('testVol~testNode~testRev', metadata.expectedSize! + thumbnailSize);
+            expect(telemetry.uploadFinished).toHaveBeenCalledWith(
+                'testVol~testNode~testRev',
+                metadata.expectedSize! + thumbnailSize,
+            );
             expect(telemetry.uploadFailed).not.toHaveBeenCalled();
             expect(onFinish).toHaveBeenCalledTimes(1);
             expect(onFinish).toHaveBeenCalledWith(false);
@@ -356,7 +359,7 @@ describe('StreamUploader', () => {
 
         it('should handle failure when uploading thumbnail', async () => {
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/thumbnail:1') {
+                if (bareUrl === 'bareUrl/thumbnail:1') {
                     throw new Error('Failed to upload thumbnail');
                 }
                 return mockUploadBlock(bareUrl, token, block, onProgress);
@@ -369,7 +372,7 @@ describe('StreamUploader', () => {
         it('should handle one time-off failure when uploading thubmnail', async () => {
             let count = 0;
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/thumbnail:1' && count === 0) {
+                if (bareUrl === 'bareUrl/thumbnail:1' && count === 0) {
                     count++;
                     throw new Error('Failed to upload thumbnail');
                 }
@@ -385,7 +388,7 @@ describe('StreamUploader', () => {
 
         it('should handle failure when uploading block', async () => {
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/block:3') {
+                if (bareUrl === 'bareUrl/block:3') {
                     throw new Error('Failed to upload block');
                 }
                 return mockUploadBlock(bareUrl, token, block, onProgress);
@@ -398,7 +401,7 @@ describe('StreamUploader', () => {
         it('should handle one time-off failure when uploading block', async () => {
             let count = 0;
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/block:2' && count === 0) {
+                if (bareUrl === 'bareUrl/block:2' && count === 0) {
                     count++;
                     throw new Error('Failed to upload block');
                 }
@@ -418,7 +421,7 @@ describe('StreamUploader', () => {
 
             let count = 0;
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/block:1' && count === 0) {
+                if (bareUrl === 'bareUrl/block:1' && count === 0) {
                     count++;
                     throw error;
                 }
@@ -431,11 +434,131 @@ describe('StreamUploader', () => {
             // 3 blocks + 1 timeout retry + 1 thumbnail
             expect(apiService.uploadBlock).toHaveBeenCalledTimes(5);
             expect(logger.warn).toHaveBeenCalledTimes(2);
-            expect(logger.warn).toHaveBeenCalledWith(
-                'block 1: Upload timeout, limiting upload capacity to 1 block',
-            );
+            expect(logger.warn).toHaveBeenCalledWith('block 1: Upload timeout, limiting upload capacity to 1 block');
             expect(logger.warn).toHaveBeenCalledWith('block 1: Upload timeout, retrying');
             expect((uploader as any).maxUploadingBlocks).toEqual(1);
+        });
+
+        it('should not upload more blocks at once than the upload capacity', async () => {
+            thumbnails = [];
+            thumbnailSize = 0;
+            (uploader as any).maxUploadingBlocks = 2;
+
+            let ongoingUploads = 0;
+            let maxOngoingUploads = 0;
+            apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
+                ongoingUploads++;
+                maxOngoingUploads = Math.max(maxOngoingUploads, ongoingUploads);
+                // Slow upload lets all blocks get encrypted and buffered
+                // while the first ones are still uploading.
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                ongoingUploads--;
+                return mockUploadBlock(bareUrl, token, block, onProgress);
+            });
+
+            await verifySuccess();
+            expect(apiService.uploadBlock).toHaveBeenCalledTimes(3);
+            expect(maxOngoingUploads).toEqual(2);
+        });
+
+        it('should request upload tokens in batches, not per block', async () => {
+            thumbnails = [];
+            thumbnailSize = 0;
+            // 12 blocks: 11x 4 MB + 2 MB
+            metadata.expectedSize = 46 * 1024 * 1024;
+            stream = new ReadableStream({
+                start(controller) {
+                    for (let i = 0; i < metadata.expectedSize! / 1024; i++) {
+                        controller.enqueue(new Uint8Array(1024));
+                    }
+                    controller.close();
+                },
+            });
+            (uploader as any).maxUploadingBlocks = 2;
+
+            let ongoingUploads = 0;
+            let maxOngoingUploads = 0;
+            apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
+                ongoingUploads++;
+                maxOngoingUploads = Math.max(maxOngoingUploads, ongoingUploads);
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                ongoingUploads--;
+                return mockUploadBlock(bareUrl, token, block, onProgress);
+            });
+
+            await verifySuccess();
+            expect(apiService.uploadBlock).toHaveBeenCalledTimes(12);
+            expect(maxOngoingUploads).toEqual(2);
+            // Tokens for all buffered blocks are requested together, so there
+            // are far fewer token requests than blocks.
+            expect(apiService.requestBlockUpload.mock.calls.length).toBeLessThanOrEqual(3);
+        });
+
+        it.each([408, 499, 504])(
+            'should limit upload capacity to 1 block and retry when server times out with %s',
+            async (statusCode) => {
+                let count = 0;
+                apiService.uploadBlock = jest
+                    .fn()
+                    .mockImplementation(async function (bareUrl, token, block, onProgress) {
+                        if (bareUrl === 'bareUrl/block:1' && count === 0) {
+                            count++;
+                            throw new APIHTTPError(`status code ${statusCode}`, statusCode);
+                        }
+                        return mockUploadBlock(bareUrl, token, block, onProgress);
+                    });
+
+                expect((uploader as any).maxUploadingBlocks).toEqual(5);
+                await verifySuccess();
+                // 3 blocks + 1 server timeout retry + 1 thumbnail
+                expect(apiService.uploadBlock).toHaveBeenCalledTimes(5);
+                expect(logger.warn).toHaveBeenCalledWith(
+                    `block 1: Upload failed #1 with server timeout, limiting upload capacity to 1 block: status code ${statusCode}`,
+                );
+                expect(logger.warn).toHaveBeenCalledWith('block 1: Upload server timeout, retrying');
+                expect((uploader as any).maxUploadingBlocks).toEqual(1);
+            },
+        );
+
+        it('should retry parallel uploads that time out together one by one', async () => {
+            const failedBlocks = new Set<string>();
+            let releaseFailures: () => void;
+            const failuresReleased = new Promise<void>((resolve) => {
+                releaseFailures = resolve;
+            });
+            apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
+                if ((bareUrl === 'bareUrl/block:1' || bareUrl === 'bareUrl/block:2') && !failedBlocks.has(bareUrl)) {
+                    failedBlocks.add(bareUrl);
+                    // Both blocks are uploading before either of them fails.
+                    if (failedBlocks.size === 2) {
+                        releaseFailures();
+                    }
+                    await failuresReleased;
+                    throw new APIHTTPError('status code 504', 504);
+                }
+                return mockUploadBlock(bareUrl, token, block, onProgress);
+            });
+
+            await verifySuccess();
+            // 3 blocks + 2 server timeout retries + 1 thumbnail
+            expect(apiService.uploadBlock).toHaveBeenCalledTimes(6);
+            expect((uploader as any).maxUploadingBlocks).toEqual(1);
+        });
+
+        it('should fail when server keeps timing out', async () => {
+            apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
+                if (bareUrl === 'bareUrl/block:1') {
+                    throw new APIHTTPError('status code 504', 504);
+                }
+                return mockUploadBlock(bareUrl, token, block, onProgress);
+            });
+
+            await verifyFailure('status code 504', undefined);
+            const block1Attempts = apiService.uploadBlock.mock.calls.filter(
+                ([bareUrl]) => bareUrl === 'bareUrl/block:1',
+            );
+            // 1 attempt + 3 retries
+            expect(block1Attempts).toHaveLength(4);
         });
 
         it('should not call onProgress after upload has failed', async () => {
@@ -445,12 +568,12 @@ describe('StreamUploader', () => {
             // This simulates block 1's progress callback firing after we've already
             // entered the catch block.
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/block:1') {
+                if (bareUrl === 'bareUrl/block:1') {
                     firstBlockPromise = new Promise((resolve) => setTimeout(resolve, 100));
                     await firstBlockPromise;
                     return mockUploadBlock(bareUrl, token, block, onProgress);
                 }
-                if (token === 'token/block:2') {
+                if (bareUrl === 'bareUrl/block:2') {
                     throw new Error('Failed to upload block');
                 }
                 return mockUploadBlock(bareUrl, token, block, onProgress);
@@ -478,7 +601,7 @@ describe('StreamUploader', () => {
             let block2FirstAttempt = true;
 
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/block:1') {
+                if (bareUrl === 'bareUrl/block:1') {
                     events.push('block1:upload:start');
                     await new Promise<void>((resolve) => {
                         block1Resolver = resolve;
@@ -486,7 +609,7 @@ describe('StreamUploader', () => {
                     events.push('block1:upload:end');
                     return mockUploadBlock(bareUrl, token, block, onProgress);
                 }
-                if (token === 'token/block:2') {
+                if (bareUrl === 'bareUrl/block:2') {
                     if (block2FirstAttempt) {
                         block2FirstAttempt = false;
                         events.push('block2:timeout');
@@ -511,16 +634,14 @@ describe('StreamUploader', () => {
             ]);
 
             // Also verify the warning messages were logged
-            expect(logger.warn).toHaveBeenCalledWith(
-                'block 2: Upload timeout, limiting upload capacity to 1 block',
-            );
+            expect(logger.warn).toHaveBeenCalledWith('block 2: Upload timeout, limiting upload capacity to 1 block');
             expect(logger.warn).toHaveBeenCalledWith('block 2: Upload timeout, retrying');
         });
 
         it('should handle expired token when uploading block', async () => {
             let count = 0;
             apiService.uploadBlock = jest.fn().mockImplementation(async function (bareUrl, token, block, onProgress) {
-                if (token === 'token/block:2' && count === 0) {
+                if (bareUrl === 'bareUrl/block:2' && count === 0) {
                     count++;
                     throw new APIHTTPError('Expired token', HTTPErrorCode.NOT_FOUND);
                 }

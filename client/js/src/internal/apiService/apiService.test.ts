@@ -5,6 +5,7 @@ import { VERSION } from '../../version';
 import { SDKEvents } from '../sdkEvents';
 import { DriveAPIService } from './apiService';
 import { ErrorCode, HTTPErrorCode } from './errorCodes';
+import { APIHTTPError, isServerTimeoutError } from './errors';
 
 jest.useFakeTimers();
 
@@ -226,6 +227,15 @@ describe('DriveAPIService', () => {
             await expect(result).rejects.toMatchObject({ name: 'APIHTTPError', statusCode: 502 });
             expect(httpClient.fetchJson).toHaveBeenCalledTimes(2);
         });
+
+        it.each([408, 499])('APIHTTPError on storage %s response with JSON body', async (status) => {
+            httpClient.fetchBlob = jest.fn(() =>
+                Promise.resolve(new Response(JSON.stringify({ Code: 42, Error: 'General error' }), { status })),
+            );
+            const error = await api.postBlockStream('test', 'token', new Blob()).catch((error: unknown) => error);
+            expect(error).toBeInstanceOf(APIHTTPError);
+            expect(isServerTimeoutError(error)).toBe(true);
+        });
     });
 
     describe('should retry', () => {
@@ -446,6 +456,43 @@ describe('DriveAPIService', () => {
             expect(httpClient.fetchJson).toHaveBeenCalledTimes(2);
             expectSDKEvents();
             expect(telemetry.recordMetric).not.toHaveBeenCalled();
+        });
+
+        it('on 504 response to API request', async () => {
+            httpClient.fetchJson = jest
+                .fn()
+                .mockResolvedValueOnce(new Response('', { status: 504, statusText: 'Gateway timeout' }))
+                .mockResolvedValueOnce(generateOkResponse());
+
+            const result = api.get('test');
+
+            await expect(result).resolves.toEqual({ Code: ErrorCode.OK });
+            expect(httpClient.fetchJson).toHaveBeenCalledTimes(2);
+        });
+        it('on 504 response to storage download request', async () => {
+            httpClient.fetchBlob = jest
+                .fn()
+                .mockResolvedValueOnce(new Response('', { status: 504, statusText: 'Gateway timeout' }))
+                .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])));
+
+            const stream = await api.getBlockStream('test', 'token');
+
+            expect(await Array.fromAsync(stream)).toEqual([new Uint8Array([1, 2, 3])]);
+            expect(httpClient.fetchBlob).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('should not retry', () => {
+        it('on 504 response to storage upload request', async () => {
+            httpClient.fetchBlob = jest
+                .fn()
+                .mockResolvedValueOnce(new Response('', { status: 504, statusText: 'Gateway timeout' }))
+                .mockResolvedValueOnce(new Response(''));
+
+            const result = api.postBlockStream('test', 'token', new Blob());
+
+            await expect(result).rejects.toThrow('Gateway timeout');
+            expect(httpClient.fetchBlob).toHaveBeenCalledTimes(1);
         });
     });
 
