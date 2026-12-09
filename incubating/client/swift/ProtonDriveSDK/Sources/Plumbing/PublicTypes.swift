@@ -806,11 +806,14 @@ public struct PhotoTimelineItem: Sendable {
     public let nodeUid: SDKNodeUid
     public let captureTime: Double
     public let activeRevisionUid: SDKRevisionUid
+    /// Tags of the photo, or nil when the service did not return them; tags this version does not know are left out
+    public let tags: [PhotoTag]?
 
-    public init(nodeUid: SDKNodeUid, captureTime: Double, activeRevisionUid: SDKRevisionUid) {
+    public init(nodeUid: SDKNodeUid, captureTime: Double, activeRevisionUid: SDKRevisionUid, tags: [PhotoTag]? = nil) {
         self.nodeUid = nodeUid
         self.captureTime = captureTime
         self.activeRevisionUid = activeRevisionUid
+        self.tags = tags
     }
 
     init?(item: Proton_Drive_Sdk_PhotosTimelineItem) {
@@ -820,6 +823,7 @@ public struct PhotoTimelineItem: Sendable {
         self.nodeUid = nodeUid
         self.captureTime = item.captureTime.timeIntervalSince1970
         self.activeRevisionUid = activeRevisionUid
+        self.tags = item.hasTags ? item.tags.tags.compactMap { PhotoTag(rawValue: $0.rawValue) } : nil
     }
 }
 

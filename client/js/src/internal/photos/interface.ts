@@ -49,7 +49,11 @@ export type EncryptedPhotoAttributes = Omit<PhotoAttributes, 'albums'> & {
 export type TimelineItem = {
     nodeUid: string;
     captureTime: Date;
-    tags: PhotoTag[];
+    /**
+     * Tags of the photo, or undefined when the service did not return them.
+     * Tags this version does not know are left out.
+     */
+    tags?: PhotoTag[];
 };
 
 export type AlbumItem = {

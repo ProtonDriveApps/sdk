@@ -216,12 +216,20 @@ internal static class InteropConversionExtensions
     {
         public PhotosTimelineItem ToInterop()
         {
-            return new PhotosTimelineItem
+            var itemProto = new PhotosTimelineItem
             {
                 NodeUid = item.Uid.ToString(),
                 CaptureTime = item.CaptureTime.ToUniversalTime().ToTimestamp(),
                 ActiveRevisionUid = item.ActiveRevisionUid.ToString(),
             };
+
+            if (item.Tags is { } tags)
+            {
+                itemProto.Tags = new PhotoTagList();
+                itemProto.Tags.Tags.AddRange(tags.Where(tag => System.Enum.IsDefined(tag)).Select(tag => (PhotoTag)(int)tag));
+            }
+
+            return itemProto;
         }
     }
 

@@ -1,6 +1,6 @@
 import { DriveCrypto } from '../../crypto';
 import { AbortError } from '../../errors';
-import { PhotoDuplicateMatch, PhotoDuplicateMatchType, PhotoDuplicateStatus } from '../../interface';
+import { PhotoDuplicateMatch, PhotoDuplicateMatchType, PhotoDuplicateStatus, PhotoTag } from '../../interface';
 import { getMockLogger } from '../../tests/logger';
 import { makeNodeUid } from '../uids';
 import { PhotosAPIService } from './apiService';
@@ -48,6 +48,21 @@ describe('PhotosTimeline', () => {
         };
 
         timeline = new PhotosTimeline(logger, apiService, driveCrypto, photoShares, nodesService);
+    });
+
+    describe('iterateTimeline', () => {
+        it('should carry the tags of timeline items', async () => {
+            const items = [{ nodeUid: 'volumeId~node1', captureTime: new Date(0), tags: [PhotoTag.Videos] }];
+            apiService.iterateTimeline = jest.fn().mockImplementation(async function* () {
+                yield* items;
+            });
+            const signal = new AbortController().signal;
+
+            const result = await Array.fromAsync(timeline.iterateTimeline(signal));
+
+            expect(result).toEqual(items);
+            expect(apiService.iterateTimeline).toHaveBeenCalledWith(volumeId, signal);
+        });
     });
 
     describe('findPhotoDuplicates', () => {

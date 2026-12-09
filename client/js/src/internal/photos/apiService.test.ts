@@ -1,3 +1,4 @@
+import { PhotoTag } from '../../interface';
 import { DriveAPIService } from '../apiService/apiService';
 import { APICodeError, InvalidRequirementsAPIError } from '../apiService/errors';
 import { PhotosAPIService } from './apiService';
@@ -447,6 +448,91 @@ describe('photosAPIService', () => {
             const sentBatchSizes = (apiMock.post as jest.Mock).mock.calls.map(([, body]) => body.NameHashes.length);
             expect(sentBatchSizes).toEqual([150, 1]);
             expect(result.map((item) => item.nameHashes.length)).toEqual([150, 1]);
+        });
+    });
+
+    describe('iterateTimeline', () => {
+        const timelinePhoto = (linkId: string, tags: number[]) => ({
+            LinkID: linkId,
+            CaptureTime: 1700000000,
+            Tags: tags,
+        });
+
+        beforeEach(() => {
+            apiMock.get = jest
+                .fn()
+                .mockResolvedValueOnce({
+                    Code: 1000,
+                    Photos: [timelinePhoto('link-1', [0]), timelinePhoto('link-2', [0, 2])],
+                })
+                .mockResolvedValueOnce({ Code: 1000, Photos: [timelinePhoto('link-3', [0])] })
+                .mockResolvedValueOnce({ Code: 1000, Photos: [] });
+        });
+
+        it('should leave the tags unknown when the service omits them', async () => {
+            apiMock.get = jest
+                .fn()
+                .mockResolvedValueOnce({ Code: 1000, Photos: [{ LinkID: 'link-1', CaptureTime: 1700000000 }] })
+                .mockResolvedValueOnce({ Code: 1000, Photos: [] });
+
+            const items = await Array.fromAsync(api.iterateTimeline('volumeId'));
+
+            expect(items).toHaveLength(1);
+            expect(items[0].tags).toBeUndefined();
+        });
+
+        it('should keep an empty tag list when the photo has no tags', async () => {
+            apiMock.get = jest
+                .fn()
+                .mockResolvedValueOnce({ Code: 1000, Photos: [timelinePhoto('link-1', [])] })
+                .mockResolvedValueOnce({ Code: 1000, Photos: [] });
+
+            const items = await Array.fromAsync(api.iterateTimeline('volumeId'));
+
+            expect(items.map((item) => item.tags)).toEqual([[]]);
+        });
+
+        it('should leave out tags this version does not know', async () => {
+            apiMock.get = jest
+                .fn()
+                .mockResolvedValueOnce({
+                    Code: 1000,
+                    Photos: [timelinePhoto('link-1', [0, 42, 2]), timelinePhoto('link-2', [42])],
+                })
+                .mockResolvedValueOnce({ Code: 1000, Photos: [] });
+
+            const items = await Array.fromAsync(api.iterateTimeline('volumeId'));
+
+            expect(items.map((item) => item.tags)).toEqual([[PhotoTag.Favorites, PhotoTag.Videos], []]);
+        });
+
+        it('should request every page after the last photo of the previous one', async () => {
+            const signal = new AbortController().signal;
+
+            const items = await Array.fromAsync(api.iterateTimeline('volumeId', signal));
+
+            expect(items.map((item) => item.nodeUid)).toEqual([
+                'volumeId~link-1',
+                'volumeId~link-2',
+                'volumeId~link-3',
+            ]);
+            expect(apiMock.get).toHaveBeenNthCalledWith(1, 'drive/volumes/volumeId/photos?', signal);
+            expect(apiMock.get).toHaveBeenNthCalledWith(
+                2,
+                'drive/volumes/volumeId/photos?PreviousPageLastLinkID=link-2',
+                signal,
+            );
+            expect(apiMock.get).toHaveBeenNthCalledWith(
+                3,
+                'drive/volumes/volumeId/photos?PreviousPageLastLinkID=link-3',
+                signal,
+            );
+        });
+
+        it('should carry known tags on every page', async () => {
+            const items = await Array.fromAsync(api.iterateTimeline('volumeId'));
+
+            expect(items.map((item) => item.tags)).toEqual([[0], [0, 2], [0]]);
         });
     });
 

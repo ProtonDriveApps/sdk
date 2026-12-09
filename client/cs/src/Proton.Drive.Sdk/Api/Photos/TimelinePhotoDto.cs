@@ -26,5 +26,5 @@ internal sealed class TimelinePhotoDto
 
     public required IReadOnlyList<RelatedPhotoDto> RelatedPhotos { get; init; } = [];
 
-    public required IReadOnlyList<PhotoTag> Tags { get; init; } = [];
+    public IReadOnlyList<PhotoTag>? Tags { get; init; }
 }

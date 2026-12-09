@@ -178,7 +178,7 @@ export class PhotosAPIService {
     ): AsyncGenerator<{
         nodeUid: string;
         captureTime: Date;
-        tags: number[];
+        tags?: PhotoTag[];
     }> {
         let anchor = '';
         while (true) {
@@ -191,7 +191,7 @@ export class PhotosAPIService {
                 yield {
                     nodeUid,
                     captureTime: new Date(photo.CaptureTime * 1000),
-                    tags: photo.Tags,
+                    tags: toKnownPhotoTags(photo.Tags),
                 };
             }
 
@@ -688,4 +688,8 @@ export class PhotosAPIService {
             );
         }
     }
+}
+
+function toKnownPhotoTags(tags: number[] | undefined): PhotoTag[] | undefined {
+    return tags?.filter((tag): tag is PhotoTag => Object.values(PhotoTag).includes(tag));
 }

@@ -136,7 +136,11 @@ internal static class PhotosNodeOperations
     {
         var photoUid = new NodeUid(volumeId, photo.Id);
 
-        return new PhotosTimelineItem(photoUid, photo.CaptureTime) { ActiveRevisionUid = new RevisionUid(photoUid, photo.ActiveRevisionId) };
+        return new PhotosTimelineItem(photoUid, photo.CaptureTime)
+        {
+            ActiveRevisionUid = new RevisionUid(photoUid, photo.ActiveRevisionId),
+            Tags = photo.Tags?.Where(tag => Enum.IsDefined(tag)).ToList(),
+        };
     }
 
     internal static AlbumItem ToAlbumItem(VolumeId volumeId, AlbumItemDto photo)
