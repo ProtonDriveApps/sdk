@@ -3,6 +3,9 @@ package me.proton.drive.sdk.internal
 import com.google.protobuf.Any
 import com.google.protobuf.Int32Value
 import com.google.protobuf.Int64Value
+import com.google.protobuf.StringValue
+import com.google.protobuf.bytesValue
+import com.google.protobuf.kotlin.toByteString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +49,7 @@ class ProtonDriveSdkNativeClient<E> internal constructor(
     val recordMetric: suspend (MetricEvent) -> Unit = { error("recordMetric not configured for $name") },
     val featureEnabled: suspend (String) -> Boolean = { error("featureEnabled not configured for $name") },
     val sha1Provider: suspend () -> ByteArray = { error("sha1Provider not configured for $name") },
+    val sha1ForIdProvider: suspend (String) -> ByteArray = { error("sha1ForIdProvider not configured for $name") },
     val logger: (Level, String) -> Unit = { _, _ -> },
     private val coroutineScopeProvider: CoroutineScopeProvider = { null },
 ) {
@@ -243,6 +247,22 @@ class ProtonDriveSdkNativeClient<E> internal constructor(
         }.onFailure { error ->
             logger(WARN, "Cannot get expected SHA1")
             logger(WARN, error.stackTraceToString())
+        }
+    }
+
+    @Suppress("unused") // Called by JNI
+    fun onSha1Request(
+        data: ByteBuffer,
+        sdkHandle: Long,
+    ) {
+        onRequest(
+            operation = "sha1ForIdProvider",
+            data = data,
+            sdkHandle = sdkHandle,
+            parser = StringValue::parseFrom,
+        ) { request ->
+            val sha1 = sha1ForIdProvider(request.value)
+            response { value = bytesValue { value = sha1.toByteString() }.asAny("google.protobuf.BytesValue") }
         }
     }
 
@@ -467,6 +487,9 @@ class ProtonDriveSdkNativeClient<E> internal constructor(
 
         @JvmStatic
         external fun getSha1Pointer(): Long
+
+        @JvmStatic
+        external fun getSha1RequestPointer(): Long
 
         @JvmStatic
         external fun getDisposePointer(): Long

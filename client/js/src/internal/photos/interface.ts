@@ -56,3 +56,18 @@ export type AlbumItem = {
     nodeUid: string;
     captureTime: Date;
 };
+
+/**
+ * Existing photo with the same name hash as a queried photo.
+ *
+ * `linkState` is the raw API value: 0 is a draft, 1 is active, 2 is
+ * trashed, and it is missing for a deleted photo. `clientUid` is set only
+ * for a draft.
+ */
+export type PhotoDuplicate = {
+    nameHash: string;
+    contentHash?: string;
+    nodeUid?: string;
+    linkState?: number;
+    clientUid?: string;
+};

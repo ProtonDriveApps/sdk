@@ -225,34 +225,59 @@ extension ProtonPhotosClient {
 // MARK: - Duplicates
 
 extension ProtonPhotosClient {
+    /// Looks up the duplicates of local photos in the timeline, in batches.
+    ///
+    /// `matchTypes` chooses which kinds of existing photos count as duplicates, and a photo of any other kind is
+    /// ignored. An unfinished upload is a `.timeline` match with `isUnfinishedUpload`. It is a duplicate by name alone
+    /// and has the `clientUid` of the client that started it. An active, trashed or deleted photo is a duplicate when
+    /// its content matches too.
+    ///
+    /// - Parameters:
+    ///   - queries: The photos to look up, each with a caller-defined `queryId` that is unique within the call.
+    ///   - matchTypes: The kinds of existing photos that count as duplicates. It cannot be empty.
+    ///   - sha1Provider: Gives the SHA-1 of a photo content. Called at most once per photo, only when an existing
+    ///     active, trashed or deleted photo with the same name remains to compare with.
+    ///   - cancellationToken: Identifies the operation, to cancel it with `cancelFindPhotoDuplicates`.
+    ///   - onResult: Receives one result per query as soon as it is known. A SHA-1 failure is reported
+    ///     in the result of that photo only.
     public func findPhotoDuplicates(
-        name: String,
-        sha1: Data,
-        cancellationToken: UUID
-    ) async throws -> [SDKNodeUid] {
+        queries: [PhotoDuplicateQuery],
+        matchTypes: Set<PhotoDuplicateMatchType>,
+        sha1Provider: @escaping PhotoDuplicateSha1Provider,
+        cancellationToken: UUID,
+        onResult: @escaping PhotoDuplicateResultCallback
+    ) async throws {
         let cancellationTokenSource = try await createCancellationTokenSource(.findPhotoDuplicates(cancellationToken), logger)
         defer {
             freeCancellationTokenSourceIfNeeded(identifier: .findPhotoDuplicates(cancellationToken))
         }
 
-        let state = FindDuplicatesState(sha1: sha1)
+        let state = FindDuplicatesState(sha1Provider: sha1Provider, onResult: onResult)
+        defer {
+            state.cancelPendingSha1Requests()
+        }
 
         let request = Proton_Drive_Sdk_DrivePhotosClientFindDuplicatesRequest.with {
             $0.clientHandle = Int64(clientHandle)
-            $0.name = name
-            $0.generateSha1Function = Int64(ObjectHandle(callback: cGenerateSha1CallbackForFindDuplicates))
+            $0.queries = queries.map { query in
+                Proton_Drive_Sdk_PhotoDuplicateQuery.with {
+                    $0.queryID = query.queryId
+                    $0.name = query.name
+                }
+            }
+            $0.matchTypes = matchTypes.map(\.sdkMatchType)
+            $0.generateSha1Action = Int64(ObjectHandle(callback: cGenerateSha1CallbackForFindDuplicates))
             $0.cancellationTokenSourceHandle = Int64(cancellationTokenSource.handle)
+            $0.yieldAction = Int64(ObjectHandle(callback: cPhotoDuplicateResultCallback))
         }
 
-        let uidStrings: [String] = try await SDKRequestHandler.send(
+        let _: Void = try await SDKRequestHandler.send(
             request,
             state: WeakReference(value: state),
             scope: .ownerManaged,
             owner: state,
             logger: logger
         )
-
-        return uidStrings.compactMap { SDKNodeUid(sdkCompatibleIdentifier: $0) }
     }
 
     public func cancelFindPhotoDuplicates(cancellationToken: UUID) async throws {

@@ -76,19 +76,7 @@ class JniPhotosUploader internal constructor() : JniBaseProtonDriveSdk() {
             }
         }
     )
-/*
-    suspend fun findDuplicates(
-        clientHandle: Long,
-        cancellationTokenSourceHandle: Long,
-    ): Long = executeOnce("findDuplicates", LongResponseCallback) {
-        drivePhotosClientFindDuplicates = drivePhotosClientFindDuplicatesRequest {
-            this.name = ""
-            this.clientHandle = clientHandle
-            this.cancellationTokenSourceHandle = cancellationTokenSourceHandle
-            this.generateSha1Function =
-        }
-    }
-*/
+
     fun free(handle: Long) {
         dispatchAndRelease("free") {
             drivePhotosClientUploaderFree =

@@ -2,7 +2,6 @@ package me.proton.drive.sdk.internal
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import me.proton.drive.sdk.Downloader
@@ -21,6 +20,9 @@ import me.proton.drive.sdk.entity.DriveEventId
 import me.proton.drive.sdk.entity.Node
 import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
+import me.proton.drive.sdk.entity.PhotoDuplicateMatchType
+import me.proton.drive.sdk.entity.PhotoDuplicateQuery
+import me.proton.drive.sdk.entity.PhotoDuplicateResult
 import me.proton.drive.sdk.entity.RecentlyAccessedReportItem
 import me.proton.drive.sdk.entity.RevisionThumbnail
 import me.proton.drive.sdk.entity.RevisionUid
@@ -47,6 +49,7 @@ import proton.drive.sdk.drivePhotosClientEnumerateSharedWithMeNodeUidsRequest
 import proton.drive.sdk.drivePhotosClientEnumerateThumbnailsRequest
 import proton.drive.sdk.drivePhotosClientEnumerateTimelineRequest
 import proton.drive.sdk.drivePhotosClientEnumerateTrashRequest
+import proton.drive.sdk.drivePhotosClientFindDuplicatesRequest
 import proton.drive.sdk.drivePhotosClientGetNodeRequest
 import proton.drive.sdk.drivePhotosClientLeaveSharedNodeRequest
 import proton.drive.sdk.drivePhotosClientRemovePhotosFromAlbumRequest
@@ -56,6 +59,7 @@ import proton.drive.sdk.drivePhotosClientSavePhotosToTimelineRequest
 import proton.drive.sdk.drivePhotosClientTrashNodesRequest
 import proton.drive.sdk.drivePhotosClientUpdateAlbumRequest
 import proton.drive.sdk.drivePhotosClientUpdatePhotosRequest
+import proton.drive.sdk.photoDuplicateQuery
 import proton.drive.sdk.recentlyAccessedReportItem
 
 internal class InteropProtonPhotosClient internal constructor(
@@ -513,20 +517,33 @@ internal class InteropProtonPhotosClient internal constructor(
         }
     }
 
-    override suspend fun findPhotoDuplicates(
-        name: String,
-        generateSha1: suspend () -> ByteArray,
-    ): List<NodeUid> = coroutineScope {
-        val scope = this
+    override fun findPhotoDuplicates(
+        queries: List<PhotoDuplicateQuery>,
+        matchTypes: Set<PhotoDuplicateMatchType>,
+        generateSha1: suspend (queryId: String) -> ByteArray,
+    ): Flow<PhotoDuplicateResult> = channelFlow {
+        log(INFO, "findPhotoDuplicates(${queries.size} photos)")
         cancellationCoroutineScope { source ->
-            log(INFO, "findPhotoDuplicates")
             bridge.findPhotoDuplicates(
-                name = name,
-                clientHandle = handle,
-                cancellationTokenSourceHandle = source.handle,
+                coroutineScope = this@channelFlow,
+                request = drivePhotosClientFindDuplicatesRequest {
+                    this.queries += queries.map { query ->
+                        photoDuplicateQuery {
+                            queryId = query.queryId
+                            name = query.name
+                        }
+                    }
+                    this.matchTypes += matchTypes.map { it.toProto() }
+                    clientHandle = handle
+                    cancellationTokenSourceHandle = source.handle
+                    generateSha1Action = ProtonDriveSdkNativeClient.getSha1RequestPointer()
+                    yieldAction = ProtonDriveSdkNativeClient.getYieldPointer()
+                },
                 sha1Provider = generateSha1,
-                coroutineScopeProvider = { scope },
-            ).map { NodeUid(it) }
+                yield = { result ->
+                    send(result.toEntity())
+                },
+            )
         }
     }
 

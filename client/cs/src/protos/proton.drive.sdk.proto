@@ -1233,12 +1233,67 @@ enum PhotoTag {
     PHOTO_TAG_RAW = 9;
 }
 
-// The response message must be of type google.protobuf.ListValue containing node UIDs of duplicate photos.
+message PhotoDuplicateQuery {
+    string query_id = 1; // Caller-defined, unique within a request; echoed in the result and in the SHA-1 request
+    string name = 2; // Plain file name of the local photo
+}
+
+// The kinds of existing photos that count as duplicates; the caller chooses them for each lookup.
+enum PhotoDuplicateMatchType {
+    PHOTO_DUPLICATE_MATCH_TYPE_UNSPECIFIED = 0; // Invalid value
+    PHOTO_DUPLICATE_MATCH_TYPE_TIMELINE = 1; // Active photos, matched on name and content, and unfinished uploads, matched on name only
+    PHOTO_DUPLICATE_MATCH_TYPE_REMOVED = 2; // Trashed and deleted photos, matched on name and content
+}
+
+// An active photo with the same name and content, or an unfinished upload with the same name.
+message PhotoDuplicateTimelineMatch {
+    string node_uid = 1;
+    bool is_unfinished_upload = 2;
+    string client_uid = 3; // Set only for an unfinished upload, when the client that started it set a client UID
+}
+
+// A trashed or deleted photo with the same name and content.
+message PhotoDuplicateRemovedMatch {
+    string node_uid = 1; // Not set when the photo is deleted
+}
+
+message PhotoDuplicateMatch {
+    oneof match {
+        PhotoDuplicateTimelineMatch timeline = 1;
+        PhotoDuplicateRemovedMatch removed = 2;
+    }
+}
+
+enum PhotoDuplicateStatus {
+    PHOTO_DUPLICATE_STATUS_UNSPECIFIED = 0; // Invalid value
+    PHOTO_DUPLICATE_STATUS_DUPLICATE = 1;
+    PHOTO_DUPLICATE_STATUS_NOT_DUPLICATE = 2;
+    PHOTO_DUPLICATE_STATUS_ERROR = 3;
+}
+
+message PhotoDuplicateResult {
+    string query_id = 1;
+    repeated PhotoDuplicateMatch matches = 2; // Set only when status is DUPLICATE; every match is a duplicate
+    Error error = 3; // Set only when status is ERROR, when the lookup failed for this query
+    PhotoDuplicateStatus status = 4;
+}
+
+// The response must not have a value, yield_action will be called with a PhotoDuplicateResult for each query.
 message DrivePhotosClientFindDuplicatesRequest {
     int64 client_handle = 1;
-    string name = 2;
-    int64 generate_sha1_function = 3; // C signature: void generate_sha1(intptr_t bindings_handle, ByteArray output_buffer); writes SHA-1 digest bytes into output_buffer (20 bytes).
+    repeated PhotoDuplicateQuery queries = 2;
+    repeated PhotoDuplicateMatchType match_types = 6; // Required: at least one, none UNSPECIFIED
+
+    // Pointer to C function called at most once per query, only when the SHA-1 of the photo content is needed:
+    // void generate_sha1(intptr_t bindings_handle, ByteArray request, intptr_t sdk_handle)
+    //   bindings_handle: handle for the bindings
+    //   request: Protobuf message of type google.protobuf.StringValue carrying the PhotoDuplicateQuery.query_id
+    //   sdk_handle: handle for the SDK, to respond exactly once with a google.protobuf.BytesValue carrying
+    //               the 20-byte SHA-1 digest of the photo content, or with an error
+    int64 generate_sha1_action = 3;
+
     int64 cancellation_token_source_handle = 4;
+    int64 yield_action = 5; // See array_action in C header file for signature
 }
 
 // The response value must be an Int64Value carrying a handle to an instance of UploadController.

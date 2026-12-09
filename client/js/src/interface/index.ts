@@ -62,8 +62,16 @@ export type {
     RevisionOrUid,
 } from './nodes';
 export { MemberRole, NodeType, RevisionState } from './nodes';
-export type { AlbumAttributes, MaybeMissingPhotoNode, PhotoAttributes, PhotoNode } from './photos';
-export { PhotoTag } from './photos';
+export type {
+    AlbumAttributes,
+    MaybeMissingPhotoNode,
+    PhotoAttributes,
+    PhotoDuplicateMatch,
+    PhotoDuplicateQuery,
+    PhotoDuplicateResult,
+    PhotoNode,
+} from './photos';
+export { PhotoDuplicateMatchType, PhotoDuplicateStatus, PhotoTag } from './photos';
 export type { Result } from './result';
 export { resultError, resultOk } from './result';
 export type {

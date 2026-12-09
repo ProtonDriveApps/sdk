@@ -6,7 +6,7 @@ import { batch } from '../batch';
 import { EncryptedRootShare, EncryptedShareCrypto, ShareType } from '../shares/interface';
 import { makeNodeUid, splitNodeUid } from '../uids';
 import { AlbumContainsPhotosNotInTimelineError, MissingRelatedPhotosError } from './errors';
-import { AlbumItem } from './interface';
+import { AlbumItem, PhotoDuplicate } from './interface';
 import { TransferEncryptedPhotoPayload } from './photosTransferPayloadBuilder';
 
 type GetPhotoShareResponse =
@@ -99,6 +99,9 @@ const ALBUM_CONTAINS_PHOTOS_NOT_IN_TIMELINE_ERROR_CODE = 200302;
 
 // This is the maximum number of recently accessed items the API accepts in one call.
 const API_RECENTLY_ACCESSED_BATCH_SIZE = 50;
+
+// This is the maximum number of name hashes the API accepts in one duplicates call.
+const API_PHOTO_DUPLICATES_BATCH_SIZE = 150;
 
 /**
  * Provides API communication for fetching and manipulating photos and albums
@@ -253,42 +256,43 @@ export class PhotosAPIService {
         }
     }
 
-    async checkPhotoDuplicates(
+    /**
+     * Yields the photos found for each batch of name hashes, together with
+     * the name hashes of that batch, as soon as the batch is checked.
+     *
+     * Photos are returned whatever their state: draft, active, trashed or
+     * deleted (no link state).
+     */
+    async *iteratePhotoDuplicates(
         volumeId: string,
         nameHashes: string[],
         signal?: AbortSignal,
-    ): Promise<
-        {
-            nameHash: string;
-            contentHash: string;
-            nodeUid: string;
-            clientUid?: string;
-        }[]
-    > {
-        const response = await this.apiService.post<PostPhotoDuplicateRequest, PostPhotoDuplicateResponse>(
-            `drive/volumes/${volumeId}/photos/duplicates`,
-            {
-                NameHashes: nameHashes,
-            },
-            signal,
-        );
+    ): AsyncGenerator<{ nameHashes: string[]; duplicates: PhotoDuplicate[] }> {
+        for (const nameHashesBatch of batch(nameHashes, API_PHOTO_DUPLICATES_BATCH_SIZE)) {
+            const response = await this.apiService.post<PostPhotoDuplicateRequest, PostPhotoDuplicateResponse>(
+                `drive/volumes/${volumeId}/photos/duplicates`,
+                {
+                    NameHashes: nameHashesBatch,
+                },
+                signal,
+            );
 
-        return response.DuplicateHashes.map((duplicate) => {
-            if (
-                !duplicate.Hash ||
-                !duplicate.ContentHash ||
-                !duplicate.LinkID ||
-                duplicate.LinkState !== 1 /* Active */
-            ) {
-                return undefined;
+            const duplicates: PhotoDuplicate[] = [];
+            for (const duplicate of response.DuplicateHashes) {
+                if (!duplicate.Hash) {
+                    continue;
+                }
+                duplicates.push({
+                    nameHash: duplicate.Hash,
+                    contentHash: duplicate.ContentHash || undefined,
+                    nodeUid: duplicate.LinkID ? makeNodeUid(volumeId, duplicate.LinkID) : undefined,
+                    linkState: duplicate.LinkState ?? undefined,
+                    clientUid: duplicate.ClientUID || undefined,
+                });
             }
-            return {
-                nameHash: duplicate.Hash,
-                contentHash: duplicate.ContentHash,
-                nodeUid: makeNodeUid(volumeId, duplicate.LinkID),
-                clientUid: duplicate.ClientUID || undefined,
-            };
-        }).filter((duplicate) => duplicate !== undefined);
+
+            yield { nameHashes: nameHashesBatch, duplicates };
+        }
     }
 
     async createAlbum(

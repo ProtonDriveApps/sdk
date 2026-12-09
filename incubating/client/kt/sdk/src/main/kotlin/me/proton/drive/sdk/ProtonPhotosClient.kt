@@ -7,6 +7,9 @@ import me.proton.drive.sdk.entity.DriveEvent
 import me.proton.drive.sdk.entity.DriveEventId
 import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
+import me.proton.drive.sdk.entity.PhotoDuplicateMatchType
+import me.proton.drive.sdk.entity.PhotoDuplicateQuery
+import me.proton.drive.sdk.entity.PhotoDuplicateResult
 import me.proton.drive.sdk.entity.PhotoTagsUpdate
 import me.proton.drive.sdk.entity.PhotosDownloaderRequest
 import me.proton.drive.sdk.entity.PhotosTimelineItem
@@ -21,7 +24,11 @@ interface ProtonPhotosClient : ProtonSdkClient {
     fun enumerateSharedWithMeNodeUids(): Flow<NodeUid>
     suspend fun downloader(request: PhotosDownloaderRequest): Downloader
     suspend fun uploader(request: PhotosUploaderRequest): Uploader
-    suspend fun findPhotoDuplicates(name: String, generateSha1: suspend () -> ByteArray): List<NodeUid>
+    fun findPhotoDuplicates(
+        queries: List<PhotoDuplicateQuery>,
+        matchTypes: Set<PhotoDuplicateMatchType>,
+        generateSha1: suspend (queryId: String) -> ByteArray,
+    ): Flow<PhotoDuplicateResult>
     fun updatePhotos(updates: List<PhotoTagsUpdate>): Flow<NodeResultPair>
     fun savePhotosToTimeline(photoUids: List<NodeUid>): Flow<NodeResultPair>
     fun addPhotosToAlbum(albumUid: NodeUid, photoUids: List<NodeUid>): Flow<NodeResultPair>

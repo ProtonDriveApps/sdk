@@ -386,6 +386,70 @@ describe('photosAPIService', () => {
         });
     });
 
+    describe('iteratePhotoDuplicates', () => {
+        it('should return photos of any state and skip the ones without name hash', async () => {
+            apiMock.post = jest.fn().mockResolvedValue({
+                Code: 1000,
+                DuplicateHashes: [
+                    { Hash: 'nameHash', ContentHash: 'contentHash', LinkID: 'active', LinkState: 1, ClientUID: null },
+                    { Hash: 'nameHash', ContentHash: 'contentHash', LinkID: 'trashed', LinkState: 2, ClientUID: null },
+                    { Hash: 'nameHash', ContentHash: null, LinkID: 'draft', LinkState: 0, ClientUID: 'client' },
+                    { Hash: 'nameHash', ContentHash: 'contentHash', LinkID: null, LinkState: null, ClientUID: null },
+                    { Hash: null, ContentHash: 'contentHash', LinkID: 'no-hash', LinkState: 1, ClientUID: null },
+                ],
+            });
+
+            const result = await Array.fromAsync(api.iteratePhotoDuplicates('volumeId1', ['nameHash']));
+
+            expect(result).toEqual([
+                {
+                    nameHashes: ['nameHash'],
+                    duplicates: [
+                        {
+                            nameHash: 'nameHash',
+                            contentHash: 'contentHash',
+                            nodeUid: 'volumeId1~active',
+                            linkState: 1,
+                            clientUid: undefined,
+                        },
+                        {
+                            nameHash: 'nameHash',
+                            contentHash: 'contentHash',
+                            nodeUid: 'volumeId1~trashed',
+                            linkState: 2,
+                            clientUid: undefined,
+                        },
+                        {
+                            nameHash: 'nameHash',
+                            contentHash: undefined,
+                            nodeUid: 'volumeId1~draft',
+                            linkState: 0,
+                            clientUid: 'client',
+                        },
+                        {
+                            nameHash: 'nameHash',
+                            contentHash: 'contentHash',
+                            nodeUid: undefined,
+                            linkState: undefined,
+                            clientUid: undefined,
+                        },
+                    ],
+                },
+            ]);
+        });
+
+        it('should split name hashes into requests of at most 150', async () => {
+            apiMock.post = jest.fn().mockResolvedValue({ Code: 1000, DuplicateHashes: [] });
+            const nameHashes = Array.from({ length: 151 }, (_, i) => `nameHash${i}`);
+
+            const result = await Array.fromAsync(api.iteratePhotoDuplicates('volumeId1', nameHashes));
+
+            const sentBatchSizes = (apiMock.post as jest.Mock).mock.calls.map(([, body]) => body.NameHashes.length);
+            expect(sentBatchSizes).toEqual([150, 1]);
+            expect(result.map((item) => item.nameHashes.length)).toEqual([150, 1]);
+        });
+    });
+
     describe('reportRecentlyAccessed', () => {
         describe('batching', () => {
             const makeItems = (count: number) =>

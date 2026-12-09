@@ -12,6 +12,10 @@ import {
     NodeResult,
     NodeType,
     NonProtonInvitationOrUid,
+    PhotoDuplicateMatchType,
+    PhotoDuplicateQuery,
+    PhotoDuplicateResult,
+    PhotoDuplicateStatus,
     PhotoNode,
     PhotoTag,
     ProtonDriveClientContructorParameters,
@@ -617,6 +621,8 @@ export class ProtonDrivePhotosClient {
      * Only the same name is not considered as duplicate photo because
      * it is expected that there are photos with the same name (e.g.,
      * date as a name from multiple cameras, or rolling number).
+     * Only active photos count: trashed, deleted and unfinished photos
+     * are not duplicates.
      *
      * The function accepts a callback to generate the SHA1 and it is
      * called only when there is any matching node name hash to avoid
@@ -626,40 +632,83 @@ export class ProtonDrivePhotosClient {
      * @param generateSha1 - A callback to generate the hex string representation of the SHA1 of the photo content.
      * @param signal - An optional abort signal to cancel the operation.
      * @returns True if the photo already exists in the timeline, false otherwise.
-     * @deprecated Use `findPhotoDuplicates` instead to get the node UIDs of duplicate photos.
+     * @deprecated Use `findPhotoDuplicates` with `PhotoDuplicateMatchType.Timeline` instead to look up many photos at once,
+     * and ignore the matches with `isUnfinishedUpload` to keep the same behavior.
      */
     async isDuplicatePhoto(name: string, generateSha1: () => Promise<string>, signal?: AbortSignal): Promise<boolean> {
         this.logger.info(`Checking if photo is a duplicate`);
-        return this.photos.timeline
-            .findPhotoDuplicates(name, generateSha1, signal)
-            .then((nodeUids) => nodeUids.length !== 0);
+        const results = this.photos.timeline.findPhotoDuplicates(
+            [{ queryId: name, name }],
+            [PhotoDuplicateMatchType.Timeline],
+            generateSha1,
+            signal,
+        );
+        for await (const result of results) {
+            if (result.status === PhotoDuplicateStatus.Error) {
+                throw result.error;
+            }
+            return (
+                result.status === PhotoDuplicateStatus.Duplicate &&
+                result.matches.some(
+                    (match) => match.type === PhotoDuplicateMatchType.Timeline && !match.isUnfinishedUpload,
+                )
+            );
+        }
+        return false;
     }
 
     /**
      * Find duplicate photos by name and content.
      *
-     * For given photo name, find existing photos with the same name
-     * in the timeline and check if the photo content is also the same.
+     * For each queried photo name, find existing photos with the same name
+     * and check if the photo content is also the same.
      * Only the same name is not considered as duplicate photo because
      * it is expected that there are photos with the same name (e.g.,
      * date as a name from multiple cameras, or rolling number).
      *
-     * The function accepts a callback to generate the SHA1 and it is
-     * called only when there is any matching node name hash to avoid
-     * computation for every node if its not necessary.
+     * The caller chooses which kinds of existing photos count as duplicates
+     * with `matchTypes`. A photo of any other kind is ignored. At least one
+     * match type is required.
      *
-     * @param name - The name of the photo to check for duplicates.
-     * @param generateSha1 - A callback to generate the hex string representation of the SHA1 of the photo content.
+     * - `PhotoDuplicateMatchType.Timeline`: active photos, matched by name and
+     *   content, and unfinished uploads (their upload is still in progress, or
+     *   it failed and was left behind), matched by name only. The match of an
+     *   unfinished upload has `isUnfinishedUpload` and the `clientUid` of the
+     *   client that started it, so the caller can know whether it is its own
+     *   upload and decide what to do.
+     * - `PhotoDuplicateMatchType.Removed`: trashed and deleted photos. Match by name and content.
+     *
+     * A web upload uses `[Timeline]`, as the user can upload a trashed or
+     * deleted photo again. A background sync uses `[Timeline, Removed]`, as it
+     * must not upload again what the user trashed or deleted.
+     *
+     * The names are looked up in batches, and the operation can be
+     * cancelled with the abort signal.
+     *
+     * The function accepts a callback to generate the SHA1 of a queried
+     * photo and it is called with the query ID only when an existing
+     * active, trashed or deleted photo with the same name remains to compare
+     * with, to avoid computation for every photo if its not necessary.
+     *
+     * One result is yielded per query as soon as it is known, not in the
+     * order of the queries. If the SHA1 callback fails, the error is
+     * yielded for that query only.
+     *
+     * @param queries - The photos to check for duplicates, each with a caller-defined query ID and its name.
+     * @param matchTypes - The kinds of existing photos that count as duplicates. It cannot be empty.
+     * @param generateSha1 - A callback to generate the hex string representation of the SHA1 of the content of the photo with the given query ID.
      * @param signal - An optional abort signal to cancel the operation.
-     * @returns An array of node UIDs of duplicate photos. Empty array if no duplicates found.
+     * @returns An async generator of the result of each query, with its status and, for a duplicate, its matches.
+     * @throws Error - When `matchTypes` is empty.
      */
-    async findPhotoDuplicates(
-        name: string,
-        generateSha1: () => Promise<string>,
+    async *findPhotoDuplicates(
+        queries: PhotoDuplicateQuery[],
+        matchTypes: PhotoDuplicateMatchType[],
+        generateSha1: (queryId: string) => Promise<string>,
         signal?: AbortSignal,
-    ): Promise<string[]> {
-        this.logger.info(`Checking if photo have duplicates`);
-        return this.photos.timeline.findPhotoDuplicates(name, generateSha1, signal);
+    ): AsyncGenerator<PhotoDuplicateResult> {
+        this.logger.info(`Checking if ${queries.length} photo(s) have duplicates`);
+        yield* this.photos.timeline.findPhotoDuplicates(queries, matchTypes, generateSha1, signal);
     }
 
     /**

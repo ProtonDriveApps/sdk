@@ -93,12 +93,26 @@ public sealed class ProtonPhotosClient
         return await GetFileUploaderAsync(requestTimestamp, draftProvider, photosRoot.Uid, size, metadata, cancellationToken).ConfigureAwait(false);
     }
 
-    public ValueTask<IReadOnlyList<string>> FindDuplicatesAsync(
-        string name,
-        Func<CancellationToken, ValueTask<ReadOnlyMemory<byte>>> computeContentSha1,
+    /// <summary>
+    /// Looks up the duplicates of local photos in the timeline, in batches, streaming one result per query as soon as it is known.
+    /// <paramref name="matchTypes"/> chooses which kinds of existing photos count as duplicates. A photo of any other kind is ignored.
+    /// <paramref name="computeContentSha1"/> receives the <see cref="PhotoDuplicateQuery.QueryId"/> and is called only for
+    /// photos whose content has to be compared, that is, when an active, trashed or deleted photo with the same name exists and
+    /// its type is in <paramref name="matchTypes"/>. An unfinished upload matches on its name alone.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="matchTypes"/> is empty.</exception>
+    public IAsyncEnumerable<PhotoDuplicateResult> FindDuplicatesAsync(
+        IReadOnlyList<PhotoDuplicateQuery> queries,
+        IReadOnlySet<PhotoDuplicateMatchType> matchTypes,
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<byte>>> computeContentSha1,
         CancellationToken cancellationToken)
     {
-        return PhotoOperations.FindDuplicatesAsync(DriveClient, name, computeContentSha1, cancellationToken);
+        if (matchTypes.Count == 0)
+        {
+            throw new ArgumentException("At least one match type is required.", nameof(matchTypes));
+        }
+
+        return PhotoOperations.FindDuplicatesAsync(DriveClient, queries, matchTypes, computeContentSha1, cancellationToken);
     }
 
     public ValueTask<Node?> GetNodeAsync(NodeUid nodeUid, CancellationToken cancellationToken)

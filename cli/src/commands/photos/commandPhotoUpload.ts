@@ -2,6 +2,8 @@ import {
     Logger,
     NodeEntity,
     NodeType,
+    PhotoDuplicateMatchType,
+    PhotoDuplicateStatus,
     ValidationError,
 } from '@protontech/drive-sdk';
 import { generateAdditionalPhotoNodeMetadata } from '@protontech/drive-sdk/additionalNodeMetadata';
@@ -28,6 +30,7 @@ type PhotosUploadContext = {
     volumeRootFolder: NodeEntity;
     json: boolean;
     skipThumbnails: boolean;
+    duplicateMatchTypes: PhotoDuplicateMatchType[];
     progress?: TransferProgressInterface;
     uploadQueue: UploadQueue;
     conflictResolver: TransferConflictResolver;
@@ -50,6 +53,22 @@ export class CommandPhotoUpload implements Command {
             allowedValues: getConflictChoicesHelp(PHOTO_FILE_CONFLICT_STRATEGIES),
             help: 'Conflict strategy applied to duplicate photos.',
         },
+        'match-types': {
+            type: 'string',
+            short: 'm',
+            default: PhotoDuplicateMatchType.Timeline,
+            allowedValues: [
+                {
+                    value: PhotoDuplicateMatchType.Timeline,
+                    help: 'Active photos, matched by name and content. Unfinished uploads are ignored.',
+                },
+                {
+                    value: PhotoDuplicateMatchType.Removed,
+                    help: 'Trashed and deleted photos, matched by name and content.',
+                },
+            ],
+            help: 'Comma-separated kinds of existing photos that count as duplicates.',
+        },
     };
 
     async action({
@@ -58,7 +77,7 @@ export class CommandPhotoUpload implements Command {
         photosSdk,
         metrics,
         args: localSources,
-        options: { json, 'conflict-strategy': conflictStrategy },
+        options: { json, 'conflict-strategy': conflictStrategy, 'match-types': matchTypesOption },
     }: ActionArgs) {
         if (localSources.length === 0) {
             throw new ValidationError('At least one local source path is required');
@@ -67,6 +86,8 @@ export class CommandPhotoUpload implements Command {
         if (localSources.some((p) => !p.trim())) {
             throw new ValidationError('Local source paths must not be empty');
         }
+
+        const duplicateMatchTypes = parseMatchTypes(matchTypesOption);
 
         const volumeRootFolder = await photosSdk.getMyPhotosRootFolder();
 
@@ -103,6 +124,7 @@ export class CommandPhotoUpload implements Command {
             json,
             // Do not allow skipping thumbnails for photo timeline as the product is not usable without them.
             skipThumbnails: false,
+            duplicateMatchTypes,
             progress,
             uploadQueue,
             conflictResolver,
@@ -135,10 +157,23 @@ export class CommandPhotoUpload implements Command {
         let name = item.baseName;
 
         while (true) {
-            const duplicateNodeUids = await ctx.photosSdk.findPhotoDuplicates(name, () =>
-                Promise.resolve(metadata.expectedSha1),
+            let isDuplicate = false;
+            const results = ctx.photosSdk.findPhotoDuplicates(
+                [{ queryId: name, name }],
+                ctx.duplicateMatchTypes,
+                () => Promise.resolve(metadata.expectedSha1),
             );
-            if (duplicateNodeUids.length > 0) {
+            for await (const result of results) {
+                if (result.status === PhotoDuplicateStatus.Error) {
+                    throw result.error;
+                }
+                isDuplicate =
+                    result.status === PhotoDuplicateStatus.Duplicate &&
+                    result.matches.some(
+                        (match) => !(match.type === PhotoDuplicateMatchType.Timeline && match.isUnfinishedUpload),
+                    );
+            }
+            if (isDuplicate) {
                 const choice = await ctx.conflictResolver.resolve(item.baseName, ConflictTargetKind.File);
                 switch (choice) {
                     case ConflictChoice.Skip:
@@ -169,6 +204,25 @@ export class CommandPhotoUpload implements Command {
             }
         }
     }
+}
+
+function parseMatchTypes(value: string): PhotoDuplicateMatchType[] {
+    const allowedValues: string[] = Object.values(PhotoDuplicateMatchType);
+    const parts = value
+        .split(',')
+        .map((part) => part.trim().toLowerCase())
+        .filter(Boolean);
+    for (const part of parts) {
+        if (!allowedValues.includes(part)) {
+            throw new ValidationError(
+                `Invalid match type "${part}". Use a comma-separated list of: ${allowedValues.join(', ')}`,
+            );
+        }
+    }
+    if (parts.length === 0) {
+        throw new ValidationError('At least one match type is required');
+    }
+    return parts as PhotoDuplicateMatchType[];
 }
 
 function isPhotoMediaType(mediaType: string): boolean {

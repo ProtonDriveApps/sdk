@@ -107,6 +107,7 @@ abstract class JniBaseProtonDriveSdk : JniBase() {
         yield: suspend (E) -> Unit,
         parser: (ByteBuffer) -> E,
         coroutineScopeProvider: CoroutineScopeProvider,
+        sha1ForIdProvider: suspend (String) -> ByteArray = { error("sha1ForIdProvider not configured for $name") },
         block: RequestKt.Dsl.() -> Unit,
     ): T = suspendCancellableCoroutine { continuation ->
         // Create the callback here to capture the call stack trace
@@ -124,6 +125,7 @@ abstract class JniBaseProtonDriveSdk : JniBase() {
                     responseCallback(buffer)
                 },
                 yieldHandler = YieldHandler.create(yield, parser),
+                sha1ForIdProvider = sha1ForIdProvider,
                 logger = internalLogger,
                 coroutineScopeProvider = coroutineScopeProvider,
             )

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
@@ -523,22 +524,60 @@ internal static class InteropProtonPhotosClient
         return new Int64Value { Value = uploader is null ? 0 : Interop.AllocHandle(uploader) };
     }
 
-    public static async ValueTask<IMessage> HandleFindDuplicatesAsync(DrivePhotosClientFindDuplicatesRequest request, nint bindingsHandle)
+    public static async ValueTask<IMessage?> HandleFindDuplicatesAsync(DrivePhotosClientFindDuplicatesRequest request, nint bindingsHandle)
     {
+        var yieldAction = new InteropAction<nint, InteropArray<byte>>(request.YieldAction);
+        var generateSha1Action = new InteropAction<nint, InteropArray<byte>, nint>(request.GenerateSha1Action);
         var cancellationToken = Interop.GetCancellationToken(request.CancellationTokenSourceHandle);
 
         var client = Interop.GetFromHandle<ProtonPhotosClient>(request.ClientHandle);
 
-        var sha1Provider = InteropFileUploader.CreateSha1Provider(bindingsHandle, request.GenerateSha1Function);
+        var queries = request.Queries.Select(query => new Nodes.PhotoDuplicateQuery(query.QueryId, query.Name)).ToList();
 
-        var duplicates = await client.FindDuplicatesAsync(
-            request.Name,
-            _ => ValueTask.FromResult(sha1Provider()),
-            cancellationToken).ConfigureAwait(false);
+        var matchTypes = request.MatchTypes.Select(ToMatchType).ToHashSet();
 
-        var result = new ListValue();
-        result.Values.AddRange(duplicates.Select(Value.ForString));
+        var results = client.FindDuplicatesAsync(
+            queries,
+            matchTypes,
+            (queryId, token) => GenerateSha1Async(generateSha1Action, bindingsHandle, queryId, token),
+            cancellationToken);
 
-        return result;
+        await foreach (var result in results.ConfigureAwait(false))
+        {
+            yieldAction.InvokeWithMessage(bindingsHandle, result.ToInterop());
+        }
+
+        return null;
+    }
+
+    private static Nodes.PhotoDuplicateMatchType ToMatchType(PhotoDuplicateMatchType matchType)
+    {
+        return matchType switch
+        {
+            PhotoDuplicateMatchType.Timeline => Nodes.PhotoDuplicateMatchType.Timeline,
+            PhotoDuplicateMatchType.Removed => Nodes.PhotoDuplicateMatchType.Removed,
+            _ => throw new ArgumentOutOfRangeException(nameof(matchType), matchType, "Unknown photo duplicate match type."),
+        };
+    }
+
+    private static async ValueTask<ReadOnlyMemory<byte>> GenerateSha1Async(
+        InteropAction<nint, InteropArray<byte>, nint> generateSha1Action,
+        nint bindingsHandle,
+        string queryId,
+        CancellationToken cancellationToken)
+    {
+        // The bindings may keep computing after a cancellation, so stop waiting for them instead of holding up the operation.
+        var response = await generateSha1Action
+            .SendRequestAsync<BytesValue>(bindingsHandle, new StringValue { Value = queryId })
+            .AsTask()
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (response.Value.Length != SHA1.HashSizeInBytes)
+        {
+            throw new InvalidOperationException($"Expected a {SHA1.HashSizeInBytes}-byte SHA-1 digest, got {response.Value.Length} bytes");
+        }
+
+        return response.Value.Memory;
     }
 }

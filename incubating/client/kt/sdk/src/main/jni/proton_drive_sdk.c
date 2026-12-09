@@ -128,6 +128,14 @@ void onSha1(
     pushDataToVoidMethod(bindings_handle, output, "onSha1");
 }
 
+void onSha1Request(
+        intptr_t bindings_handle,
+        ByteArray value,
+        intptr_t sdk_handle
+) {
+    pushDataAndLongToVoidMethod(bindings_handle, value, sdk_handle, "onSha1Request");
+}
+
 void onDispose(
         intptr_t bindings_handle
 ) {
@@ -216,6 +224,13 @@ jlong Java_me_proton_drive_sdk_internal_ProtonDriveSdkNativeClient_getSha1Pointe
         jclass clazz
 ) {
     return (jlong) (intptr_t) &onSha1;
+}
+
+jlong Java_me_proton_drive_sdk_internal_ProtonDriveSdkNativeClient_getSha1RequestPointer(
+        JNIEnv *env,
+        jclass clazz
+) {
+    return (jlong) (intptr_t) &onSha1Request;
 }
 
 jlong Java_me_proton_drive_sdk_internal_ProtonDriveSdkNativeClient_getDisposePointer(

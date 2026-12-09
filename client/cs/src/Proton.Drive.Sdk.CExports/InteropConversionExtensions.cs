@@ -360,6 +360,63 @@ internal static class InteropConversionExtensions
         }
     }
 
+    extension(Nodes.PhotoDuplicateResult result)
+    {
+        public PhotoDuplicateResult ToInterop()
+        {
+            var interopResult = new PhotoDuplicateResult
+            {
+                QueryId = result.QueryId,
+                Status = (PhotoDuplicateStatus)(int)result.Status,
+            };
+
+            interopResult.Matches.AddRange(result.Matches.Select(match => match.ToInterop()));
+
+            if (result.Error is { } exception)
+            {
+                interopResult.Error = exception.ToProtoError(InteropDriveErrorConverter.SetDomainAndCodes);
+            }
+
+            return interopResult;
+        }
+    }
+
+    extension(Nodes.PhotoDuplicateMatch match)
+    {
+        public PhotoDuplicateMatch ToInterop()
+        {
+            switch (match)
+            {
+                case Nodes.PhotoDuplicateMatch.Timeline timeline:
+                    var timelineMatch = new PhotoDuplicateTimelineMatch
+                    {
+                        NodeUid = timeline.NodeUid.ToString(),
+                        IsUnfinishedUpload = timeline.IsUnfinishedUpload,
+                    };
+
+                    if (timeline.ClientUid is { } clientUid)
+                    {
+                        timelineMatch.ClientUid = clientUid;
+                    }
+
+                    return new PhotoDuplicateMatch { Timeline = timelineMatch };
+
+                case Nodes.PhotoDuplicateMatch.Removed removed:
+                    var removedMatch = new PhotoDuplicateRemovedMatch();
+
+                    if (removed.NodeUid is { } removedNodeUid)
+                    {
+                        removedMatch.NodeUid = removedNodeUid.ToString();
+                    }
+
+                    return new PhotoDuplicateMatch { Removed = removedMatch };
+
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(match), match, "Unknown photo duplicate match");
+            }
+        }
+    }
+
     extension(NodeActionResult result)
     {
         public NodeResultPair ToInterop()

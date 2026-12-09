@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.Logging;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
@@ -11,9 +12,14 @@ using Proton.Sdk.Api;
 
 namespace Proton.Drive.Sdk.Nodes;
 
-internal static class PhotoOperations
+internal static partial class PhotoOperations
 {
+    private const int DraftLinkState = 0;
     private const int ActiveLinkState = 1;
+    private const int TrashedLinkState = 2;
+
+    // The photos duplicates endpoint accepts at most 150 name hashes per request.
+    private const int MaxNameHashesPerDuplicatesRequest = 150;
 
     private const int FavoritePayloadBatchSize = 20;
 
@@ -125,34 +131,41 @@ internal static class PhotoOperations
         }
     }
 
-    public static async ValueTask<IReadOnlyList<string>> FindDuplicatesAsync(
+    public static async IAsyncEnumerable<PhotoDuplicateResult> FindDuplicatesAsync(
         ProtonDriveClient client,
-        string name,
-        Func<CancellationToken, ValueTask<ReadOnlyMemory<byte>>> computeContentSha1,
-        CancellationToken cancellationToken)
+        IReadOnlyList<PhotoDuplicateQuery> queries,
+        IReadOnlySet<PhotoDuplicateMatchType> matchTypes,
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<byte>>> computeContentSha1,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        if (queries.Count == 0)
+        {
+            yield break;
+        }
+
         var photosRoot = await PhotosNodeOperations.GetOrCreatePhotosFolderAsync(client, cancellationToken).ConfigureAwait(false);
 
         var rootSecrets = await FolderOperations.GetSecretsAsync(client, photosRoot.Uid, cancellationToken).ConfigureAwait(false);
 
         var hashingSecrets = client.Cryptography.Photo.GetPhotoContentHashingSecretsOrThrow(rootSecrets);
 
-        var nameHash = client.Cryptography.Photo.PrepareDuplicateSearch(hashingSecrets, NodeNameEncoding.GetBytes(name)).NameHashDigest;
+        var logger = client.Telemetry.GetLogger("Photos");
 
-        var response = await client.Api.Photos.FindDuplicatesAsync(photosRoot.Uid.VolumeId, [nameHash], cancellationToken).ConfigureAwait(false);
+        var results = FindDuplicatesAsync(
+            logger,
+            client.Api.Photos,
+            client.Cryptography.Photo,
+            photosRoot.Uid.VolumeId,
+            hashingSecrets,
+            queries,
+            matchTypes,
+            computeContentSha1,
+            cancellationToken);
 
-        var candidates = SelectActiveCandidates(response.DuplicateHashes);
-
-        if (candidates.Count == 0)
+        await foreach (var result in results.ConfigureAwait(false))
         {
-            return [];
+            yield return result;
         }
-
-        // Only compute the (potentially expensive) content hash once we know a name already matches.
-        var contentSha1Digest = await computeContentSha1(cancellationToken).ConfigureAwait(false);
-        var contentHash = client.Cryptography.Photo.HashPhotoContent(hashingSecrets, contentSha1Digest);
-
-        return MatchDuplicates(candidates, photosRoot.Uid.VolumeId, nameHash, contentHash);
     }
 
     public static async IAsyncEnumerable<PhotoUpdateResult> UpdatePhotosAsync(
@@ -475,25 +488,94 @@ internal static class PhotoOperations
         return outcomes;
     }
 
-    internal static IReadOnlyList<FoundDuplicateDto> SelectActiveCandidates(IReadOnlyList<FoundDuplicateDto> duplicates)
-    {
-        return duplicates
-            .Where(duplicate =>
-                duplicate.LinkId is not null
-                && duplicate is { LinkState: ActiveLinkState, Hash.IsEmpty: false, ContentHash.IsEmpty: false })
-            .ToList();
-    }
-
-    internal static IReadOnlyList<string> MatchDuplicates(
-        IReadOnlyList<FoundDuplicateDto> candidates,
+    /// <summary>
+    /// Streams one result per query as soon as it is known. Names are hashed and deduplicated, then looked up
+    /// in requests of at most <see cref="MaxNameHashesPerDuplicatesRequest"/> name hashes.
+    /// Within each request, queries that need no content SHA-1 come first, then the ones that do.
+    /// </summary>
+    /// <remarks>
+    /// The remote photos are first reduced to the ones whose type is in <paramref name="matchTypes"/>.
+    /// An unfinished upload is a duplicate on its name alone. An active, trashed or deleted photo is a duplicate only
+    /// when its content hash matches too, so the SHA-1 is requested only when one of them remains to compare with.
+    /// </remarks>
+    internal static async IAsyncEnumerable<PhotoDuplicateResult> FindDuplicatesAsync(
+        ILogger logger,
+        IPhotosApiClient photosApi,
+        IPhotoCryptography photoCryptography,
         VolumeId volumeId,
-        ReadOnlyMemory<byte> nameHash,
-        ReadOnlyMemory<byte> contentHash)
+        PhotoContentHashingSecrets hashingSecrets,
+        IReadOnlyList<PhotoDuplicateQuery> queries,
+        IReadOnlySet<PhotoDuplicateMatchType> matchTypes,
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<byte>>> computeContentSha1,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        return candidates
-            .Where(duplicate => duplicate.Hash.Span.SequenceEqual(nameHash.Span) && duplicate.ContentHash.Span.SequenceEqual(contentHash.Span))
-            .Select(duplicate => new NodeUid(volumeId, duplicate.LinkId!.Value).ToString())
+        var queriesByNameHash = queries
+            .Select(query => (
+                Query: query,
+                NameHash: photoCryptography.PrepareDuplicateSearch(hashingSecrets, NodeNameEncoding.GetBytes(query.Name)).NameHashDigest))
+            .GroupBy(item => Convert.ToHexStringLower(item.NameHash.Span))
             .ToList();
+
+        var batches = queriesByNameHash.Chunk(MaxNameHashesPerDuplicatesRequest).ToList();
+        var matchCounts = new MatchCounts();
+
+        LogLookupStarted(logger, queries.Count, queriesByNameHash.Count, batches.Count);
+
+        foreach (var batch in batches)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var nameHashes = batch.Select(group => group.First().NameHash).ToList();
+
+            var response = await photosApi.FindDuplicatesAsync(volumeId, nameHashes, cancellationToken).ConfigureAwait(false);
+
+            var remotePhotosByNameHash = response.DuplicateHashes
+                .Where(remotePhoto => !remotePhoto.Hash.IsEmpty)
+                .ToLookup(remotePhoto => Convert.ToHexStringLower(remotePhoto.Hash.Span));
+
+            var needingContent =
+                new List<(PhotoDuplicateQuery Query, IReadOnlyList<PhotoDuplicateMatch> Drafts, IReadOnlyList<RemotePhoto> Candidates)>();
+
+            foreach (var group in batch)
+            {
+                var (drafts, candidates) = SelectRemotePhotos(logger, remotePhotosByNameHash[group.Key], volumeId, matchTypes);
+
+                foreach (var (query, _) in group)
+                {
+                    if (candidates.Count > 0)
+                    {
+                        needingContent.Add((query, drafts, candidates));
+                        continue;
+                    }
+
+                    matchCounts.Add(drafts);
+
+                    yield return ToDuplicateResult(query, drafts);
+                }
+            }
+
+            LogBatchResolved(logger, nameHashes.Count, response.DuplicateHashes.Count, needingContent.Count);
+
+            foreach (var (query, drafts, candidates) in needingContent)
+            {
+                var (result, matches) = await MatchContentAsync(
+                        logger,
+                        query,
+                        drafts,
+                        candidates,
+                        photoCryptography,
+                        hashingSecrets,
+                        computeContentSha1,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                matchCounts.Add(matches);
+
+                yield return result;
+            }
+        }
+
+        LogLookupCompleted(logger, queries.Count, matchCounts.Timeline, matchCounts.Removed, matchCounts.Draft);
     }
 
     /// <summary>Builds the <c>add-multiple</c> request from the given payloads (main + related, flattened) and maps the outcomes.</summary>
@@ -554,6 +636,115 @@ internal static class PhotoOperations
         var response = await client.Api.Photos.TransferPhotosAsync(volumeId, request, cancellationToken).ConfigureAwait(false);
 
         return RecordTransferOutcomes(volumeId, payloads, response.Responses, queue, retriedPhotoUids);
+    }
+
+    /// <summary>
+    /// Keeps the remote photos whose type is in <paramref name="matchTypes"/>, split into the drafts, which match on name alone,
+    /// and the candidates, which also need a matching content hash. A photo that cannot be mapped to a match is skipped.
+    /// </summary>
+    private static (IReadOnlyList<PhotoDuplicateMatch> Drafts, IReadOnlyList<RemotePhoto> Candidates) SelectRemotePhotos(
+        ILogger logger,
+        IEnumerable<FoundDuplicateDto> remotePhotos,
+        VolumeId volumeId,
+        IReadOnlySet<PhotoDuplicateMatchType> matchTypes)
+    {
+        var drafts = new List<PhotoDuplicateMatch>();
+        var candidates = new List<RemotePhoto>();
+
+        foreach (var remotePhoto in remotePhotos)
+        {
+            var match = ToMatch(remotePhoto, volumeId);
+            if (match is null)
+            {
+                LogRemotePhotoSkipped(logger, remotePhoto.LinkState);
+                continue;
+            }
+
+            if (!matchTypes.Contains(GetMatchType(match)))
+            {
+                continue;
+            }
+
+            if (match is PhotoDuplicateMatch.Timeline { IsUnfinishedUpload: true })
+            {
+                drafts.Add(match);
+                continue;
+            }
+
+            // Without a content hash, a photo can never match on content.
+            if (!remotePhoto.ContentHash.IsEmpty)
+            {
+                candidates.Add(new RemotePhoto(match, remotePhoto.ContentHash));
+            }
+        }
+
+        return (drafts, candidates);
+    }
+
+    private static async ValueTask<(PhotoDuplicateResult Result, IReadOnlyList<PhotoDuplicateMatch> Matches)> MatchContentAsync(
+        ILogger logger,
+        PhotoDuplicateQuery query,
+        IReadOnlyList<PhotoDuplicateMatch> drafts,
+        IReadOnlyList<RemotePhoto> candidates,
+        IPhotoCryptography photoCryptography,
+        PhotoContentHashingSecrets hashingSecrets,
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<byte>>> computeContentSha1,
+        CancellationToken cancellationToken)
+    {
+        ReadOnlyMemory<byte> contentSha1Digest;
+        try
+        {
+            // Only compute the (potentially expensive) content hash once we know a name already matches.
+            contentSha1Digest = await computeContentSha1(query.QueryId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogContentSha1Failed(logger, query.QueryId, exception);
+
+            return (new PhotoDuplicateResult(query.QueryId, PhotoDuplicateStatus.Error, [], exception), []);
+        }
+
+        var contentHash = photoCryptography.HashPhotoContent(hashingSecrets, contentSha1Digest);
+
+        var matches = drafts
+            .Concat(candidates.Where(candidate => candidate.ContentHash.Span.SequenceEqual(contentHash.Span)).Select(candidate => candidate.Match))
+            .ToList();
+
+        return (ToDuplicateResult(query, matches), matches);
+    }
+
+    private static PhotoDuplicateResult ToDuplicateResult(PhotoDuplicateQuery query, IReadOnlyList<PhotoDuplicateMatch> matches)
+    {
+        var status = matches.Count > 0 ? PhotoDuplicateStatus.Duplicate : PhotoDuplicateStatus.NotDuplicate;
+
+        return new PhotoDuplicateResult(query.QueryId, status, matches, Error: null);
+    }
+
+    /// <summary>
+    /// Maps a remote photo to its match: a draft (link state 0), an active photo (1), a trashed photo (2) or a deleted photo (no link state).
+    /// Returns null when the photo has an unknown link state, or when a draft or active photo has no link ID to identify it.
+    /// </summary>
+    private static PhotoDuplicateMatch? ToMatch(FoundDuplicateDto remotePhoto, VolumeId volumeId)
+    {
+        NodeUid? nodeUid = remotePhoto.LinkId is { } linkId ? new NodeUid(volumeId, linkId) : null;
+
+        return remotePhoto.LinkState switch
+        {
+            DraftLinkState when nodeUid is { } draftUid => new PhotoDuplicateMatch.Timeline(draftUid, IsUnfinishedUpload: true, remotePhoto.ClientUid),
+            ActiveLinkState when nodeUid is { } activeUid => new PhotoDuplicateMatch.Timeline(activeUid, IsUnfinishedUpload: false, ClientUid: null),
+            TrashedLinkState or null => new PhotoDuplicateMatch.Removed(nodeUid),
+            _ => null,
+        };
+    }
+
+    private static PhotoDuplicateMatchType GetMatchType(PhotoDuplicateMatch match)
+    {
+        return match switch
+        {
+            PhotoDuplicateMatch.Timeline => PhotoDuplicateMatchType.Timeline,
+            PhotoDuplicateMatch.Removed => PhotoDuplicateMatchType.Removed,
+            _ => throw new ArgumentOutOfRangeException(nameof(match), match, "Unknown photo duplicate match"),
+        };
     }
 
     /// <summary>
@@ -930,9 +1121,60 @@ internal static class PhotoOperations
         };
     }
 
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Looking up duplicates of {QueryCount} photos: {NameHashCount} unique names in {BatchCount} requests")]
+    private static partial void LogLookupStarted(ILogger logger, int queryCount, int nameHashCount, int batchCount);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Duplicates request for {NameHashCount} names returned {RemotePhotoCount} photos, {Sha1RequestCount} photos need their SHA-1")]
+    private static partial void LogBatchResolved(ILogger logger, int nameHashCount, int remotePhotoCount, int sha1RequestCount);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Duplicates lookup of {QueryCount} photos completed with matches: "
+            + "{TimelineCount} timeline, {RemovedCount} removed, {DraftCount} draft")]
+    private static partial void LogLookupCompleted(ILogger logger, int queryCount, int timelineCount, int removedCount, int draftCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to get the content SHA-1 of photo query {QueryId}")]
+    private static partial void LogContentSha1Failed(ILogger logger, string queryId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped a remote photo with link state {LinkState}: unknown state, or no link ID")]
+    private static partial void LogRemotePhotoSkipped(ILogger logger, int? linkState);
+
     /// <summary>An update ready to apply: null <see cref="FavoriteRequest"/> = non-favorite or bodyless favorite; non-null <see cref="Error"/> = favorite preparation failed.</summary>
     private readonly record struct FavoritePreparation(PhotoTagsUpdate Update, FavoritePhotoRequest? FavoriteRequest, Exception? Error);
 
     /// <summary>The target node (timeline root or album) photos are re-encrypted for, with its secrets and the address that signs.</summary>
     private readonly record struct PhotoTransferTarget(NodeUid NodeUid, NodeCreationSecrets Secrets, AddressId AddressId, string EmailAddress);
+
+    /// <summary>A remote photo to compare by content, with the content hash the API holds for it.</summary>
+    private readonly record struct RemotePhoto(PhotoDuplicateMatch Match, ReadOnlyMemory<byte> ContentHash);
+
+    private sealed class MatchCounts
+    {
+        public int Timeline { get; private set; }
+        public int Removed { get; private set; }
+        public int Draft { get; private set; }
+
+        public void Add(IReadOnlyList<PhotoDuplicateMatch> matches)
+        {
+            foreach (var match in matches)
+            {
+                switch (match)
+                {
+                    case PhotoDuplicateMatch.Timeline { IsUnfinishedUpload: true }:
+                        Draft++;
+                        break;
+                    case PhotoDuplicateMatch.Timeline:
+                        Timeline++;
+                        break;
+                    case PhotoDuplicateMatch.Removed:
+                        Removed++;
+                        break;
+                }
+            }
+        }
+    }
 }

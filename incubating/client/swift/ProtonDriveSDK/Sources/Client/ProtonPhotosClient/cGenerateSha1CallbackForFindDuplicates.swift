@@ -1,44 +1,96 @@
 import Foundation
+import SwiftProtobuf
 
-/// Holds the SHA-1 digest to hand back to the SDK when it asks for the local file's content hash
-/// during duplicate detection.
-final class FindDuplicatesState: Sendable {
-    let sha1: Data
+/// State of one duplicates lookup, shared by the two callbacks the SDK invokes: the result callback and the SHA-1 request callback.
+///
+/// The SDK waits for exactly one reply to each SHA-1 request, so every request is answered once, whatever happens:
+/// with the digest, with the provider error, or with a cancellation error.
+final class FindDuplicatesState: @unchecked Sendable {
+    let sha1Provider: PhotoDuplicateSha1Provider
+    let onResult: PhotoDuplicateResultCallback
 
-    init(sha1: Data) {
-        self.sha1 = sha1
+    private let lock = NSLock()
+    private var pendingSha1Tasks: [UUID: Task<Void, Never>] = [:]
+    private var isCancelled = false
+
+    init(sha1Provider: @escaping PhotoDuplicateSha1Provider, onResult: @escaping PhotoDuplicateResultCallback) {
+        self.sha1Provider = sha1Provider
+        self.onResult = onResult
     }
 
     deinit {
         CallbackHandleRegistry.shared.removeAll(ownedBy: self)
     }
-}
 
-/// C callback matching `void generate_sha1(intptr_t bindings_handle, ByteArray output_buffer)`.
-/// Writes the precomputed 20-byte SHA-1 digest into the buffer provided by the SDK.
-let cGenerateSha1CallbackForFindDuplicates: CCallback = { stateHandle, byteArray in
-    typealias BoxType = BoxedCompletionBlock<[String], WeakReference<FindDuplicatesState>>
-    guard let box: BoxType = CallbackHandleRegistry.shared.get(stateHandle) else {
-        return
-    }
-    guard
-        let sha1 = box.state.value?.sha1,
-        let destBase = byteArray.pointer
-    else { return }
+    /// Asks the provider for the SHA-1 of the photo and replies to the SDK without blocking the SDK thread.
+    func requestSha1(queryId: String, callbackPointer: Int) {
+        let taskId = UUID()
 
-    let dest = UnsafeMutableRawPointer(mutating: destBase)
-    let outLen = Int(byteArray.length)
-
-    // The contract is a fixed 20-byte SHA-1 buffer. Fail loudly on a mismatch rather than writing a
-    // partial digest, which would silently produce a wrong content hash and incorrect duplicate results.
-    guard outLen >= sha1.count else {
-        assertionFailure("cGenerateSha1CallbackForFindDuplicates: output buffer (\(outLen)) is smaller than the SHA-1 digest (\(sha1.count))")
-        return
+        lock.lock()
+        guard !isCancelled else {
+            lock.unlock()
+            SDKResponseHandler.sendCancellationErrorToSDK(message: "Duplicates lookup was cancelled", callbackPointer: callbackPointer)
+            return
+        }
+        // The task cannot remove itself before it is stored: removal waits for the lock held here.
+        pendingSha1Tasks[taskId] = Task {
+            await self.replySha1(queryId: queryId, callbackPointer: callbackPointer)
+            self.removePendingSha1Task(taskId)
+        }
+        lock.unlock()
     }
 
-    sha1.withUnsafeBytes { src in
-        if let p = src.baseAddress {
-            dest.copyMemory(from: p, byteCount: sha1.count)
+    /// Cancels the SHA-1 requests still running. Each one still sends its reply to the SDK.
+    func cancelPendingSha1Requests() {
+        lock.lock()
+        isCancelled = true
+        let tasks = Array(pendingSha1Tasks.values)
+        lock.unlock()
+
+        tasks.forEach { $0.cancel() }
+    }
+
+    private func removePendingSha1Task(_ taskId: UUID) {
+        lock.lock()
+        pendingSha1Tasks[taskId] = nil
+        lock.unlock()
+    }
+
+    private func replySha1(queryId: String, callbackPointer: Int) async {
+        do {
+            let sha1 = try await sha1Provider(queryId)
+            if Task.isCancelled {
+                SDKResponseHandler.sendCancellationErrorToSDK(message: "SHA-1 request was cancelled", callbackPointer: callbackPointer)
+                return
+            }
+            SDKResponseHandler.send(callbackPointer: callbackPointer, message: Google_Protobuf_BytesValue.with { $0.value = sha1 })
+        } catch {
+            if Task.isCancelled || error is CancellationError {
+                SDKResponseHandler.sendCancellationErrorToSDK(message: "SHA-1 request was cancelled", callbackPointer: callbackPointer)
+            } else {
+                SDKResponseHandler.sendErrorToSDK(error, callbackPointer: callbackPointer)
+            }
         }
     }
+}
+
+/// C callback matching `void generate_sha1(intptr_t bindings_handle, ByteArray request, intptr_t sdk_handle)`.
+/// The request is the `query_id` of the photo. The reply is the 20-byte SHA-1 digest of its content, or an error.
+let cGenerateSha1CallbackForFindDuplicates: CCallbackWithCallbackPointer = { stateHandle, byteArray, callbackPointer in
+    typealias BoxType = BoxedCompletionBlock<Void, WeakReference<FindDuplicatesState>>
+
+    guard let box: BoxType = CallbackHandleRegistry.shared.get(stateHandle),
+          let state = box.state.value
+    else {
+        // The lookup is over, but the SDK still waits for a reply.
+        SDKResponseHandler.sendInteropErrorToSDK(
+            message: "cGenerateSha1CallbackForFindDuplicates state is unavailable",
+            callbackPointer: callbackPointer,
+            assert: false
+        )
+        return
+    }
+
+    let queryId = Google_Protobuf_StringValue(byteArray: byteArray).value
+    state.requestSha1(queryId: queryId, callbackPointer: callbackPointer)
 }

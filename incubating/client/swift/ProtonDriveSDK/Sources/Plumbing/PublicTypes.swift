@@ -1045,6 +1045,117 @@ public struct PhotoTagsUpdate: Sendable {
     }
 }
 
+/// A local photo to look up in the timeline, identified by a caller-defined `queryId` that is unique within a lookup.
+public struct PhotoDuplicateQuery: Sendable {
+    public let queryId: String
+    /// Name of the local photo, as it would be uploaded.
+    public let name: String
+
+    public init(queryId: String, name: String) {
+        self.queryId = queryId
+        self.name = name
+    }
+}
+
+/// The kinds of existing photos that count as duplicates of a queried photo.
+/// The caller chooses them for each lookup, and each `PhotoDuplicateMatch` case has the name of the kind it reports.
+public enum PhotoDuplicateMatchType: Sendable, Hashable {
+    /// Active photos and unfinished uploads. An active photo needs the same name and the same content.
+    /// An unfinished upload needs only the same name, so its content is not compared.
+    case timeline
+    /// Trashed and deleted photos. A match needs the same name and the same content.
+    case removed
+
+    var sdkMatchType: Proton_Drive_Sdk_PhotoDuplicateMatchType {
+        switch self {
+        case .timeline: .timeline
+        case .removed: .removed
+        }
+    }
+}
+
+/// An existing photo that is a duplicate of a queried photo. The case is the `PhotoDuplicateMatchType` of the photo.
+public enum PhotoDuplicateMatch: Sendable {
+    /// An active photo with the same name and content, or an unfinished upload with the same name: its upload was
+    /// started but not finished. `clientUid` is the client UID of the client that started the unfinished upload, `nil`
+    /// for an active photo and when that client did not set one.
+    case timeline(nodeUid: SDKNodeUid, isUnfinishedUpload: Bool, clientUid: String?)
+    /// A trashed or deleted photo with the same name and content. `nodeUid` is `nil` when the photo is deleted.
+    case removed(nodeUid: SDKNodeUid?)
+
+    /// Returns `nil` when the match is not set, is of a type unknown to this binding, or has a malformed node UID.
+    init?(sdkMatch: Proton_Drive_Sdk_PhotoDuplicateMatch) {
+        switch sdkMatch.match {
+        case .timeline(let timeline):
+            guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: timeline.nodeUid) else { return nil }
+            self = .timeline(
+                nodeUid: nodeUid,
+                isUnfinishedUpload: timeline.isUnfinishedUpload,
+                clientUid: timeline.hasClientUid ? timeline.clientUid : nil
+            )
+        case .removed(let removed):
+            if !removed.hasNodeUid {
+                self = .removed(nodeUid: nil)
+            } else if let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: removed.nodeUid) {
+                self = .removed(nodeUid: nodeUid)
+            } else {
+                return nil
+            }
+        case .none:
+            return nil
+        }
+    }
+}
+
+/// The result of looking up one queried photo in the timeline.
+public struct PhotoDuplicateResult: Sendable {
+    public enum Status: Sendable {
+        /// Every existing photo of the requested match types that is a duplicate of the queried photo. Never empty.
+        case duplicate([PhotoDuplicateMatch])
+        case notDuplicate
+        /// The lookup failed for this query only, for example because the SHA-1 provider threw.
+        case error(ProtonDriveSDKError)
+    }
+
+    public let queryId: String
+    public let status: Status
+
+    public init(queryId: String, status: Status) {
+        self.queryId = queryId
+        self.status = status
+    }
+
+    init(sdkResult: Proton_Drive_Sdk_PhotoDuplicateResult) {
+        self.queryId = sdkResult.queryID
+        switch sdkResult.status {
+        case .duplicate:
+            let matches = sdkResult.matches.compactMap(PhotoDuplicateMatch.init(sdkMatch:))
+            if matches.count == sdkResult.matches.count {
+                self.status = .duplicate(matches)
+            } else {
+                self.status = .error(ProtonDriveSDKError(
+                    interopError: .wrongSDKResponse(message: "Unknown or malformed photo duplicate match")
+                ))
+            }
+        case .notDuplicate:
+            self.status = .notDuplicate
+        case .error:
+            self.status = .error(ProtonDriveSDKError(protoError: sdkResult.error))
+        case .unspecified, .UNRECOGNIZED:
+            self.status = .error(ProtonDriveSDKError(
+                interopError: .wrongSDKResponse(message: "Unknown photo duplicate status: \(sdkResult.status)")
+            ))
+        }
+    }
+}
+
+/// Callback for the result of one queried photo, streamed as soon as it is known and not in the order of the queries.
+public typealias PhotoDuplicateResultCallback = @Sendable (PhotoDuplicateResult) -> Void
+
+/// Provides the SHA-1 digest (20 bytes) of the content of the photo with the given query ID.
+/// The SDK calls it at most once per photo, and only when the content has to be compared.
+public typealias PhotoDuplicateSha1Provider = @Sendable (_ queryId: String) async throws -> Data
+
 /// Callback for progress updates
 public typealias ProgressCallback = @Sendable (FileOperationProgress) -> Void
 
