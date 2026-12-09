@@ -2,7 +2,6 @@ package me.proton.drive.sdk.internal
 
 import me.proton.drive.sdk.entity.FileDownloaderRequest
 import me.proton.drive.sdk.extension.handleResponseCallback
-import me.proton.drive.sdk.extension.toLongResponse
 import me.proton.drive.sdk.extension.toProtobuf
 import proton.drive.sdk.ProtonDriveSdk
 import proton.drive.sdk.downloadToStreamRequest
@@ -10,13 +9,13 @@ import proton.drive.sdk.fileDownloaderFreeRequest
 import proton.drive.sdk.request
 import java.nio.ByteBuffer
 
-class JniFileDownloader internal constructor() : JniBaseProtonDriveSdk() {
+class JniFileDownloader internal constructor(owner: JniBaseProtonDriveSdk) : JniBaseProtonDriveSdk(owner) {
 
     suspend fun getFileDownloader(
         clientHandle: Long,
         cancellationTokenSourceHandle: Long,
         request: FileDownloaderRequest,
-    ): Long = executeOnce("create", handleResponseCallback(::free)) {
+    ): Long = executeOnce("create", handleResponseCallback(::free, ::releaseAll)) {
         driveClientGetFileDownloader = request.toProtobuf(clientHandle, cancellationTokenSourceHandle)
     }
 
@@ -28,12 +27,15 @@ class JniFileDownloader internal constructor() : JniBaseProtonDriveSdk() {
         onSeek: ((Long, Int) -> Long)? = null,
         onProgress: suspend (ProtonDriveSdk.ProgressUpdate) -> Unit,
         coroutineScopeProvider: CoroutineScopeProvider,
-    ): Long = executePersistent(
+        controller: JniDownloadController,
+    ): Long = executeTransfer(
         name = "downloadToStream",
-        clientBuilder = { continuation ->
+        freeController = controller::free,
+        releaseController = controller::releaseAll,
+        clientBuilder = { response ->
             ProtonDriveSdkNativeClient(
                 name = method("downloadToStream"),
-                response = continuation.toLongResponse().asClientResponseCallback(),
+                response = response,
                 write = onWrite,
                 // Converted explicitly: Kotlin 2.3.21 compiles the implicit conversion of a nullable
                 // function to a nullable suspend function into bytecode that the JVM and D8 reject.

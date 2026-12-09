@@ -22,7 +22,15 @@ interface ProtonPhotosClient : ProtonSdkClient {
     fun enumerateAlbumNodeUids(): Flow<NodeUid>
     fun enumerateAlbum(albumUid: NodeUid): Flow<AlbumItem>
     fun enumerateSharedWithMeNodeUids(): Flow<NodeUid>
+    /**
+     * Close it before this client.
+     * @throws IllegalStateException once this client is closed.
+     */
     suspend fun downloader(request: PhotosDownloaderRequest): Downloader
+    /**
+     * Close it before this client.
+     * @throws IllegalStateException once this client is closed.
+     */
     suspend fun uploader(request: PhotosUploaderRequest): Uploader
     fun findPhotoDuplicates(
         queries: List<PhotoDuplicateQuery>,

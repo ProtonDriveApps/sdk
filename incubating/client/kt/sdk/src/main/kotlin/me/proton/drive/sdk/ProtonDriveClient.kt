@@ -31,8 +31,20 @@ interface ProtonDriveClient : ProtonSdkClient {
     suspend fun getMyFilesFolder(): FolderNode
     fun enumerateFolderChildrenNodeUids(folderUid: NodeUid): Flow<NodeUid>
     fun enumerateEvents(scopeId: ScopeId, cursorEventId: DriveEventId? = null): Flow<DriveEvent>
+    /**
+     * Close it before this client.
+     * @throws IllegalStateException once this client is closed.
+     */
     suspend fun downloader(request: FileDownloaderRequest): Downloader
+    /**
+     * Close it before this client.
+     * @throws IllegalStateException once this client is closed.
+     */
     suspend fun uploader(request: FileUploaderRequest): Uploader
+    /**
+     * Close it before this client.
+     * @throws IllegalStateException once this client is closed.
+     */
     suspend fun uploader(request: FileRevisionUploaderRequest): Uploader
     fun enumerateSharedWithMeNodeUids(): Flow<NodeUid>
     fun enumerateDevices(): Flow<Device>

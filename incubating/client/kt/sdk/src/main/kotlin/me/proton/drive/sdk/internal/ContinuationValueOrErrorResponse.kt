@@ -12,7 +12,8 @@ class ContinuationValueOrErrorResponse<T>(
     continuation: CancellableContinuation<T>,
     private val anyConverter: AnyConverter<T>,
     onDropped: ((T) -> Unit)? = null,
-) : BaseContinuationResponse<T>(continuation, onDropped) {
+    onFailed: (() -> Unit)? = null,
+) : BaseContinuationResponse<T>(continuation, onDropped, onFailed) {
 
     override fun invoke(data: ByteBuffer) = parse(data) { response ->
         when (response.resultCase) {

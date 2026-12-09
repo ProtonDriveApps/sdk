@@ -1,8 +1,7 @@
 package me.proton.drive.sdk.internal
 
 import kotlinx.coroutines.CoroutineScope
-import me.proton.drive.sdk.extension.toIntResponse
-import proton.drive.sdk.request
+import me.proton.drive.sdk.extension.IntResponseCallback
 import proton.drive.sdk.streamReadRequest
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -42,25 +41,13 @@ class JniHttpStream internal constructor(
     ): Int {
         // A cancelled request releases the stream while OkHttp may still be pulling the body.
         if (released) throw IOException("HTTP stream was released")
-        return executeOnce(
-            name = "read",
-            clientBuilder = { continuation, asClientResponseCallback ->
-                ProtonDriveSdkNativeClient(
-                    name = method("read"),
-                    response = continuation.toIntResponse().asClientResponseCallback(),
-                    logger = internalLogger,
-                )
-            },
-            requestBuilder = { _ ->
-                request {
-                    streamRead = streamReadRequest {
-                        streamHandle = handle
-                        bufferPointer = JniBuffer.getBufferPointer(buffer)
-                        bufferLength = JniBuffer.getBufferSize(buffer).toInt()
-                    }
-                }
+        return executeOnce("read", IntResponseCallback) {
+            streamRead = streamReadRequest {
+                streamHandle = handle
+                bufferPointer = JniBuffer.getBufferPointer(buffer)
+                bufferLength = JniBuffer.getBufferSize(buffer).toInt()
             }
-        )
+        }
     }
 
     fun release() {

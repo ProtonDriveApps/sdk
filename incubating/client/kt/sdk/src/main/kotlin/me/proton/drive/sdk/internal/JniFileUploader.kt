@@ -4,7 +4,6 @@ import me.proton.drive.sdk.entity.FileRevisionUploaderRequest
 import me.proton.drive.sdk.entity.FileUploaderRequest
 import me.proton.drive.sdk.entity.ThumbnailType
 import me.proton.drive.sdk.extension.handleResponseCallback
-import me.proton.drive.sdk.extension.toLongResponse
 import me.proton.drive.sdk.extension.toProtobuf
 import proton.drive.sdk.ProtonDriveSdk
 import proton.drive.sdk.ProtonDriveSdk.ThumbnailType.THUMBNAIL_TYPE_PREVIEW
@@ -15,13 +14,13 @@ import proton.drive.sdk.thumbnail
 import proton.drive.sdk.uploadFromStreamRequest
 import java.nio.ByteBuffer
 
-class JniFileUploader internal constructor() : JniBaseProtonDriveSdk() {
+class JniFileUploader internal constructor(owner: JniBaseProtonDriveSdk) : JniBaseProtonDriveSdk(owner) {
 
     suspend fun getFileUploader(
         clientHandle: Long,
         cancellationTokenSourceHandle: Long,
         request: FileUploaderRequest,
-    ): Long = executeOnce("getFile", handleResponseCallback(::free)) {
+    ): Long = executeOnce("getFile", handleResponseCallback(::free, ::releaseAll)) {
         driveClientGetFileUploader =
             request.toProtobuf(clientHandle, cancellationTokenSourceHandle)
     }
@@ -30,7 +29,7 @@ class JniFileUploader internal constructor() : JniBaseProtonDriveSdk() {
         clientHandle: Long,
         cancellationTokenSourceHandle: Long,
         request: FileRevisionUploaderRequest,
-    ): Long = executeOnce("getFileRevision", handleResponseCallback(::free)) {
+    ): Long = executeOnce("getFileRevision", handleResponseCallback(::free, ::releaseAll)) {
         driveClientGetFileRevisionUploader =
             request.toProtobuf(clientHandle, cancellationTokenSourceHandle)
     }
@@ -44,12 +43,15 @@ class JniFileUploader internal constructor() : JniBaseProtonDriveSdk() {
         onProgress: suspend (ProtonDriveSdk.ProgressUpdate) -> Unit,
         sha1Provider: (() -> ByteArray)?,
         coroutineScopeProvider: CoroutineScopeProvider,
-    ): Long = executePersistent(
+        controller: JniUploadController,
+    ): Long = executeTransfer(
         name = "uploadFromStream",
-        clientBuilder = { continuation ->
+        freeController = controller::free,
+        releaseController = controller::releaseAll,
+        clientBuilder = { response ->
             ProtonDriveSdkNativeClient(
                 name = method("uploadFromStream"),
-                response = continuation.toLongResponse().asClientResponseCallback(),
+                response = response,
                 read = onRead,
                 dispose = onDispose,
                 progress = onProgress,

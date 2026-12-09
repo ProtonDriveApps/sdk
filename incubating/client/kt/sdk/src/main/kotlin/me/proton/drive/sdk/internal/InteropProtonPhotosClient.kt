@@ -482,7 +482,7 @@ internal class InteropProtonPhotosClient internal constructor(
     ): Downloader {
         log(INFO, "downloader")
         return ownedCancellationTokenSource { source ->
-            factory(JniPhotosDownloader()) {
+            factory(JniPhotosDownloader(owner = bridge)) {
                 PhotosDownloader(
                     client = this@InteropProtonPhotosClient,
                     handle = getPhotoDownloader(
@@ -502,7 +502,7 @@ internal class InteropProtonPhotosClient internal constructor(
     ): Uploader {
         log(INFO, "photosUploader")
         return ownedCancellationTokenSource { source ->
-            JniPhotosUploader().run {
+            JniPhotosUploader(owner = bridge).run {
                 PhotosUploader(
                     client = this@InteropProtonPhotosClient,
                     handle = getPhotoUploader(

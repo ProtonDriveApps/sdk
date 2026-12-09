@@ -28,6 +28,8 @@ class FileDownloader internal constructor(
         log(INFO, "downloadToStream")
         val coroutineScopeReference = AtomicReference(coroutineScope)
         val controllerReference = AtomicReference<CommonDownloadController>()
+        // Holds this downloader from before the transfer starts, so a close in between waits for the transfer.
+        val controllerBridge = JniDownloadController(owner = bridge)
         val handle = bridge.downloadToStream(
             handle = handle,
             cancellationTokenSourceHandle = source.handle,
@@ -45,11 +47,12 @@ class FileDownloader internal constructor(
                 }
             },
             coroutineScopeProvider = coroutineScopeReference::get,
+            controller = controllerBridge,
         )
         CommonDownloadController(
             downloader = this@FileDownloader,
             handle = handle,
-            bridge = JniDownloadController(),
+            bridge = controllerBridge,
             coroutineScopeConsumer = coroutineScopeReference::set,
             cancellationTokenSource = source,
         ).also(controllerReference::set)

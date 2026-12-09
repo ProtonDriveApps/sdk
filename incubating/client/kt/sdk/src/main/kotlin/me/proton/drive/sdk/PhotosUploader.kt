@@ -29,6 +29,8 @@ class PhotosUploader(
         log(INFO, "uploadFromStream")
         val coroutineScopeReference = AtomicReference(coroutineScope)
         val controllerReference = AtomicReference<CommonUploadController>()
+        // Holds this uploader from before the transfer starts, so a close in between waits for the transfer.
+        val controllerBridge = JniUploadController(owner = bridge)
         val handle = bridge.uploadFromStream(
             uploaderHandle = handle,
             cancellationTokenSourceHandle = source.handle,
@@ -43,11 +45,12 @@ class PhotosUploader(
             },
             sha1Provider = sha1Provider,
             coroutineScopeProvider = coroutineScopeReference::get,
+            controller = controllerBridge,
         )
         CommonUploadController(
             uploader = this@PhotosUploader,
             handle = handle,
-            bridge = JniUploadController(),
+            bridge = controllerBridge,
             cancellationTokenSource = source,
             coroutineScopeConsumer = coroutineScopeReference::set,
         ).also(controllerReference::set)

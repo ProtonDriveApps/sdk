@@ -37,13 +37,19 @@ val LongResponseCallback: (CancellableContinuation<Long>) -> ResponseCallback =
 /**
  * For a native handle that holds resources (e.g. a transfer queue slot): if it arrives after the caller
  * stopped waiting, it is passed to [free] instead of being leaked. A zero handle means none was created.
+ * [release] runs when no handle will ever be freed: on a failed response, or a zero handle nobody receives.
  */
-fun handleResponseCallback(free: (Long) -> Unit): (CancellableContinuation<Long>) -> ResponseCallback =
-    { continuation ->
-        ContinuationValueOrErrorResponse(continuation, LongConverter()) { handle ->
-            if (handle != 0L) free(handle)
-        }
-    }
+fun handleResponseCallback(
+    free: (Long) -> Unit,
+    release: () -> Unit = {},
+): (CancellableContinuation<Long>) -> ResponseCallback = { continuation ->
+    ContinuationValueOrErrorResponse(
+        continuation = continuation,
+        anyConverter = LongConverter(),
+        onDropped = { handle -> if (handle != 0L) free(handle) else release() },
+        onFailed = release,
+    )
+}
 
 fun CancellableContinuation<String>.toStringResponse(): ResponseCallback =
     ContinuationValueOrErrorResponse(this, StringConverter())

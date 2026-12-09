@@ -12,12 +12,12 @@ import me.proton.drive.sdk.converter.NodeResultListResponseConverter
 import me.proton.drive.sdk.extension.asCallback
 import me.proton.drive.sdk.entity.ClientCreateRequest
 import me.proton.drive.sdk.entity.NodeUid
+import me.proton.drive.sdk.extension.LongResponseCallback
 import me.proton.drive.sdk.extension.StringResponseCallback
 import me.proton.drive.sdk.extension.UnitResponseCallback
 import me.proton.drive.sdk.extension.asCallback
 import me.proton.drive.sdk.extension.asNullableCallback
 import me.proton.drive.sdk.extension.toFolder
-import me.proton.drive.sdk.extension.toLongResponse
 import proton.drive.sdk.ProtonDriveSdk
 import proton.drive.sdk.ProtonDriveSdk.HttpRequest
 import proton.drive.sdk.ProtonDriveSdk.HttpResponse
@@ -40,10 +40,10 @@ class JniProtonDriveClient internal constructor() : JniBaseProtonDriveSdk() {
         onAccountRequest: suspend (ProtonDriveSdk.AccountRequest) -> Any,
         onRecordMetric: suspend (MetricEvent) -> Unit,
         onFeatureEnabled: suspend (String) -> Boolean,
-    ) = executePersistent(name = "create", clientBuilder = { continuation ->
+    ) = executePersistent(name = "create", callback = LongResponseCallback, clientBuilder = { response ->
         ProtonDriveSdkNativeClient(
             name = method("create"),
-            response = continuation.toLongResponse().asClientResponseCallback(),
+            response = response,
             httpClientRequest = onHttpClientRequest,
             accountRequest = onAccountRequest,
             logger = internalLogger,

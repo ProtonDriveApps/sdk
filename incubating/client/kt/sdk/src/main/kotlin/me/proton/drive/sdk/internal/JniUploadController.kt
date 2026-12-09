@@ -13,7 +13,7 @@ import proton.drive.sdk.uploadControllerIsPausedRequest
 import proton.drive.sdk.uploadControllerPauseRequest
 import proton.drive.sdk.uploadControllerResumeRequest
 
-class JniUploadController internal constructor() : JniBaseProtonDriveSdk() {
+class JniUploadController internal constructor(owner: JniBaseProtonDriveSdk) : JniBaseProtonDriveSdk(owner) {
 
     suspend fun awaitCompletion(handle: Long): UploadResult =
         executeOnce("awaitCompletion", UploadResultConverter().asCallback) {
@@ -47,6 +47,14 @@ class JniUploadController internal constructor() : JniBaseProtonDriveSdk() {
     }
 
     fun free(handle: Long) {
+        // The native free of an upload, unlike a download's, does not wait for it to end, while the upload
+        // keeps calling back through its uploader. The release waits for this answer instead. Not a dispose,
+        // which would also delete the draft of a paused or failed upload.
+        dispatch("awaitCompletion") {
+            uploadControllerAwaitCompletion = uploadControllerAwaitCompletionRequest {
+                uploadControllerHandle = handle
+            }
+        }
         dispatchAndRelease("free") {
             uploadControllerFree = uploadControllerFreeRequest {
                 uploadControllerHandle = handle

@@ -9,7 +9,7 @@ import proton.drive.sdk.downloadControllerIsPausedRequest
 import proton.drive.sdk.downloadControllerPauseRequest
 import proton.drive.sdk.downloadControllerResumeRequest
 
-class JniDownloadController internal constructor() : JniBaseProtonDriveSdk() {
+class JniDownloadController internal constructor(owner: JniBaseProtonDriveSdk) : JniBaseProtonDriveSdk(owner) {
 
     suspend fun awaitCompletion(handle: Long) =
         executeOnce("awaitCompletion", UnitResponseCallback) {

@@ -3,8 +3,8 @@ package me.proton.drive.sdk.internal
 import com.google.protobuf.InvalidProtocolBufferException
 import me.proton.drive.sdk.LoggerProvider
 import me.proton.drive.sdk.SdkLogger
+import me.proton.drive.sdk.extension.LongResponseCallback
 import me.proton.drive.sdk.extension.decodeToString
-import me.proton.drive.sdk.extension.toLongResponse
 import proton.drive.sdk.ProtonDriveSdk
 import proton.drive.sdk.loggerProviderCreate
 import proton.drive.sdk.request
@@ -20,10 +20,11 @@ class JniLoggerProvider internal constructor(
 
     suspend fun create(): Long = executePersistent(
         name = "create",
-        clientBuilder = { continuation ->
+        callback = LongResponseCallback,
+        clientBuilder = { response ->
             ProtonDriveSdkNativeClient(
                 name = method("create"),
-                response = continuation.toLongResponse().asClientResponseCallback(),
+                response = response,
                 callback = ::onLog,
             )
         },

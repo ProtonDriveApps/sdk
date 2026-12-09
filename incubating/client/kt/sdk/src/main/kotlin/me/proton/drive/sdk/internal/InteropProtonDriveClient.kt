@@ -463,7 +463,7 @@ internal class InteropProtonDriveClient internal constructor(
     ): Downloader {
         log(INFO, "downloader")
         return ownedCancellationTokenSource { source ->
-            factory(JniFileDownloader()) {
+            factory(JniFileDownloader(owner = bridge)) {
                 FileDownloader(
                     client = this@InteropProtonDriveClient,
                     handle = getFileDownloader(
@@ -483,7 +483,7 @@ internal class InteropProtonDriveClient internal constructor(
     ): Uploader {
         log(INFO, "fileUploader")
         return ownedCancellationTokenSource { source ->
-            JniFileUploader().run {
+            JniFileUploader(owner = bridge).run {
                 FileUploader(
                     client = this@InteropProtonDriveClient,
                     handle = getFileUploader(
@@ -503,7 +503,7 @@ internal class InteropProtonDriveClient internal constructor(
     ): Uploader {
         log(INFO, "fileRevisionUploader")
         return ownedCancellationTokenSource { source ->
-            JniFileUploader().run {
+            JniFileUploader(owner = bridge).run {
                 FileUploader(
                     client = this@InteropProtonDriveClient,
                     handle = getFileRevisionUploader(

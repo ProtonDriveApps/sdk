@@ -7,8 +7,6 @@ import java.nio.ByteBuffer
 typealias ResponseCallback = (ByteBuffer) -> Unit
 typealias ClientResponseCallback<T> = (T, ByteBuffer) -> Unit
 
-fun <T> ResponseCallback.asClientResponseCallback(): ClientResponseCallback<T> = { _, buffer -> this(buffer)}
-
 abstract class JniBase {
 
     open val internalLogger: (Level, String) -> Unit = { level, message ->

@@ -4,6 +4,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import me.proton.drive.sdk.entity.UploadResult
 
+/**
+ * Close it before its uploader and client, also once the upload ended: until then the closed client keeps its
+ * native callbacks.
+ */
 interface UploadController : AutoCloseable, Cancellable {
 
     val progressFlow: Flow<ProgressUpdate?>

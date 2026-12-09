@@ -13,6 +13,8 @@ abstract class BaseContinuationResponse<T>(
     private val continuation: CancellableContinuation<T>,
     /** Releases a value that arrives after the caller stopped waiting, so it is not leaked. */
     private val onDropped: ((T) -> Unit)? = null,
+    /** Runs on a failed response, whether or not the caller is still waiting. */
+    private val onFailed: (() -> Unit)? = null,
 ) : ResponseCallback {
 
     private val callSite = CallerException("Called from")
@@ -35,6 +37,7 @@ abstract class BaseContinuationResponse<T>(
                 }
             }
             .onFailure { error ->
+                onFailed?.invoke()
                 if (continuation.isActive) {
                     continuation.resumeWithException(error)
                 } else {
