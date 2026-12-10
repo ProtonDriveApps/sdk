@@ -41,10 +41,9 @@ allprojects {
     group = "me.proton.drive"
     version = providers.environmentVariable("VERSION").getOrElse("0.0.0-SNAPSHOT")
 
-    // Every resolved configuration is pinned by <project>/gradle.lockfile (both crypto flavors); a
-    // build fails when it resolves something else. The release SBOM is read from the release runtime
-    // classpath in it (internal/ci/just/sbom.just). After changing a dependency, regenerate with
-    // `just client-kt lock`.
+    // Every resolved configuration is pinned by <project>/gradle.lockfile; a build fails when it
+    // resolves something else. The release SBOM is read from the release runtime classpath in it
+    // (internal/ci/just/sbom.just). After changing a dependency, regenerate with `just client-kt lock`.
     dependencyLocking {
         lockAllConfigurations()
     }
@@ -93,17 +92,12 @@ subprojects {
         extensions.configure<MavenPublishBaseExtension> {
             val artifactId = name
 
-            // The :sdk library has go/rust crypto product flavors, so there is no single
-            // "release" variant to publish. Select one via -PcryptoVariant=go|rust
-            // (defaults to go). Both flavors publish under the same artifactId; the rust
-            // release is distinguished by the -rust VERSION suffix set in CI.
-            val cryptoVariant = providers.gradleProperty("cryptoVariant").getOrElse("go")
             if (pluginManager.hasPlugin("com.android.library")) {
                 configure(
                     com.vanniktech.maven.publish.AndroidSingleVariantLibrary(
                         javadocJar = com.vanniktech.maven.publish.JavadocJar.Javadoc(),
                         sourcesJar = com.vanniktech.maven.publish.SourcesJar.Sources(),
-                        variant = "${cryptoVariant}Release",
+                        variant = "release",
                     )
                 )
             }

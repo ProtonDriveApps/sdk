@@ -38,26 +38,6 @@ android {
             consumerProguardFiles("proguard-rules.pro")
         }
     }
-    buildFeatures {
-        buildConfig = true
-    }
-    // Crypto backend variants. Both build the same SDK sources; they differ only in
-    // which crypto native library ships and how it is loaded.
-    flavorDimensions += "crypto"
-    productFlavors {
-        create("go") {
-            dimension = "crypto"
-            // android-golib ships the crypto native library as libgojni.so, so the
-            // SDK's "proton_crypto" lookup is redirected to it at runtime.
-            buildConfigField("String", "CRYPTO_LIBRARY_OVERRIDE", "\"gojni\"")
-        }
-        create("rust") {
-            dimension = "crypto"
-            // Rust crypto ships as libproton_crypto.so (copied into jniLibs below),
-            // matching the lookup name directly, so no runtime override is needed.
-            buildConfigField("String", "CRYPTO_LIBRARY_OVERRIDE", "\"\"")
-        }
-    }
     // AGP 9 rejects Providers in the source set API (android.sourceset.disallowProvider): the jniLibs
     // directories are resolved to paths. Their copy tasks are wired explicitly below (dependsOn).
     sourceSets {
@@ -72,10 +52,6 @@ android {
             proto {
                 srcDir(layout.buildDirectory.dir("cs/proto"))
             }
-        }
-        // Only the rust variant ships the crypto library alongside the SDK.
-        getByName("rust") {
-            jniLibs.directories += layout.buildDirectory.dir("cs/jni-rust").get().asFile.path
         }
     }
     packaging {
@@ -95,7 +71,6 @@ dependencies {
     implementation(libs.protobuf.javalite)
     implementation(libs.protobuf.kotlin.lite)
     implementation(libs.okhttp)
-    implementation(libs.crypto.android.golib)
     testImplementation(libs.bundles.test.jvm)
     androidTestImplementation(libs.coroutines.test)
     androidTestImplementation(libs.retrofit)
@@ -176,17 +151,10 @@ tasks.register<Copy>("copyHeader") {
 tasks.register<Copy>("copySharedLibrary") {
     from(layout.projectDirectory.dir("../../../../client/cs/bin")) {
         include("**/libproton_drive_sdk.so")
-    }
-    into(layout.buildDirectory.dir("cs/jni"))
-}
-
-// Rust variant only: ship the Rust crypto backend (libproton_crypto.so) alongside
-// the SDK. The go variant gets its crypto from the android-golib dependency instead.
-tasks.register<Copy>("copyRustCryptoLibrary") {
-    from(layout.projectDirectory.dir("../../../../client/cs/bin")) {
+        // The Rust crypto library the C# core loads.
         include("**/libproton_crypto.so")
     }
-    into(layout.buildDirectory.dir("cs/jni-rust"))
+    into(layout.buildDirectory.dir("cs/jni"))
 }
 
 tasks.register<Exec>("buildNativeRuntimeLibs") {
@@ -218,12 +186,6 @@ tasks.named { name ->
 }.configureEach {
     dependsOn("copySharedLibrary")
     dependsOn("buildNativeRuntimeLibs")
-}
-
-tasks.named { name ->
-    name.matches("mergeRust.*JniLibFolders".toRegex())
-}.configureEach {
-    dependsOn("copyRustCryptoLibrary")
 }
 
 tasks.register<Copy>("copyProto") {

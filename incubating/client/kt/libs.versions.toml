@@ -7,8 +7,6 @@ androidx-hilt = "1.4.0"
 androidx-work = "2.12.0"
 # Core
 core = "36.6.3"
-# Crypto
-android-golib = "2.10.0-2"
 # Dagger
 dagger = "2.60.1"
 # Gradle
@@ -62,9 +60,6 @@ core-user-domain = { module = "me.proton.core:user-domain", version.ref = "core"
 core-userSettings-dagger = { module = "me.proton.core:user-settings-dagger", version.ref = "core" }
 core-utilAndroidDatetime = { module = "me.proton.core:util-android-datetime", version.ref = "core" }
 core-utilKotlin = { module = "me.proton.core:util-kotlin", version.ref = "core" }
-
-# Crypto
-crypto-android-golib = { module = "me.proton.crypto:android-golib", version.ref = "android-golib" }
 
 # Dagger
 dagger-hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "dagger" }

@@ -11,7 +11,6 @@ import me.proton.drive.sdk.internal.InteropProtonDriveClient
 import me.proton.drive.sdk.internal.InteropProtonPhotosClient
 import me.proton.drive.sdk.internal.JniCancellationTokenSource
 import me.proton.drive.sdk.internal.JniLoggerProvider
-import me.proton.drive.sdk.internal.JniNativeLibrary
 import me.proton.drive.sdk.internal.JniProtonDriveClient
 import me.proton.drive.sdk.internal.JniProtonPhotosClient
 import me.proton.drive.sdk.internal.ProtonDriveSdkNativeClient
@@ -23,7 +22,6 @@ object ProtonDriveSdk {
 
     init {
         System.loadLibrary("proton_drive_sdk_jni")
-        overrideName()
     }
 
     suspend fun loggerProvider(logger: SdkLogger): LoggerProvider = JniLoggerProvider(logger).run {
@@ -121,15 +119,4 @@ object ProtonDriveSdk {
         JniCancellationTokenSource().run {
             CancellationTokenSource(create(), this)
         }
-
-    private fun overrideName() {
-        // The go variant ships crypto as libgojni.so and redirects the "proton_crypto"
-        // lookup to it; the rust variant ships libproton_crypto.so and needs no override.
-        val overridingLibraryName = BuildConfig.CRYPTO_LIBRARY_OVERRIDE
-        if (overridingLibraryName.isEmpty()) return
-        JniNativeLibrary.overrideName(
-            libraryName = "proton_crypto".toByteArray(),
-            overridingLibraryName = overridingLibraryName.toByteArray()
-        )
-    }
 }

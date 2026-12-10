@@ -27,32 +27,20 @@
   </PropertyGroup>
 
   <!--
-    Default to Rust crypto backend. It is set here, before anything reads CryptoBackend, because the lock file
-    settings below depend on it and Directory.Packages.props, which imports Packages.props, is imported after
-    Directory.Build.props: too late for them.
-  -->
-  <PropertyGroup>
-    <CryptoBackend Condition="'$(CryptoBackend)' == ''">rust</CryptoBackend>
-  </PropertyGroup>
-
-  <!--
-    NuGet lock files (packages.lock.json) pin every transitive package of the rust crypto backend, the
-    default (set above). The go backend has none until it is removed: its
-    Proton.Cryptography version differs, and its restores (-p:CryptoBackend=go) use no lock file.
-    The release SBOMs are read from them (internal/ci/just/client-cs.just, `sbom`). Publishing and
-    restores for a runtime identifier (dotnet publish, restore -r) use none either: some package
-    references depend on the runtime identifier, and a lock file per runtime would be rewritten by
-    every platform build. Those
-    restores point NuGet at a lock file that never exists: NuGet uses any packages.lock.json it
+    NuGet lock files (packages.lock.json) pin every transitive package. The release SBOMs are read
+    from them (internal/ci/just/client-cs.just, `sbom`). Publishing and restores for a runtime
+    identifier (dotnet publish, restore -r) use none: some package references depend on the runtime
+    identifier, and a lock file per runtime would be rewritten by every platform build. Those restores
+    point NuGet at a lock file that never exists: NuGet uses any packages.lock.json it
     finds, and fails (NU1005) when one exists while RestorePackagesWithLockFile is false. Without
     UseDefaultPublishRuntimeIdentifier=false, the SDK would add the host's runtime to the restore of
     AOT executables (the CLI), and the lock files would differ between Linux and macOS. CI restores in
     locked mode, so a lock file that no longer matches the projects fails the pipeline; a local
-    restore of the rust backend (the default) updates it.
+    restore updates it.
   -->
   <PropertyGroup>
     <_ProtonUseLockFile>false</_ProtonUseLockFile>
-    <_ProtonUseLockFile Condition="'$(CryptoBackend)' == 'rust' and '$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == '' and '$(_IsPublishing)' != 'true'">true</_ProtonUseLockFile>
+    <_ProtonUseLockFile Condition="'$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == '' and '$(_IsPublishing)' != 'true'">true</_ProtonUseLockFile>
     <RestorePackagesWithLockFile>$(_ProtonUseLockFile)</RestorePackagesWithLockFile>
     <NuGetLockFilePath Condition="'$(_ProtonUseLockFile)' != 'true'">obj/packages.unused.lock.json</NuGetLockFilePath>
   </PropertyGroup>

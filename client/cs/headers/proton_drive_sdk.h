@@ -11,11 +11,6 @@ typedef struct {
 
 typedef void array_action(intptr_t handle, ByteArray array);
 
-void override_native_library_name(
-    ByteArray library_name,
-    ByteArray overriding_library_name
-);
-
 void proton_drive_sdk_handle_request(
     ByteArray request,
     intptr_t bindings_handle,
