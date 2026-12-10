@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="client/cs/src/Proton.Drive.Sdk.CExports/Proton.Drive.Sdk.CExports.csproj" />
   <Project Path="client/cs/src/Proton.Drive.Sdk/Proton.Drive.Sdk.csproj" />
+  <Project Path="client/cs/src/Proton.Sdk/Proton.Sdk.csproj" />
 </Solution>
