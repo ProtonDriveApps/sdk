@@ -5,6 +5,9 @@
   },
   "contexts": {
     "Error": {
+      "A message is required when reporting copyright infringement or stolen data": [
+        "É necessário enviar uma mensagem ao denunciar uma violação de direitos de autor ou o roubo de dados"
+      ],
       "Bookmark password is not available": [
         "A palavra-passe do marcador não se encontra disponível."
       ],
@@ -13,6 +16,9 @@
       ],
       "Cannot download a folder": [
         "Não é possível transferir uma pasta."
+      ],
+      "Cannot move item without a valid name, please rename the item first": [
+        "Não é possível mover o item sem um nome válido. Por favor, renomeie o item primeiro"
       ],
       "Cannot share root folder": [
         "Não é possível partilhar a pasta principal."
@@ -27,22 +33,34 @@
         "Operação de coópia abortada"
       ],
       "Copying item to a non-folder is not allowed": [
-        "Não é permitido copiar o item para um destino que não seja uma pasta"
+        "Não é permitido copiar um item para um diretório diferente"
+      ],
+      "Could not find an available name": [
+        "Não foi possível encontrar um nome disponível"
       ],
       "Could not load sharing details": [
         "Não foi possível carregar os detalhes de partilha"
       ],
+      "Could not load the image preview: ${ message }": [
+        "Não foi possível carregar a pré-visualização da imagem: ${ message }"
+      ],
+      "Could not read part of this file: ${ message }": [
+        "Não foi possível ler parte deste ficheiro: ${ message }"
+      ],
       "Could not unlock the parent folder": [
-        "Não foi possível desbloquear a pasta fonte"
+        "Não foi possível desbloquear a pasta principal"
       ],
       "Could not unlock this item": [
-        "Não fo possível desbloquear este item"
+        "Não foi possível desbloquear este item"
+      ],
+      "Creating documents in non-folders is not allowed": [
+        "Não é permitido criar documentos fora de pastas"
       ],
       "Creating files in non-folders is not allowed": [
         "Não é permitido criar ficheiros em itens que não sejam pastas."
       ],
       "Creating folders in non-folders is not allowed": [
-        "Não é permitido criar pastas em itens que não sejam pastas."
+        "Não é permitido criar pastas em elementos que não são pastas"
       ],
       "Device not found": [
         "O dispositivo não foi encontrado."
@@ -57,7 +75,7 @@
         "Erro ao desencriptar o nome do marcador: ${ message }"
       ],
       "Failed to decrypt bookmark password: ${ message }": [
-        "Erro ao desencriptar a palavra-passe do marcador: ${ message }"
+        "Falha na decifração da senha do marcador: ${ message }"
       ],
       "Failed to decrypt content key: ${ message }": [
         "Erro ao desencriptar a chave de conteúdo: ${ message }"
@@ -68,14 +86,23 @@
       "Failed to decrypt node key: ${ message }": [
         "Erro ao desencriptar chave do nó: ${ message }"
       ],
+      "Failed to decrypt revision metadata": [
+        "Não foi possível descodificar os metadados da revisão"
+      ],
       "Failed to get invitee keys": [
         "Não foi possível obter as chaves do convidado"
+      ],
+      "Failed to get inviter keys": [
+        "Não foi possível obter as chaves do convidante"
       ],
       "Failed to load the membership": [
         "Falha ao carregar a subscrição"
       ],
       "Failed to load the membership data": [
         "Não foi possível carregar a data de adesão"
+      ],
+      "Failed to verify invitation": [
+        "Não foi possível verificar o convite"
       ],
       "Failed to verify membership": [
         "Falha ao verificar a subscrição"
@@ -87,7 +114,7 @@
         "O ficheiro não tem revisão"
       ],
       "Image preview not found": [
-        "Pré-visualização não encontrada"
+        "A pré-visualização da imagem não foi encontrada"
       ],
       "Invalid URL": [
         "URL inválido"
@@ -99,10 +126,10 @@
         "O item não foi encontrado."
       ],
       "Legacy public link cannot be updated. Please re-create a new public link.": [
-        "Não é possível atualizar a ligação pública antiga. Cria uma nova ligação pública."
+        "O link público legado não pode ser atualizado. Crie um novo link público."
       ],
       "Missing inviter email": [
-        "Falta o ''e-mail'' de quem convidou"
+        "Email do convidador não encontrado"
       ],
       "Missing signature": [
         "Assinatura em falta"
@@ -127,16 +154,19 @@
         "O nome não pode estar vazio."
       ],
       "No file data was received. Please try again.": [
-        "Não foram recebidos os dados do ficheiro. Por favor, tente novamente."
+        "Não foram recebidos dados no ficheiro. Tente novamente."
+      ],
+      "Only admins can convert external invitations": [
+        "Apenas os administradores podem converter convites externos"
       ],
       "Operation aborted": [
-        "Operação cancelada"
+        "Operação abortada"
       ],
       "Operation failed, try again later": [
         "Operação falhou, tente novamente mais tarde"
       ],
       "Part of the file appears to be corrupted": [
-        "Parte do ficheiro parece ester corrompida"
+        "Uma parte do ficheiro parece estar corrompida"
       ],
       "Photo is already in the target album": [
         "A fotografia já está no álbum de destino"
@@ -154,10 +184,13 @@
         "O índice de pesquisa atingiu a quota de armazenamento"
       ],
       "Signature is missing": [
-        "A assinatura está em falta"
+        "A assinatura está faltando"
       ],
       "Signature verification failed": [
-        "Erro ao verificar a assinatura"
+        "Falhou a verificação da assinatura"
+      ],
+      "Signature verification failed: ${ errorMessage }": [
+        "Falha na verificação da assinatura: ${ errorMessage }"
       ],
       "Signature verification for ${ signatureType } failed": [
         "Erro na verificação de assinatura para ${ signatureType }"
@@ -174,6 +207,9 @@
       "Some invitations could not be loaded": [
         "Não foi possível carregar alguns convites"
       ],
+      "Some items could not be loaded": [
+        "Não foi possível carregar alguns itens"
+      ],
       "Something went wrong": [
         "Ocorreu um erro."
       ],
@@ -181,13 +217,13 @@
         "Ocorreu um erro. Tente novamente mais tarde."
       ],
       "The uploaded file does not match the original. Please try again.": [
-        "O ficheiro enviado não corresponde ao original. Por favor, tente novamente."
+        "O ficheiro carregado não corresponde ao original. Tente novamente."
       ],
       "This file has missing crypto material": [
         "Este ficheiro tem material de criptomoeda em falta"
       ],
       "This file has no version available to download": [
-        "O ficheiro não tem versão disponível para transferir"
+        "Este ficheiro não tem nenhuma versão disponível para download"
       ],
       "This file version could not be uploaded": [
         "Não foi possível enviar esta versão do ficheiro"
@@ -196,10 +232,10 @@
         "O item não tem pré-visualização de imagem"
       ],
       "This item is no longer shared": [
-        "Este item já não é partilhado"
+        "Este item não é mais compartilhado"
       ],
       "This item is not shared": [
-        "Este item não é partilhado"
+        "Este item não é compartilhado"
       ],
       "Too many server errors, please try again later": [
         "Demasiados erros do servidor. Tente novamente mais tarde."
@@ -211,13 +247,19 @@
         "Erro desconhecido"
       ],
       "Verification keys are not available": [
-        "As chaves de verificação não estão disponíveis."
+        "As chaves de verificação não estão disponíveis"
       ],
       "Verification keys for ${ signatureType } are not available": [
         "As chaves de verificação para ${ signatureType } não estão disponíveis."
       ],
       "You can create public links for your own files only": [
         "Só pode criar hiperligações públicas para os seus próprios ficheiros"
+      ],
+      "You can only leave items that are shared with you": [
+        "Só pode deixar itens que tenham sido partilhados consigo"
+      ],
+      "You can only upload a new version to a file": [
+        "Só é possível carregar uma nova versão de um ficheiro"
       ],
       "You can update a public link for your own files only": [
         "Pode atualizar uma hiperligação pública apenas para os seus próprios ficheiros "
