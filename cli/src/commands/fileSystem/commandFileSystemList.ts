@@ -115,31 +115,19 @@ export class CommandFileSystemList implements Command {
         const parentNode = await paths.getNode(pathString);
         const filterOptions = options.nodeType ? { type: options.nodeType } : undefined;
         const childrenIterator = sdk.iterateFolderChildren(parentNode, filterOptions);
-        await printIterable(childrenIterator, options.json, (node) => this.printNodeHuman(node));
+        await printIterable(childrenIterator, options.json, (node) => printNodeHuman(node));
     }
 
     private async printSharedNodes(sdk: ProtonDriveClient | ProtonDrivePhotosClient, options: { json: boolean }) {
-        await printIterable(sdk.iterateSharedNodes(), options.json, (node) => this.printNodeHuman(node));
+        await printIterable(sdk.iterateSharedNodes(), options.json, (node) => printNodeHuman(node));
     }
 
     private async printSharedWithMe(sdk: ProtonDriveClient | ProtonDrivePhotosClient, options: { json: boolean }) {
-        await printIterable(sdk.iterateSharedNodesWithMe(), options.json, (node) => this.printNodeHuman(node));
+        await printIterable(sdk.iterateSharedNodesWithMe(), options.json, (node) => printNodeHuman(node));
     }
 
     private async printTrashedNodes(sdk: ProtonDriveClient | ProtonDrivePhotosClient, options: { json: boolean }) {
-        await printIterable(sdk.iterateTrashedNodes(), options.json, (node) => this.printNodeHuman(node));
-    }
-
-    private printNodeHuman(node: NodeEntity): void {
-        const type = node.type === 'file' ? '📄' : '🗂️';
-        const sharedFlag = node.isShared ? '🔗' : '  '; // Two spaces to align with the shared icon.
-        const permissionFlag = formatMemberRole(node.directRole);
-        const author = formatAuthor(node.keyAuthor);
-        const created = formatDate(node.creationTime, true);
-        const claimedSize = getClaimedSize(node);
-        const size = claimedSize ? formatSize(claimedSize, true) : '-';
-        const name = getName(node);
-        console.log(sanitizeTerminalText(`${type}${sharedFlag}${permissionFlag} ${author} ${created} ${size} ${name}`));
+        await printIterable(sdk.iterateTrashedNodes(), options.json, (node) => printNodeHuman(node));
     }
 
     private printDeviceHuman(device: Device): void {
@@ -147,4 +135,16 @@ export class CommandFileSystemList implements Command {
             sanitizeTerminalText(`${device.type} ${device.name.ok ? device.name.value : device.name.error.name}`),
         );
     }
+}
+
+export function printNodeHuman(node: NodeEntity): void {
+    const type = node.type === 'file' ? '📄' : '🗂️';
+    const sharedFlag = node.isShared ? '🔗' : '  '; // Two spaces to align with the shared icon.
+    const permissionFlag = formatMemberRole(node.directRole);
+    const author = formatAuthor(node.keyAuthor);
+    const created = formatDate(node.creationTime, true);
+    const claimedSize = getClaimedSize(node);
+    const size = claimedSize ? formatSize(claimedSize, true) : '-';
+    const name = getName(node);
+    console.log(sanitizeTerminalText(`${type}${sharedFlag}${permissionFlag} ${author} ${created} ${size} ${name}`));
 }

@@ -2,8 +2,17 @@ import { readFile, stat } from 'node:fs/promises';
 
 import { ValidationError } from '@protontech/drive-sdk';
 
+import type { Options } from '../../cli';
+
 export const URL_ENV = 'PROTON_DRIVE_URL';
 export const PASSWORD_ENV = 'PROTON_DRIVE_URL_PASSWORD';
+
+export const SECRETS_FILE_OPTION: Options[string] = {
+    type: 'string',
+    short: 's',
+    default: '',
+    help: 'File with the link on the first line and the custom password on the second. Must be chmod 600.',
+};
 
 export type UrlAccessSecrets = {
     url: string;

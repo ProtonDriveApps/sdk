@@ -81,30 +81,53 @@ After a successful login, the CLI stores the session in the **OS secret store** 
 
 **Verbose output**: Use **`--verbose`** (`-v`) for logs directly in the console. Log level is configured separately, see [Environment variables](#environment-variables)).
 
-## Uploading through a shared link (URL access)
+## Shared links (URL access)
 
-`url-access upload` uploads into a folder shared by URL access with **editor** rights, without a Proton account on the machine. It suits unattended backups: the machine holds only the link and its password, never account credentials.
+The `url-access` commands work with a folder shared by URL access, without a Proton account on the machine: `list` and `download` need any link to the folder, and `upload` needs a link with **editor** rights. They suit unattended backups and restores: the machine holds only the link and its password, never account credentials.
 
 ```bash
 export PROTON_DRIVE_URL='https://drive.proton.me/urls/<token>#<generated-password>'
 export PROTON_DRIVE_URL_PASSWORD='<custom password>'   # omit if the link has none
 ./release/proton-drive url-access upload --remote-path /myhost ./backup.tar.gz.age
+./release/proton-drive url-access list /myhost
+./release/proton-drive url-access download /myhost/backup.tar.gz.age ./restore
 ```
 
 - **Secrets never go on the command line.** The part of the link after `#` is half of its password, so the whole link is a secret. Give both through `PROTON_DRIVE_URL` and `PROTON_DRIVE_URL_PASSWORD`, or `--secrets-file` (link on the first line, custom password on the second, `chmod 600`). On a terminal, the CLI prompts for whatever is missing, without echoing it. Logs record the link token (the part before `#`), not its password.
-- **No sign-in.** The command refuses to run while an account is signed in, so uploads are always anonymous. Anonymous uploads appear to the owner as uploaded by an anonymous user.
-- **Headless servers:** the default credentials store needs an OS secret service (libsecret on Linux), and the CLI fails at startup without one. Set `PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file`: this command never signs in, so no session is ever written.
-- **`--remote-path`** is a folder inside the shared folder (default: its root). Missing folders are created.
-- **Conflicts** default to `rename` for files and `merge` for folders, so unattended runs never prompt. `create-new-revision` is available on request. Trashing the remote copy is not offered: URL access cannot trash, and the server lets it delete only items created in the same session within the last hour.
+- **No sign-in.** The commands refuse to run while an account is signed in, so access is always anonymous. Anonymous uploads appear to the owner as uploaded by an anonymous user.
+- **Headless servers:** the default credentials store needs an OS secret service (libsecret on Linux), and the CLI fails at startup without one. Set `PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file`: these commands never sign in, so no session is ever written.
+- **Paths** are inside the shared folder; `/` is the shared folder itself.
+- **Conflicts** default to `rename` for files and `merge` for folders, so unattended runs never prompt.
+
+`upload`:
+
+- **`--remote-path`** is the folder to upload into (default: `/`). Missing folders are created.
+- `create-new-revision` is available on request. Trashing the remote copy is not offered: URL access cannot trash, and the server lets it delete only items created in the same session within the last hour.
 - **Thumbnails** are off by default; pass `--thumbnails` to generate them.
 
-What the link allows, set by the server, not by this command:
+`download`:
+
+- Downloads the current version of each file; earlier versions are available only from the owner's account.
+- Like `filesystem download`, compares each file with the SHA-1 its uploader recorded, but fails on a mismatch only when that checksum is marked as verified. The server does not mark anonymous uploads as verified, so files uploaded through a link are not checked this way. The SDK still checks every encrypted block, and age refuses to decrypt a modified archive.
+- `--preserve=timestamps` restores modification times.
+- Never deletes local data unless `delete-local` is chosen as a conflict strategy.
+
+What the link allows, set by the server, not by these commands:
 
 - Anyone with the link and its password can **read** everything in the shared folder. Encrypt backups before uploading.
 - Anyone with the link and its password can also **replace the contents of any file** in the folder, including files the owner uploaded, by adding a new revision. Earlier revisions stay in version history. Share a dedicated folder that holds nothing but backups.
 - The uploader cannot delete or prune older uploads. Remove them from the owner's account.
+- Downloads through a link do not verify who uploaded a file. Since link holders can replace files, keep checksums or signatures of your backups somewhere the link cannot write if you need to detect tampering.
 
-Create the link from a signed-in machine with `sharing set-url <path> --role editor --password <password>`. See [`examples/url-access-backup.sh`](examples/url-access-backup.sh) for an encrypted backup script built on this command.
+### Restoring a backup made with the example script
+
+```bash
+./release/proton-drive url-access list /myhost                       # pick an archive
+./release/proton-drive url-access download /myhost/<archive>.tar.gz.age ./restore
+age -d -i backup-key.txt ./restore/<archive>.tar.gz.age | tar -xzf - -C ./restore
+```
+
+Create the link from a signed-in machine with `sharing set-url <path> --role editor --password <password>`. See [`examples/url-access-backup.sh`](examples/url-access-backup.sh) for an encrypted backup script built on `url-access upload`.
 
 ## Thumbnails
 

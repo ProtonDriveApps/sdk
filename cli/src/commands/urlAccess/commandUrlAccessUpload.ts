@@ -2,24 +2,18 @@ import { lstat } from 'node:fs/promises';
 
 import { MemberRole, NodeEntity, NodeType, ValidationError } from '@protontech/drive-sdk';
 
-import { type ActionArgs, type Command, Options, type Paths, readPasswordLine } from '../../cli';
+import { type ActionArgs, type Command, Options, readPasswordLine } from '../../cli';
 import { runUpload } from '../fileSystem/commandFileSystemUpload';
 import { resolveLocalPaths } from '../fileSystem/localPath';
 import { ConflictChoice, getConflictChoicesHelp } from '../fileSystem/transferConflictResolver';
 import { ensureFolderPath } from './ensureFolderPath';
-import { PASSWORD_ENV, readUrlAccessSecrets } from './urlAccessSecrets';
+import { readUrlAccessSecrets, SECRETS_FILE_OPTION } from './urlAccessSecrets';
+import { assertSignedOut, authenticateLink } from './urlAccessSession';
 
 // No "replace" (trash the remote copy): URL access cannot trash, and it can
 // delete only nodes created in the same session within the last hour.
 const FILE_CONFLICT_STRATEGIES = [ConflictChoice.Rename, ConflictChoice.Skip, ConflictChoice.CreateNewRevision];
 const FOLDER_CONFLICT_STRATEGIES = [ConflictChoice.Merge, ConflictChoice.Rename, ConflictChoice.Skip];
-
-/**
- * Code the `drive/urls/{token}/auth` endpoint returns (HTTP 422, "Invalid SRP
- * parameter") when the link password check fails. WebClients' public-link
- * session treats it the same way (`ERROR_CODE_INVALID_SRP_PARAMS`).
- */
-const LINK_PASSWORD_REJECTED_CODE = 2026;
 
 export class CommandUrlAccessUpload implements Command {
     group = 'url-access';
@@ -35,12 +29,7 @@ export class CommandUrlAccessUpload implements Command {
             default: '/',
             help: 'Folder inside the shared folder to upload into. Missing folders are created.',
         },
-        'secrets-file': {
-            type: 'string',
-            short: 's',
-            default: '',
-            help: 'File with the link on the first line and the custom password on the second. Must be chmod 600.',
-        },
+        'secrets-file': SECRETS_FILE_OPTION,
         'file-conflict-strategy': {
             type: 'string',
             short: 'f',
@@ -120,34 +109,6 @@ export class CommandUrlAccessUpload implements Command {
         if (summary.failureCount > 0) {
             throw new ValidationError(`${summary.failureCount} item(s) failed to upload`);
         }
-    }
-}
-
-/**
- * Signed in, the SDK would sign uploads with the account's address key
- * instead of anonymously. A backup machine should hold only the link, never
- * account credentials.
- */
-export function assertSignedOut(auth: { isLoggedIn(): boolean }): void {
-    if (auth.isLoggedIn()) {
-        throw new ValidationError(
-            'url-access upload runs only while no account is signed in, so uploads stay anonymous. Sign out with "auth logout" first.',
-        );
-    }
-}
-
-export async function authenticateLink(paths: Pick<Paths, 'authPublicLinkSession'>, url: string, password: string) {
-    try {
-        return await paths.authPublicLinkSession(url, password);
-    } catch (error: unknown) {
-        if (error instanceof ValidationError && error.code === LINK_PASSWORD_REJECTED_CODE) {
-            throw new ValidationError(
-                `The link password was rejected (server: ${error.message}). Check ${PASSWORD_ENV} or the secrets file, and the part of the link after #.`,
-                error.code,
-                { cause: error },
-            );
-        }
-        throw error;
     }
 }
 
