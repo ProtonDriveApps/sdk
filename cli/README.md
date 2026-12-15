@@ -81,6 +81,31 @@ After a successful login, the CLI stores the session in the **OS secret store** 
 
 **Verbose output**: Use **`--verbose`** (`-v`) for logs directly in the console. Log level is configured separately, see [Environment variables](#environment-variables)).
 
+## Uploading through a shared link (URL access)
+
+`url-access upload` uploads into a folder shared by URL access with **editor** rights, without a Proton account on the machine. It suits unattended backups: the machine holds only the link and its password, never account credentials.
+
+```bash
+export PROTON_DRIVE_URL='https://drive.proton.me/urls/<token>#<generated-password>'
+export PROTON_DRIVE_URL_PASSWORD='<custom password>'   # omit if the link has none
+./release/proton-drive url-access upload --remote-path /myhost ./backup.tar.gz.age
+```
+
+- **Secrets never go on the command line.** The part of the link after `#` is half of its password, so the whole link is a secret. Give both through `PROTON_DRIVE_URL` and `PROTON_DRIVE_URL_PASSWORD`, or `--secrets-file` (link on the first line, custom password on the second, `chmod 600`). On a terminal, the CLI prompts for whatever is missing, without echoing it. Logs record the link token (the part before `#`), not its password.
+- **No sign-in.** The command refuses to run while an account is signed in, so uploads are always anonymous. Anonymous uploads appear to the owner as uploaded by an anonymous user.
+- **Headless servers:** the default credentials store needs an OS secret service (libsecret on Linux), and the CLI fails at startup without one. Set `PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file`: this command never signs in, so no session is ever written.
+- **`--remote-path`** is a folder inside the shared folder (default: its root). Missing folders are created.
+- **Conflicts** default to `rename` for files and `merge` for folders, so unattended runs never prompt. `create-new-revision` is available on request. Trashing the remote copy is not offered: URL access cannot trash, and the server lets it delete only items created in the same session within the last hour.
+- **Thumbnails** are off by default; pass `--thumbnails` to generate them.
+
+What the link allows, set by the server, not by this command:
+
+- Anyone with the link and its password can **read** everything in the shared folder. Encrypt backups before uploading.
+- Anyone with the link and its password can also **replace the contents of any file** in the folder, including files the owner uploaded, by adding a new revision. Earlier revisions stay in version history. Share a dedicated folder that holds nothing but backups.
+- The uploader cannot delete or prune older uploads. Remove them from the owner's account.
+
+Create the link from a signed-in machine with `sharing set-url <path> --role editor --password <password>`. See [`examples/url-access-backup.sh`](examples/url-access-backup.sh) for an encrypted backup script built on this command.
+
 ## Thumbnails
 
 On upload, the CLI generates WebP thumbnails for common image types (JPEG, PNG, GIF, BMP, TIFF, WebP) using [Bun's built-in image API](https://bun.com/docs/runtime/image) (requires Bun 1.3.14+). Use **`--skip-thumbnails`** (**`-t`**) on `filesystem upload` when you do not need previews or your system doesn't support Bun's image API.

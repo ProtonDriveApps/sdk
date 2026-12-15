@@ -34,6 +34,7 @@ import { CommandSharingRemoveUrl } from './sharing/commandSharingRemoveUrl';
 import { CommandSharingSetUrl } from './sharing/commandSharingSetUrl';
 import { CommandSharingStatus } from './sharing/commandSharingStatus';
 import { CommandTakeoutRun } from './takeout/commandTakeoutRun';
+import { CommandUrlAccessUpload } from './urlAccess/commandUrlAccessUpload';
 
 export const COMMANDS = applyDefaultCliOptions([
     new CommandAuthLogin(),
@@ -77,4 +78,7 @@ export const COMMANDS = applyDefaultCliOptions([
 
     // Takeout commands
     new CommandTakeoutRun(),
+
+    // URL access commands (no sign-in)
+    new CommandUrlAccessUpload(),
 ]);
