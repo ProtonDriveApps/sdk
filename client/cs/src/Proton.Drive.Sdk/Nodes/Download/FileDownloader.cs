@@ -31,6 +31,16 @@ public sealed partial class FileDownloader : IFileDownloader
         return BuildDownloadController(contentOutputStream, ownsOutputStream: true, onProgress, cancellationToken);
     }
 
+    public ValueTask<Stream> GetSeekableStreamAsync(CancellationToken cancellationToken)
+    {
+        return GetSeekableStreamAsync(SeekableRevisionStream.DefaultCachedBlockCount, cancellationToken);
+    }
+
+    public ValueTask<Stream> GetSeekableStreamAsync(int cachedBlockCount, CancellationToken cancellationToken)
+    {
+        return SeekableDownload.OpenAsync(_client, _revisionUid, _queueToken, cachedBlockCount, cancellationToken);
+    }
+
     public void Dispose()
     {
         _client.DownloadQueue.RemoveFileFromQueue(_queueToken);

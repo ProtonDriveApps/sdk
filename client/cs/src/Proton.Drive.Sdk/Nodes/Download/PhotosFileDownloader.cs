@@ -32,6 +32,26 @@ public sealed partial class PhotosFileDownloader : IFileDownloader
         return DownloadToStream(stream, ownsOutputStream: true, onProgress, cancellationToken);
     }
 
+    public ValueTask<Stream> GetSeekableStreamAsync(CancellationToken cancellationToken)
+    {
+        return GetSeekableStreamAsync(SeekableRevisionStream.DefaultCachedBlockCount, cancellationToken);
+    }
+
+    public async ValueTask<Stream> GetSeekableStreamAsync(int cachedBlockCount, CancellationToken cancellationToken)
+    {
+        SeekableRevisionStream.CheckCachedBlockCount(cachedBlockCount);
+
+        var result = await _client.GetNodeAsync(_photoUid, cancellationToken).ConfigureAwait(false);
+
+        if (result is not FileNode fileNode)
+        {
+            throw new NodeNotFoundException(_photoUid, "Photo node not found for download");
+        }
+
+        return await SeekableDownload.OpenAsync(_client.DriveClient, fileNode.ActiveRevision.Uid, _queueToken, cachedBlockCount, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public void Dispose()
     {
         _client.DriveClient.DownloadQueue.RemoveFileFromQueue(_queueToken);

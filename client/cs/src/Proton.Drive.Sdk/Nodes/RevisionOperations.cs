@@ -2,6 +2,7 @@ using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
+using Proton.Sdk;
 
 namespace Proton.Drive.Sdk.Nodes;
 
@@ -41,15 +42,22 @@ internal static class RevisionOperations
 
         var contentReadingSecrets = client.Cryptography.Revision.GetContentReadingSecretsOrThrow(fileSecrets, revisionUid.NodeUid);
 
-        var claimedSize = await GetClaimedSizeAsync(client, revisionResponse.Revision, contentReadingSecrets, cancellationToken).ConfigureAwait(false);
+        var extendedAttributes = await ReadExtendedAttributesAsync(
+            client, revisionResponse.Revision, contentReadingSecrets, cancellationToken).ConfigureAwait(false);
+
+        var commonAttributes = extendedAttributes.TryGetValueElseError(out var attributes, out var attributesError) ? attributes?.Common : null;
 
         return new DownloadState(
             revisionUid,
             contentReadingSecrets,
             revisionResponse.Revision,
-            claimedSize,
+            commonAttributes?.Size,
             queueToken,
-            client.Telemetry.GetLogger("Download state"));
+            client.Telemetry.GetLogger("Download state"))
+        {
+            ClaimedBlockSizes = commonAttributes?.BlockSizes,
+            ExtendedAttributesError = attributesError,
+        };
     }
 
     public static RevisionReader OpenForReading(ProtonDriveClient client, DownloadState downloadState)
@@ -57,7 +65,7 @@ internal static class RevisionOperations
         return new RevisionReader(client, downloadState);
     }
 
-    public static async ValueTask<long?> GetClaimedSizeAsync(
+    public static async ValueTask<Result<ExtendedAttributes?, ProtonDriveError>> ReadExtendedAttributesAsync(
         ProtonDriveClient client,
         RevisionDto revision,
         ContentReadingSecrets secrets,
@@ -67,9 +75,6 @@ internal static class RevisionOperations
 
         var decryptedExtendedAttributes = client.Cryptography.Revision.DecryptExtendedAttributes(secrets, revision.ExtendedAttributes, contentAuthorKeys);
 
-        var extendedAttributes = ExtendedAttributesReader.Read(decryptedExtendedAttributes);
-
-        // Whatever cannot be decrypted or read gives no claimed size. The signature is not checked here.
-        return extendedAttributes.TryGetValueElseError(out var attributes, out _) ? attributes?.Common?.Size : null;
+        return ExtendedAttributesReader.Read(decryptedExtendedAttributes);
     }
 }
