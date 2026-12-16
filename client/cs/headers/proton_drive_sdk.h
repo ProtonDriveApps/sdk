@@ -22,4 +22,8 @@ void proton_drive_sdk_handle_response(
     ByteArray response
 );
 
+// Sets the thread pool's maximum to max_threads, lowering the minimum to it if needed, process-wide; call it before creating the first client.
+// Returns false for a value below 1 or one the runtime rejects.
+bool limit_managed_thread_pool(int32_t max_threads);
+
 #endif // PROTON_DRIVE_SDK_H
