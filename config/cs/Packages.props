@@ -19,7 +19,7 @@
     <PackageVersion Include="Roslynator.Formatting.Analyzers" Version="5.0.1" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.37.0.15768" />
     <PackageVersion Include="StyleCop.Analyzers" Version="1.3.180" />
-    <PackageVersion Include="Proton.Cryptography" Version="0.41.0" />
+    <PackageVersion Include="Proton.Cryptography" Version="0.41.1" />
     <PackageVersion Include="System.Numerics.Tensors" Version="11.0.0" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />

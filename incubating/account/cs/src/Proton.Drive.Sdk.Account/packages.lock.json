@@ -376,7 +376,7 @@
           "CommunityToolkit.HighPerformance": "[8.4.2, )",
           "Microsoft.Data.Sqlite.Core": "[11.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "Proton.Cryptography": "[0.41.0, )",
+          "Proton.Cryptography": "[0.41.1, )",
           "SQLite": "[3.54.1, )",
           "SQLitePCLRaw.config.e_sqlite3": "[3.0.5, )"
         }
@@ -407,9 +407,9 @@
       },
       "Proton.Cryptography": {
         "type": "CentralTransitive",
-        "requested": "[0.41.0, )",
-        "resolved": "0.41.0",
-        "contentHash": "obsyywlXCQO8hlxkd3mkjun0eGcWXgpdpZRwdkYf0omjFtp3KABer3AJDhQjFx0kvoGKxBQOSvdGR0U38XgwHg==",
+        "requested": "[0.41.1, )",
+        "resolved": "0.41.1",
+        "contentHash": "c4cTC3XRN6SUDLvvKewRQ8B6zNHV16EcfM8kn7MWSt+TUGsXxt61r3ShOsn8IMA1owvVVBofWIHSEJhYl6ztUg==",
         "dependencies": {
           "CommunityToolkit.HighPerformance": "8.4.2"
         }
