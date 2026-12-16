@@ -28,6 +28,8 @@ public struct ProtonDriveClientConfiguration: Sendable {
     
     let httpApiCallsTimeout: Int32?
     let httpStorageCallsTimeout: Int32?
+
+    let blockTransferParallelism: Int32?
     
     let downloadOperationalResilience: OperationalResilience
     let uploadOperationalResilience: OperationalResilience
@@ -49,8 +51,10 @@ public struct ProtonDriveClientConfiguration: Sendable {
         boundStreamsCreator: @Sendable @escaping () throws -> (InputStream, OutputStream, Int) = defaultBoundStreamsCreator,
         downloadStreamCreator: @Sendable @escaping (URLSession.AsyncBytes) -> AnyAsyncSequence<UInt8> = defaultDownloadStreamCreator,
         secondLevelCache: SecondLevelCacheConfiguration? = nil, // if not set, nothing is stored outside memory
-        searchIndexPath: String? = nil // if not set, the search index is kept in memory; used only by builds with search
+        searchIndexPath: String? = nil, // if not set, the search index is kept in memory; used only by builds with search
+        blockTransferParallelism: Int32? = nil // blocks transferred at once by the upload and download queues; must be at least 1; if not set, the SDK default (6) is used
     ) {
+        precondition(blockTransferParallelism.map { $0 >= 1 } ?? true, "blockTransferParallelism must be at least 1")
         self.baseURL = baseURL
         self.clientUID = clientUID
         self.httpTransferBufferSize = httpTransferBufferSize
@@ -62,5 +66,22 @@ public struct ProtonDriveClientConfiguration: Sendable {
         self.downloadStreamCreator = downloadStreamCreator
         self.secondLevelCache = secondLevelCache
         self.searchIndexPath = searchIndexPath
+        self.blockTransferParallelism = blockTransferParallelism
+    }
+}
+
+extension Proton_Drive_Sdk_ProtonDriveClientOptions {
+    init(configuration: ProtonDriveClientConfiguration) {
+        self.init()
+        uid = configuration.clientUID
+        if let httpApiCallsTimeout = configuration.httpApiCallsTimeout {
+            apiCallTimeout = httpApiCallsTimeout
+        }
+        if let httpStorageCallsTimeout = configuration.httpStorageCallsTimeout {
+            storageCallTimeout = httpStorageCallsTimeout
+        }
+        if let blockTransferParallelism = configuration.blockTransferParallelism {
+            self.blockTransferParallelism = blockTransferParallelism
+        }
     }
 }

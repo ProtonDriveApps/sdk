@@ -126,15 +126,7 @@ public actor ProtonDriveClient: Sendable, ProtonSDKClient {
                 $0.searchIndexPath = searchIndexPath
             }
 
-            $0.clientOptions = Proton_Drive_Sdk_ProtonDriveClientOptions.with {
-                $0.uid = configuration.clientUID
-                if let httpApiCallsTimeout = configuration.httpApiCallsTimeout {
-                    $0.apiCallTimeout = httpApiCallsTimeout
-                }
-                if let httpStorageCallsTimeout = configuration.httpStorageCallsTimeout {
-                    $0.storageCallTimeout = httpStorageCallsTimeout
-                }
-            }
+            $0.clientOptions = Proton_Drive_Sdk_ProtonDriveClientOptions(configuration: configuration)
         }
 
         // The registry retains the provider, which holds this client weakly. This client's
