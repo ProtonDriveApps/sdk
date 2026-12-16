@@ -54,6 +54,14 @@
     <NativeLib>Static</NativeLib>
   </PropertyGroup>
 
+  <!-- Disabling dehydration reduces the SDK's memory footprint on iOS, which helps in memory-constrained environments
+       such as the iOS File Provider extension (limited to about 20 MB).
+       A dehydrated image rewrites all its static data at startup, so all those pages stay dirty for the process lifetime.
+       Without dehydration, iOS only dirties the pages the SDK touches, which saves about 4.4 MiB on an iPhone 14. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('ios'))">
+    <IlcDehydrate>false</IlcDehydrate>
+  </PropertyGroup>
+
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('ios'))">
     <LinkerArg Include="-isysroot $(iPhoneOSSdkPath)" /> <!-- passed from command line -->
     <LinkerArg Include="-lc++" />
