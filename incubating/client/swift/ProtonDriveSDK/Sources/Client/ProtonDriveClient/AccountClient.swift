@@ -69,10 +69,11 @@ let cCompatibleAccountClientRequest: CCallbackWithCallbackPointer = { statePoint
     }
     guard let driveClient = provider.get(callbackPointer: callbackPointer) else { return }
 
+    // Decode before returning: the caller keeps byteArray alive only for the duration of this call.
+    let request = Proton_Drive_Sdk_AccountRequest(byteArray: byteArray)
+
     Task { [driveClient] in
         let accountClient = driveClient.accountClient
-
-        let request = Proton_Drive_Sdk_AccountRequest(byteArray: byteArray)
 
         switch request.payload {
         case .getAddress(let request):
