@@ -274,7 +274,7 @@ internal sealed class NodeProvider(
 
             var folderSecrets = conversionResult.Metadata.GetFolderSecretsOrThrow();
 
-            // The first error is what tells why the folder has no key.
+            // The first exception is what tells why the folder has no key.
             currentParentSecrets = _client.Cryptography.Node.GetNodeDecryptionSecretsOrThrow(
                 folderSecrets,
                 conversionResult.Metadata.Node.Uid,

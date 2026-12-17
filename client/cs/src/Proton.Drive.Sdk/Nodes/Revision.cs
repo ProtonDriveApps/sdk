@@ -13,5 +13,5 @@ public sealed record Revision
     public DateTimeOffset? ClaimedModificationTime { get; init; }
     public required IReadOnlyList<ThumbnailHeader> Thumbnails { get; init; }
     public required IReadOnlyList<AdditionalMetadataProperty>? ClaimedAdditionalMetadata { get; init; }
-    public Result<Author, SignatureVerificationError>? ContentAuthor { get; init; }
+    public Result<Author, UnverifiedAuthor>? ContentAuthor { get; init; }
 }

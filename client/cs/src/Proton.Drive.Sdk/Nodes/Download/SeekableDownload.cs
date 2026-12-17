@@ -30,9 +30,9 @@ internal static class SeekableDownload
 
     public static IReadOnlyList<int> GetBlockSizes(DownloadState downloadState)
     {
-        if (downloadState.ExtendedAttributesError is { } error)
+        if (downloadState.ExtendedAttributesException is { } exception)
         {
-            throw new SeekingNotSupportedException("This file cannot be read in parts. Download the whole file instead.", error.ToException());
+            throw new SeekingNotSupportedException("This file cannot be read in parts. Download the whole file instead.", exception);
         }
 
         var blockSizes = downloadState.ClaimedBlockSizes;

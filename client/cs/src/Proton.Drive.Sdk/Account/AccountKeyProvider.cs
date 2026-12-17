@@ -60,7 +60,7 @@ internal sealed class AccountKeyProvider(IProtonAccountClient accountClient)
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
-            return new AuthorKeys(new Author { EmailAddress = emailAddress }, [], e.ToProtonDriveError());
+            return new AuthorKeys(new Author { EmailAddress = emailAddress }, [], e);
         }
     }
 

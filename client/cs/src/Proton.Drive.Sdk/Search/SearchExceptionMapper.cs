@@ -41,38 +41,38 @@ internal static class SearchExceptionMapper
         return new DriveSdkClientError.IterationFailed(exception.Message);
     }
 
-    internal static ProtonDriveError ToProtonDriveError(DriveSdkClientError error)
+    internal static string ToMessage(DriveSdkClientError error)
         => error switch
         {
-            DriveSdkClientError.IterationFailed iterationFailed => new ProtonDriveError(iterationFailed.Message),
-            DriveSdkClientError.InvalidNode invalidNode => new ProtonDriveError(SearchNodeUidMapping.ToWireFormat(invalidNode.NodeUid)),
-            _ => new ProtonDriveError(error.ToString()),
+            DriveSdkClientError.IterationFailed iterationFailed => iterationFailed.Message,
+            DriveSdkClientError.InvalidNode invalidNode => SearchNodeUidMapping.ToWireFormat(invalidNode.NodeUid),
+            _ => error.ToString(),
         };
 
-    internal static ProtonDriveError ToProtonDriveError(SearchEngineError error)
+    internal static string ToMessage(SearchEngineError error)
         => error switch
         {
-            SearchEngineError.Uninitialised => new ProtonDriveError("Search engine is not initialized."),
-            SearchEngineError.ReindexRequired => new ProtonDriveError("Search index is incompatible with this version."),
-            SearchEngineError.IndexEmpty => new ProtonDriveError("Search index is empty."),
-            SearchEngineError.Storage(var storageMessage) => new ProtonDriveError(storageMessage),
-            SearchEngineError.Http(var httpMessage) => new ProtonDriveError(httpMessage),
-            SearchEngineError.Search(var searchMessage) => new ProtonDriveError(searchMessage),
-            SearchEngineError.Serde => new ProtonDriveError("Search index serialization failed."),
-            SearchEngineError.NoEntropySource => new ProtonDriveError("Search engine has no entropy source."),
-            SearchEngineError.IndexSizeLimit => new ProtonDriveError("Search index reached the configured size limit."),
-            _ => new ProtonDriveError(error.ToString()),
+            SearchEngineError.Uninitialised => "Search engine is not initialized.",
+            SearchEngineError.ReindexRequired => "Search index is incompatible with this version.",
+            SearchEngineError.IndexEmpty => "Search index is empty.",
+            SearchEngineError.Storage(var storageMessage) => storageMessage,
+            SearchEngineError.Http(var httpMessage) => httpMessage,
+            SearchEngineError.Search(var searchMessage) => searchMessage,
+            SearchEngineError.Serde => "Search index serialization failed.",
+            SearchEngineError.NoEntropySource => "Search engine has no entropy source.",
+            SearchEngineError.IndexSizeLimit => "Search index reached the configured size limit.",
+            _ => error.ToString(),
         };
 
-    internal static ProtonDriveError ToProtonDriveError(ExtractEngineError error)
+    internal static string ToMessage(ExtractEngineError error)
         => error switch
         {
-            ExtractEngineError.DriveSdkClient(var driveError) => ToProtonDriveError(driveError),
-            ExtractEngineError.Http(var httpMessage) => new ProtonDriveError(httpMessage),
-            ExtractEngineError.Callback(var callbackMessage) => new ProtonDriveError(callbackMessage),
-            ExtractEngineError.Serde => new ProtonDriveError("Search extraction serialization failed."),
-            ExtractEngineError.QueueNotRequested => new ProtonDriveError("Search extraction queue has not been requested yet."),
-            _ => new ProtonDriveError(error.ToString()),
+            ExtractEngineError.DriveSdkClient(var driveError) => ToMessage(driveError),
+            ExtractEngineError.Http(var httpMessage) => httpMessage,
+            ExtractEngineError.Callback(var callbackMessage) => callbackMessage,
+            ExtractEngineError.Serde => "Search extraction serialization failed.",
+            ExtractEngineError.QueueNotRequested => "Search extraction queue has not been requested yet.",
+            _ => error.ToString(),
         };
 
     internal static Exception ToProtonDriveException(Exception exception)
@@ -101,7 +101,7 @@ internal static class SearchExceptionMapper
     }
 
     private static Exception ToProtonDriveException(SearchEngineError error)
-        => new SearchException(ToProtonDriveError(error));
+        => new SearchException(ToMessage(error));
 
     private static Exception ToProtonDriveException(ExtractEngineError error)
     {
@@ -111,7 +111,7 @@ internal static class SearchExceptionMapper
             return new NodeNotFoundException(nodeUid, $"Node not found: {SearchNodeUidMapping.ToWireFormat(invalidNode.NodeUid)}");
         }
 
-        return new SearchException(ToProtonDriveError(error));
+        return new SearchException(ToMessage(error));
     }
 
     private static SearchNodeUid ParseSearchNodeUidOrOpaque(string invalidNodeId)

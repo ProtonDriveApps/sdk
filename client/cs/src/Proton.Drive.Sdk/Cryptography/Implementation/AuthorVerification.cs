@@ -70,7 +70,7 @@ internal static class AuthorVerification
 
             authorshipVerificationFailure = new AuthorshipVerificationFailure(
                 SignatureVerificationFailureReason.VerificationError,
-                verificationException.ToProtonDriveError());
+                verificationException);
 
             return plaintext;
         }
@@ -131,7 +131,7 @@ internal static class AuthorVerification
     /// </summary>
     public static SignatureVerificationFailureReason? GetReasonWithoutVerifiableSignature(AuthorKeys authorKeys)
     {
-        if (authorKeys.FetchError is not null)
+        if (authorKeys.FetchException is not null)
         {
             return SignatureVerificationFailureReason.VerificationKeysUnavailable;
         }
@@ -142,29 +142,32 @@ internal static class AuthorVerification
     }
 
     /// <summary>
-    /// Builds the author result of data that was decrypted: the claimed author when it could be verified, otherwise the error with its
-    /// reason. The inner error is the error that fetching the keys of the author raised, if there was one, and otherwise the one that
-    /// the verification raised.
+    /// Builds the author result of data that was decrypted: the claimed author when it could be verified, otherwise the claimed author as
+    /// an <see cref="UnverifiedAuthor"/> whose exception carries the reason.
+    /// The inner exception is the one that fetching the keys of the author raised, if there was one, and otherwise the one that the verification raised.
     /// </summary>
-    public static Result<Author, SignatureVerificationError> ToAuthorResult(AuthorKeys authorKeys, AuthorshipVerificationFailure? failure)
+    public static Result<Author, UnverifiedAuthor> ToAuthorResult(AuthorKeys authorKeys, AuthorshipVerificationFailure? failure)
     {
         if (failure is not { } verificationFailure)
         {
             return authorKeys.Author;
         }
 
-        return new SignatureVerificationError(
+        return new UnverifiedAuthor(
             authorKeys.Author,
-            verificationFailure.Reason,
-            innerError: authorKeys.FetchError ?? verificationFailure.Error);
+            new SignatureVerificationException(
+                verificationFailure.Reason,
+                innerException: authorKeys.FetchException ?? verificationFailure.Exception));
     }
 
     /// <summary>
     /// Builds the author result of data that could not be decrypted.
     /// </summary>
-    public static SignatureVerificationError ToDecryptionFailedError(Author claimedAuthor, string message, ProtonDriveError? innerError = null)
+    public static UnverifiedAuthor ToDecryptionFailedAuthor(Author claimedAuthor, string message, Exception? innerException = null)
     {
-        return new SignatureVerificationError(claimedAuthor, SignatureVerificationFailureReason.DecryptionFailed, message, innerError);
+        return new UnverifiedAuthor(
+            claimedAuthor,
+            new SignatureVerificationException(SignatureVerificationFailureReason.DecryptionFailed, message, innerException));
     }
 
     public static PgpKeyRing GetKeyRing(AuthorKeys authorKeys, PgpPrivateKey anonymousFallbackKey)

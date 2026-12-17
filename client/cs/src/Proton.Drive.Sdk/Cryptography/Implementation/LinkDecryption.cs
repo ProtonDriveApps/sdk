@@ -1,6 +1,6 @@
 using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Links;
-using Proton.Drive.Sdk.Nodes;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Sdk;
 using Proton.Sdk.Cryptography;
 
@@ -33,7 +33,7 @@ internal static class LinkDecryption
         };
     }
 
-    private static Result<PhasedDecryptionOutput<ReadOnlyMemory<byte>>, DecryptionError> DecryptPassphrase(
+    private static Result<PhasedDecryptionOutput<ReadOnlyMemory<byte>>, NodeMetadataDecryptionException> DecryptPassphrase(
         PgpPrivateKey parentNodeKey,
         PgpArmoredMessage encryptedPassphrase,
         PgpArmoredSignature? signature,
@@ -65,13 +65,13 @@ internal static class LinkDecryption
         }
         catch (Exception e)
         {
-            return new DecryptionError("Key decryption failed", e.ToProtonDriveError());
+            return new NodeMetadataDecryptionException(NodeMetadataPart.Passphrase, e);
         }
     }
 
-    private static Result<PgpPrivateKey, DecryptionError> UnlockNodeKey(
+    private static Result<PgpPrivateKey, NodeMetadataDecryptionException> UnlockNodeKey(
         PgpArmoredSecretKey lockedKey,
-        Result<PhasedDecryptionOutput<ReadOnlyMemory<byte>>, DecryptionError> passphraseResult)
+        Result<PhasedDecryptionOutput<ReadOnlyMemory<byte>>, NodeMetadataDecryptionException> passphraseResult)
     {
         // The key is the passphrase and what it unlocks, which has one failure: when the passphrase fails, the node key is not unlocked.
         if (!passphraseResult.TryGetValueElseError(out var passphrase, out var error))
@@ -85,7 +85,7 @@ internal static class LinkDecryption
         }
         catch (Exception e)
         {
-            return new DecryptionError("Key decryption failed", e.ToProtonDriveError());
+            return new NodeMetadataDecryptionException(NodeMetadataPart.Key, e);
         }
     }
 
@@ -120,22 +120,22 @@ internal static class LinkDecryption
         }
         catch (Exception e)
         {
-            var libraryError = e.ToProtonDriveError();
+            var decryptionException = new NodeMetadataDecryptionException(NodeMetadataPart.Name, e);
 
             return new NameDecryptionOutput(
                 null,
-                new DecryptionError("Name decryption failed", libraryError),
-                AuthorVerification.ToDecryptionFailedError(authorKeys.Author, "Name decryption failed", libraryError));
+                decryptionException,
+                AuthorVerification.ToDecryptionFailedAuthor(authorKeys.Author, "Name decryption failed", decryptionException));
         }
     }
 
     private readonly struct NameDecryptionOutput(
         PgpSessionKey? sessionKey,
-        Result<ReadOnlyMemory<byte>, DecryptionError> name,
-        Result<Author, SignatureVerificationError> author)
+        Result<ReadOnlyMemory<byte>, NodeMetadataDecryptionException> name,
+        Result<Author, UnverifiedAuthor> author)
     {
         public PgpSessionKey? SessionKey { get; } = sessionKey;
-        public Result<ReadOnlyMemory<byte>, DecryptionError> Name { get; } = name;
-        public Result<Author, SignatureVerificationError> Author { get; } = author;
+        public Result<ReadOnlyMemory<byte>, NodeMetadataDecryptionException> Name { get; } = name;
+        public Result<Author, UnverifiedAuthor> Author { get; } = author;
     }
 }

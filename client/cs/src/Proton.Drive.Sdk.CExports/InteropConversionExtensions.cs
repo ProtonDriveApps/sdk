@@ -331,21 +331,18 @@ internal static class InteropConversionExtensions
         }
     }
 
-    extension(ProtonDriveError error)
+    extension(Exception exception)
     {
+        /// <summary>
+        /// Converts an exception chain to a drive error: the message of each exception, then its inner exception.
+        /// </summary>
         public DriveError ToInterop()
         {
-            var driveError = new DriveError
+            return new DriveError
             {
-                InnerError = error.InnerError?.ToInterop(),
+                Message = exception.Message,
+                InnerError = exception.InnerException?.ToInterop(),
             };
-
-            if (error.Message != null)
-            {
-                driveError.Message = error.Message;
-            }
-
-            return driveError;
         }
     }
 
@@ -498,13 +495,13 @@ internal static class InteropConversionExtensions
         }
     }
 
-    extension(Result<Sdk.Author, Nodes.SignatureVerificationError> result)
+    extension(Result<Sdk.Author, Sdk.UnverifiedAuthor> result)
     {
         public AuthorResult ToInterop()
         {
             var authorResult = new AuthorResult();
 
-            if (result.TryGetValueElseError(out var author, out var error))
+            if (result.TryGetValueElseError(out var author, out var unverifiedAuthor))
             {
                 var authorResultValue = new Author();
                 if (author.EmailAddress != null)
@@ -517,9 +514,9 @@ internal static class InteropConversionExtensions
             else
             {
                 var claimedAuthor = new Author();
-                if (error.ClaimedAuthor.EmailAddress != null)
+                if (unverifiedAuthor.ClaimedAuthor.EmailAddress != null)
                 {
-                    claimedAuthor.EmailAddress = error.ClaimedAuthor.EmailAddress;
+                    claimedAuthor.EmailAddress = unverifiedAuthor.ClaimedAuthor.EmailAddress;
                 }
 
                 authorResult.Error = new SignatureVerificationError
@@ -527,13 +524,10 @@ internal static class InteropConversionExtensions
                     ClaimedAuthor = claimedAuthor,
                 };
 
-                if (error.Message != null)
-                {
-                    // TODO change message to be a DriveError
-                    authorResult.Error.Message = error.FlattenMessage();
-                }
+                // TODO change message to be a DriveError
+                authorResult.Error.Message = unverifiedAuthor.Exception.FlattenMessage();
 
-                if (error.Reason is { } reason)
+                if (unverifiedAuthor.Exception.Reason is { } reason)
                 {
                     authorResult.Error.Reason = reason.ToInterop();
                 }
@@ -597,7 +591,7 @@ internal static class InteropConversionExtensions
         }
     }
 
-    extension(Result<string, ProtonDriveError> result)
+    extension(Result<string, Exception> result)
     {
         public StringResult ToInterop()
         {

@@ -18,12 +18,4 @@ public sealed class SearchException : ProtonDriveException
         : base(message, innerException)
     {
     }
-
-    public SearchException(ProtonDriveError error)
-        : base(error.Message)
-    {
-        Error = error;
-    }
-
-    public ProtonDriveError? Error { get; }
 }

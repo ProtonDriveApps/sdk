@@ -31,17 +31,17 @@ internal static class SearchNodeMapper
             ToUnixSeconds(node.CreationTime),
             modificationTime,
             node.TrashTime is { } trashTime ? ToUnixSeconds(trashTime) : null,
-            [.. node.Errors.Select(static error => error.Message ?? error.ToString() ?? string.Empty)]);
+            [.. node.Errors.Select(static error => error.Message)]);
     }
 
-    private static (string Name, string? NameError) MapName(Result<string, ProtonDriveError> name)
+    private static (string Name, string? NameError) MapName(Result<string, Exception> name)
     {
         if (name.TryGetValueElseError(out var decryptedName, out var error))
         {
             return (decryptedName, null);
         }
 
-        return (error.Message ?? "?", error.Message);
+        return (error.Message, error.Message);
     }
 
     private static long MapModificationTime(Nodes.Node node)
@@ -80,7 +80,7 @@ internal static class SearchNodeMapper
                 revision.Uid.ToString(),
                 ToSearchRevisionState(revision.State),
                 ToUnixSeconds(revision.CreationTime),
-                ToFfiAuthor(revision.ContentAuthor ?? Result<DriveAuthor, SignatureVerificationError>.Success(DriveAuthor.Anonymous)),
+                ToFfiAuthor(revision.ContentAuthor ?? Result<DriveAuthor, UnverifiedAuthor>.Success(DriveAuthor.Anonymous)),
                 checked((ulong)Math.Max(revision.StorageSize, 0)),
                 false,
                 revision.ClaimedSize is { } claimedSize ? checked((ulong)claimedSize) : null,
@@ -103,9 +103,9 @@ internal static class SearchNodeMapper
             ToFfiAuthor(membership.SharedBy));
     }
 
-    private static FfiAuthor ToFfiAuthor(Result<DriveAuthor, SignatureVerificationError> author)
+    private static FfiAuthor ToFfiAuthor(Result<DriveAuthor, UnverifiedAuthor> author)
     {
-        if (author.TryGetValueElseError(out var value, out var error))
+        if (author.TryGetValueElseError(out var value, out var unverifiedAuthor))
         {
             return new FfiAuthor(
                 value == DriveAuthor.Anonymous ? null : value.EmailAddress,
@@ -113,8 +113,8 @@ internal static class SearchNodeMapper
         }
 
         return new FfiAuthor(
-            error.ClaimedAuthor == DriveAuthor.Anonymous ? null : error.ClaimedAuthor.EmailAddress,
-            error.Message);
+            unverifiedAuthor.ClaimedAuthor == DriveAuthor.Anonymous ? null : unverifiedAuthor.ClaimedAuthor.EmailAddress,
+            unverifiedAuthor.Exception.Message);
     }
 
     private static string? MapSha1Digest(ReadOnlyMemory<byte>? sha1)

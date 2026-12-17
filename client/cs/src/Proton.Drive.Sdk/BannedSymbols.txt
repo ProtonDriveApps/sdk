@@ -92,7 +92,7 @@ P:Proton.Drive.Sdk.Cryptography.AddressSigningKey.Key;Key values are only passed
 P:Proton.Drive.Sdk.Cryptography.AddressDecryptionKeys.Keys;Key values are only passed on; IDriveCryptography reads them
 P:Proton.Drive.Sdk.Cryptography.AuthorKeys.Author;Key values are only passed on; IDriveCryptography reads them
 P:Proton.Drive.Sdk.Cryptography.AuthorKeys.Keys;Key values are only passed on; IDriveCryptography reads them
-P:Proton.Drive.Sdk.Cryptography.AuthorKeys.FetchError;Key values are only passed on; IDriveCryptography reads them
+P:Proton.Drive.Sdk.Cryptography.AuthorKeys.FetchException;Key values are only passed on; IDriveCryptography reads them
 P:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.Inviter;Key values are only passed on; IDriveCryptography reads them
 P:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.NodeAuthor;Key values are only passed on; IDriveCryptography reads them
 P:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.NameAuthor;Key values are only passed on; IDriveCryptography reads them
@@ -103,7 +103,7 @@ P:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.NameAuthor;Key values are o
 
 M:Proton.Drive.Sdk.Cryptography.AddressSigningKey.#ctor(Proton.Cryptography.Pgp.PgpPrivateKey);Key values are only built by AccountKeyProvider
 M:Proton.Drive.Sdk.Cryptography.AddressDecryptionKeys.#ctor(System.Collections.Generic.IReadOnlyList{Proton.Cryptography.Pgp.PgpPrivateKey});Key values are only built by AccountKeyProvider
-M:Proton.Drive.Sdk.Cryptography.AuthorKeys.#ctor(Proton.Drive.Sdk.Author,System.Collections.Generic.IReadOnlyList{Proton.Cryptography.Pgp.PgpPublicKey},Proton.Drive.Sdk.ProtonDriveError);Key values are only built by AccountKeyProvider
+M:Proton.Drive.Sdk.Cryptography.AuthorKeys.#ctor(Proton.Drive.Sdk.Author,System.Collections.Generic.IReadOnlyList{Proton.Cryptography.Pgp.PgpPublicKey},System.Exception);Key values are only built by AccountKeyProvider
 M:Proton.Drive.Sdk.Cryptography.FolderVerificationKeys.#ctor(System.Nullable{Proton.Drive.Sdk.Cryptography.AuthorKeys},Proton.Drive.Sdk.Cryptography.AuthorKeys,Proton.Drive.Sdk.Cryptography.AuthorKeys);Key values are only built by AccountKeyProvider
 M:Proton.Drive.Sdk.Cryptography.FileVerificationKeys.#ctor(System.Nullable{Proton.Drive.Sdk.Cryptography.AuthorKeys},Proton.Drive.Sdk.Cryptography.AuthorKeys,Proton.Drive.Sdk.Cryptography.AuthorKeys,Proton.Drive.Sdk.Cryptography.AuthorKeys);Key values are only built by AccountKeyProvider
 

@@ -5,6 +5,7 @@ using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.IO;
 using Proton.Drive.Sdk.Nodes;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
 using Proton.Drive.Sdk.Nodes.Upload.Verification;
 using Proton.Sdk;
@@ -76,7 +77,7 @@ internal sealed class RevisionCryptography : IRevisionCryptography
         return DecryptionFailureMappingStream.Open(secrets.ContentKey, encryptedThumbnail);
     }
 
-    public Result<ReadOnlyMemory<byte>?, DecryptionError> DecryptExtendedAttributes(
+    public Result<ReadOnlyMemory<byte>?, NodeMetadataDecryptionException> DecryptExtendedAttributes(
         ContentReadingSecrets secrets,
         PgpArmoredMessage? extendedAttributes,
         AuthorKeys contentAuthorKeys)
@@ -206,7 +207,7 @@ internal sealed class RevisionCryptography : IRevisionCryptography
         var keys = signerKeys
             ?? throw new ArgumentException("The keys of the signer are needed to verify a signed manifest", nameof(signerKeys));
 
-        if (keys.FetchError is not null)
+        if (keys.FetchException is not null)
         {
             return SignatureVerificationFailureReason.VerificationKeysUnavailable;
         }

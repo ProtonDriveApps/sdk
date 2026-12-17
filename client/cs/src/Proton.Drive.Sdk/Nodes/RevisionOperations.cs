@@ -45,7 +45,7 @@ internal static class RevisionOperations
         var extendedAttributes = await ReadExtendedAttributesAsync(
             client, revisionResponse.Revision, contentReadingSecrets, cancellationToken).ConfigureAwait(false);
 
-        var commonAttributes = extendedAttributes.TryGetValueElseError(out var attributes, out var attributesError) ? attributes?.Common : null;
+        var commonAttributes = extendedAttributes.TryGetValueElseError(out var attributes, out var attributesException) ? attributes?.Common : null;
 
         return new DownloadState(
             revisionUid,
@@ -56,7 +56,7 @@ internal static class RevisionOperations
             client.Telemetry.GetLogger("Download state"))
         {
             ClaimedBlockSizes = commonAttributes?.BlockSizes,
-            ExtendedAttributesError = attributesError,
+            ExtendedAttributesException = attributesException,
         };
     }
 
@@ -65,7 +65,7 @@ internal static class RevisionOperations
         return new RevisionReader(client, downloadState);
     }
 
-    public static async ValueTask<Result<ExtendedAttributes?, ProtonDriveError>> ReadExtendedAttributesAsync(
+    public static async ValueTask<Result<ExtendedAttributes?, Exception>> ReadExtendedAttributesAsync(
         ProtonDriveClient client,
         RevisionDto revision,
         ContentReadingSecrets secrets,

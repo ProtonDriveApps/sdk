@@ -1,8 +1,8 @@
-using System.Text;
 using Proton.Cryptography.Pgp;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Nodes;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Sdk;
 using Proton.Sdk.Cryptography;
 
@@ -38,7 +38,7 @@ internal sealed class NodeCryptography : INodeCryptography
         return new DecryptedFolder
         {
             Link = ToLink(decryptedLink, keyAuthor, invitationAuthor),
-            HashKeyDecryptionError = hashKey.Error,
+            HashKeyDecryptionException = hashKey.DecryptionException,
             ExtendedAttributes = decryptedExtendedAttributes.ExtendedAttributes,
             Secrets = new FolderSecrets(GetNodeSecrets(decryptedLink), hashKey.Value),
         };
@@ -80,16 +80,16 @@ internal sealed class NodeCryptography : INodeCryptography
         return new DecryptedFile
         {
             Link = ToLink(decryptedLink, keyAuthor, invitationAuthor),
-            ContentKeyDecryptionError = contentKey.Error,
+            ContentKeyDecryptionException = contentKey.DecryptionException,
             ExtendedAttributes = extendedAttributes.ExtendedAttributes,
             ContentAuthor = extendedAttributes.Author,
             Secrets = new FileSecrets(GetNodeSecrets(decryptedLink), contentKey.Value),
         };
     }
 
-    public NodeDecryptionSecrets GetNodeDecryptionSecretsOrThrow(FolderSecrets secrets, NodeUid folderUid, ProtonDriveError? keyError = null)
+    public NodeDecryptionSecrets GetNodeDecryptionSecretsOrThrow(FolderSecrets secrets, NodeUid folderUid, Exception? keyException = null)
     {
-        var parentKey = secrets.Node.Key ?? throw new InvalidOperationException(GetFolderKeyMessage(folderUid, keyError));
+        var parentKey = secrets.Node.Key ?? throw new InvalidOperationException($"Folder key not available for {folderUid}", keyException);
 
         return new NodeDecryptionSecrets(parentKey);
     }
@@ -179,21 +179,6 @@ internal sealed class NodeCryptography : INodeCryptography
         return new MoveSecrets(keys.NameSessionKey, keys.PassphraseSessionKey, keys.PassphraseForAnonymousMove);
     }
 
-    private static string GetFolderKeyMessage(NodeUid folderUid, ProtonDriveError? keyError)
-    {
-        var message = new StringBuilder($"Folder key not available for {folderUid}");
-
-        for (var error = keyError; error is not null; error = error.InnerError)
-        {
-            if (!string.IsNullOrEmpty(error.Message))
-            {
-                message.Append(": ").Append(error.Message);
-            }
-        }
-
-        return message.ToString();
-    }
-
     private static NodeSecrets GetNodeSecrets(LinkDecryptionOutput link)
     {
         var passphraseForAnonymousMove = link.Passphrase.Merge(
@@ -209,14 +194,14 @@ internal sealed class NodeCryptography : INodeCryptography
 
     private static DecryptedLink ToLink(
         LinkDecryptionOutput link,
-        Result<Author, SignatureVerificationError> keyAuthor,
-        Result<Author, SignatureVerificationError>? invitationAuthor)
+        Result<Author, UnverifiedAuthor> keyAuthor,
+        Result<Author, UnverifiedAuthor>? invitationAuthor)
     {
         return new DecryptedLink
         {
             Name = link.Name,
             NameAuthor = link.NameAuthor,
-            KeyDecryptionError = link.KeyDecryptionError,
+            KeyDecryptionException = link.KeyDecryptionException,
             KeyAuthor = keyAuthor,
             InvitationAuthor = invitationAuthor,
         };
@@ -224,14 +209,14 @@ internal sealed class NodeCryptography : INodeCryptography
 
     // The key author is the first failure of: the key (its decryption, then the signature of its passphrase), then the parts that depend on
     // it, which are given in order. Without any, it is the node author. The claimed author is the node author in every case.
-    private static Result<Author, SignatureVerificationError> GetKeyAuthor(
+    private static Result<Author, UnverifiedAuthor> GetKeyAuthor(
         LinkDecryptionOutput link,
-        SignatureVerificationError? firstPartFailure,
-        SignatureVerificationError? secondPartFailure)
+        UnverifiedAuthor? firstPartFailure,
+        UnverifiedAuthor? secondPartFailure)
     {
-        if (link.KeyDecryptionError is { } keyDecryptionError)
+        if (link.KeyDecryptionException is { } keyDecryptionException)
         {
-            return AuthorVerification.ToDecryptionFailedError(link.NodeAuthorKeys.Author, "Key decryption failed", keyDecryptionError.InnerError);
+            return AuthorVerification.ToDecryptionFailedAuthor(link.NodeAuthorKeys.Author, keyDecryptionException.Message, keyDecryptionException);
         }
 
         if (link.Passphrase.TryGetValueElseError(out var passphrase, out _) && passphrase.AuthorshipVerificationFailure is not null)
@@ -241,18 +226,20 @@ internal sealed class NodeCryptography : INodeCryptography
 
         var failure = firstPartFailure ?? secondPartFailure;
 
-        return failure is not null ? failure : link.NodeAuthorKeys.Author;
+        return failure is { } unverifiedAuthor ? unverifiedAuthor : link.NodeAuthorKeys.Author;
     }
 
-    private static SignatureVerificationError? GetFailure(Result<Author, SignatureVerificationError> author)
+    private static UnverifiedAuthor? GetFailure(Result<Author, UnverifiedAuthor> author)
     {
-        return author.TryGetError(out var error) ? error : null;
+        return author.TryGetError(out var unverifiedAuthor) ? unverifiedAuthor : null;
     }
 
     // The failure of a signature, which is none for a part that could not be decrypted.
-    private static SignatureVerificationError? GetSignatureFailure(Result<Author, SignatureVerificationError> author)
+    private static UnverifiedAuthor? GetSignatureFailure(Result<Author, UnverifiedAuthor> author)
     {
-        return author.TryGetError(out var error) && error.Reason is not SignatureVerificationFailureReason.DecryptionFailed ? error : null;
+        return author.TryGetError(out var unverifiedAuthor) && unverifiedAuthor.Exception.Reason is not SignatureVerificationFailureReason.DecryptionFailed
+            ? unverifiedAuthor
+            : null;
     }
 
     /// <summary>
@@ -291,22 +278,22 @@ internal sealed class NodeCryptography : INodeCryptography
         }
         catch (Exception e)
         {
-            return new AuthorshipVerificationFailure(SignatureVerificationFailureReason.VerificationError, e.ToProtonDriveError());
+            return new AuthorshipVerificationFailure(SignatureVerificationFailureReason.VerificationError, e);
         }
     }
 
     private static PartDecryptionOutput<ReadOnlyMemory<byte>?> DecryptHashKey(
         PgpArmoredMessage encryptedHashKey,
-        Result<PgpPrivateKey, DecryptionError> nodeKeyResult,
+        Result<PgpPrivateKey, NodeMetadataDecryptionException> nodeKeyResult,
         AuthorKeys authorKeys)
     {
-        // The hash key is not decrypted when the node key failed: its author has the key's error as inner error, and it has none of its own.
-        if (!nodeKeyResult.TryGetValueElseError(out var nodeKey, out var keyError))
+        // The hash key is not decrypted when the node key failed: its author has the key exception as inner exception, and it has none of its own.
+        if (!nodeKeyResult.TryGetValueElseError(out var nodeKey, out var keyException))
         {
             return new PartDecryptionOutput<ReadOnlyMemory<byte>?>(
                 null,
                 null,
-                AuthorVerification.ToDecryptionFailedError(authorKeys.Author, "Hash key decryption failed", keyError));
+                AuthorVerification.ToDecryptionFailedAuthor(authorKeys.Author, "Hash key decryption failed", keyException));
         }
 
         try
@@ -325,12 +312,12 @@ internal sealed class NodeCryptography : INodeCryptography
         }
         catch (Exception e)
         {
-            var libraryError = e.ToProtonDriveError();
+            var decryptionException = new NodeMetadataDecryptionException(NodeMetadataPart.HashKey, e);
 
             return new PartDecryptionOutput<ReadOnlyMemory<byte>?>(
                 null,
-                new DecryptionError("Hash key decryption failed", libraryError),
-                AuthorVerification.ToDecryptionFailedError(authorKeys.Author, "Hash key decryption failed", libraryError));
+                decryptionException,
+                AuthorVerification.ToDecryptionFailedAuthor(authorKeys.Author, "Hash key decryption failed", decryptionException));
         }
     }
 
@@ -347,18 +334,18 @@ internal sealed class NodeCryptography : INodeCryptography
     }
 
     private static PartDecryptionOutput<PgpSessionKey?> DecryptContentKey(
-        Result<PgpPrivateKey, DecryptionError> nodeKeyResult,
+        Result<PgpPrivateKey, NodeMetadataDecryptionException> nodeKeyResult,
         ReadOnlyMemory<byte> contentKeyPacket,
         PgpArmoredSignature? contentKeySignatureOrNull,
         AuthorKeys nodeAuthorKeys)
     {
-        // The content key is not decrypted when the node key failed: its author has the key's error as inner error, and it has none of its own.
-        if (!nodeKeyResult.TryGetValueElseError(out var nodeKey, out var keyError))
+        // The content key is not decrypted when the node key failed: its author has the key exception as inner exception, and it has none of its own.
+        if (!nodeKeyResult.TryGetValueElseError(out var nodeKey, out var keyException))
         {
             return new PartDecryptionOutput<PgpSessionKey?>(
                 null,
                 null,
-                AuthorVerification.ToDecryptionFailedError(nodeAuthorKeys.Author, "Content key decryption failed", keyError));
+                AuthorVerification.ToDecryptionFailedAuthor(nodeAuthorKeys.Author, "Content key decryption failed", keyException));
         }
 
         PgpSessionKey contentKey;
@@ -369,12 +356,12 @@ internal sealed class NodeCryptography : INodeCryptography
         }
         catch (Exception e)
         {
-            var libraryError = e.ToProtonDriveError();
+            var decryptionException = new NodeMetadataDecryptionException(NodeMetadataPart.ContentKey, e);
 
             return new PartDecryptionOutput<PgpSessionKey?>(
                 null,
-                new DecryptionError("Content key decryption failed", libraryError),
-                AuthorVerification.ToDecryptionFailedError(nodeAuthorKeys.Author, "Content key decryption failed", libraryError));
+                decryptionException,
+                AuthorVerification.ToDecryptionFailedAuthor(nodeAuthorKeys.Author, "Content key decryption failed", decryptionException));
         }
 
         var verificationKeyRing = GetContentKeyAndHashKeyVerificationKeyRing(nodeKey, nodeAuthorKeys);
@@ -393,13 +380,13 @@ internal sealed class NodeCryptography : INodeCryptography
         }
         catch (Exception e)
         {
-            verificationFailure = new AuthorshipVerificationFailure(SignatureVerificationFailureReason.VerificationError, e.ToProtonDriveError());
+            verificationFailure = new AuthorshipVerificationFailure(SignatureVerificationFailureReason.VerificationError, e);
         }
 
         return new PartDecryptionOutput<PgpSessionKey?>(contentKey, null, AuthorVerification.ToAuthorResult(nodeAuthorKeys, verificationFailure));
     }
 
-    private static Result<Author, SignatureVerificationError>? VerifyInviter(
+    private static Result<Author, UnverifiedAuthor>? VerifyInviter(
         ShareMembershipSummaryDto? membership,
         AuthorKeys? inviterKeys,
         PgpPrivateKey standInKey)
@@ -422,11 +409,11 @@ internal sealed class NodeCryptography : INodeCryptography
 
     private readonly struct PartDecryptionOutput<T>(
         T value,
-        DecryptionError? error,
-        Result<Author, SignatureVerificationError> author)
+        NodeMetadataDecryptionException? decryptionException,
+        Result<Author, UnverifiedAuthor> author)
     {
         public T Value { get; } = value;
-        public DecryptionError? Error { get; } = error;
-        public Result<Author, SignatureVerificationError> Author { get; } = author;
+        public NodeMetadataDecryptionException? DecryptionException { get; } = decryptionException;
+        public Result<Author, UnverifiedAuthor> Author { get; } = author;
     }
 }

@@ -1,4 +1,4 @@
-using Proton.Drive.Sdk.Nodes;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Sdk;
 
 namespace Proton.Drive.Sdk.Cryptography.Implementation;
@@ -9,6 +9,6 @@ namespace Proton.Drive.Sdk.Cryptography.Implementation;
 /// </summary>
 internal readonly struct ExtendedAttributesDecryptionOutput
 {
-    public required Result<ReadOnlyMemory<byte>?, DecryptionError> ExtendedAttributes { get; init; }
-    public required Result<Author, SignatureVerificationError> Author { get; init; }
+    public required Result<ReadOnlyMemory<byte>?, NodeMetadataDecryptionException> ExtendedAttributes { get; init; }
+    public required Result<Author, UnverifiedAuthor> Author { get; init; }
 }

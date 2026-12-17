@@ -6,6 +6,7 @@ using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Api.Shares;
 using Proton.Drive.Sdk.Cryptography;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Telemetry;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
@@ -193,7 +194,7 @@ internal static partial class DtoToMetadataConverter
             membership);
     }
 
-    private static Result<string, DecryptionError> DecodeName(Result<ReadOnlyMemory<byte>, DecryptionError> name)
+    private static Result<string, NodeMetadataDecryptionException> DecodeName(Result<ReadOnlyMemory<byte>, NodeMetadataDecryptionException> name)
     {
         return name.TryGetValueElseError(out var nameBytes, out var error) ? NodeNameEncoding.GetString(nameBytes) : error;
     }
@@ -228,15 +229,15 @@ internal static partial class DtoToMetadataConverter
     private static FileMetadataConversionResult BuildFileMetadata(
         LinkDetailsDto linkDetailsDto,
         DecryptedFile decryptedFile,
-        Result<string, ProtonDriveError> nameResult,
+        Result<string, Exception> nameResult,
         NodeUid uid,
         NodeUid? parentUid,
         LinkDto linkDto,
         FileDto fileDto,
         ActiveRevisionDto activeRevisionDto,
-        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
+        Result<ExtendedAttributes?, Exception> extendedAttributesResult,
         ExtendedAttributes? extendedAttributes,
-        Result<DateTimeOffset, ProtonDriveError>? modificationTimeResult,
+        Result<DateTimeOffset, Exception>? modificationTimeResult,
         ReadOnlyCollection<ThumbnailHeader> thumbnails,
         ReadOnlyCollection<AdditionalMetadataProperty>? additionalMetadata,
         ShareMembershipSummaryDto? membershipDto,
@@ -324,15 +325,15 @@ internal static partial class DtoToMetadataConverter
             failedDecryptionFields);
     }
 
-    private static (List<ProtonDriveError> NodeErrors, Dictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields) CollectFileDecryptionFailures(
+    private static (List<Exception> NodeErrors, Dictionary<EncryptedField, Exception> FailedDecryptionFields) CollectFileDecryptionFailures(
         DecryptedFile decryptedFile,
-        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
-        Result<string, ProtonDriveError> nameResult,
-        Result<DateTimeOffset, ProtonDriveError>? modificationTimeResult)
+        Result<ExtendedAttributes?, Exception> extendedAttributesResult,
+        Result<string, Exception> nameResult,
+        Result<DateTimeOffset, Exception>? modificationTimeResult)
     {
         return CollectDecryptionFailures(
-            decryptedFile.Link.KeyDecryptionError,
-            decryptedFile.ContentKeyDecryptionError,
+            decryptedFile.Link.KeyDecryptionException,
+            decryptedFile.ContentKeyDecryptionException,
             EncryptedField.NodeContentKey,
             extendedAttributesResult,
             nameResult,
@@ -341,8 +342,8 @@ internal static partial class DtoToMetadataConverter
 
     private static FolderMetadataConversionResult BuildFolderMetadata(
         DecryptedFolder decryptedFolder,
-        Result<string, ProtonDriveError> nameResult,
-        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
+        Result<string, Exception> nameResult,
+        Result<ExtendedAttributes?, Exception> extendedAttributesResult,
         NodeUid uid,
         NodeUid? parentUid,
         LinkDto linkDto,
@@ -376,14 +377,14 @@ internal static partial class DtoToMetadataConverter
             failedDecryptionFields);
     }
 
-    private static (List<ProtonDriveError> NodeErrors, Dictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields) CollectFolderDecryptionFailures(
+    private static (List<Exception> NodeErrors, Dictionary<EncryptedField, Exception> FailedDecryptionFields) CollectFolderDecryptionFailures(
         DecryptedFolder decryptedFolder,
-        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
-        Result<string, ProtonDriveError> nameResult)
+        Result<ExtendedAttributes?, Exception> extendedAttributesResult,
+        Result<string, Exception> nameResult)
     {
         return CollectDecryptionFailures(
-            decryptedFolder.Link.KeyDecryptionError,
-            decryptedFolder.HashKeyDecryptionError,
+            decryptedFolder.Link.KeyDecryptionException,
+            decryptedFolder.HashKeyDecryptionException,
             EncryptedField.NodeHashKey,
             extendedAttributesResult,
             nameResult,
@@ -393,50 +394,50 @@ internal static partial class DtoToMetadataConverter
     // The same rule for every kind of node: the decryption error of the key, otherwise the decryption error of each part that depends on the
     // key, then the errors of reading what was decrypted. Only decryption errors are recorded as decryption failures, for the key, the name and
     // the parts that depend on the key; an invalid name and the reading errors are not.
-    private static (List<ProtonDriveError> NodeErrors, Dictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields) CollectDecryptionFailures(
-        DecryptionError? keyError,
-        DecryptionError? keyDependentPartError,
+    private static (List<Exception> NodeErrors, Dictionary<EncryptedField, Exception> FailedDecryptionFields) CollectDecryptionFailures(
+        NodeMetadataDecryptionException? keyException,
+        NodeMetadataDecryptionException? keyDependentPartException,
         EncryptedField keyDependentPartField,
-        Result<ExtendedAttributes?, ProtonDriveError> extendedAttributesResult,
-        Result<string, ProtonDriveError> nameResult,
-        Result<DateTimeOffset, ProtonDriveError>? modificationTimeResult)
+        Result<ExtendedAttributes?, Exception> extendedAttributesResult,
+        Result<string, Exception> nameResult,
+        Result<DateTimeOffset, Exception>? modificationTimeResult)
     {
-        Dictionary<EncryptedField, ProtonDriveError> failedDecryptionFields = [];
-        List<ProtonDriveError> nodeErrors = [];
+        Dictionary<EncryptedField, Exception> failedDecryptionFields = [];
+        List<Exception> nodeErrors = [];
 
-        if (nameResult.TryGetError(out var nameError) && nameError is DecryptionError)
+        if (nameResult.TryGetError(out var nameException) && nameException is NodeMetadataDecryptionException)
         {
-            failedDecryptionFields.Add(EncryptedField.NodeName, nameError);
+            failedDecryptionFields.Add(EncryptedField.NodeName, nameException);
         }
 
-        if (keyError is not null)
+        if (keyException is not null)
         {
             // What depends on the key was not decrypted, and has no error of its own.
-            nodeErrors.Add(keyError);
-            failedDecryptionFields.Add(EncryptedField.NodeKey, keyError);
+            nodeErrors.Add(keyException);
+            failedDecryptionFields.Add(EncryptedField.NodeKey, keyException);
 
             return (nodeErrors, failedDecryptionFields);
         }
 
-        if (keyDependentPartError is not null)
+        if (keyDependentPartException is not null)
         {
-            nodeErrors.Add(keyDependentPartError);
-            failedDecryptionFields.Add(keyDependentPartField, keyDependentPartError);
+            nodeErrors.Add(keyDependentPartException);
+            failedDecryptionFields.Add(keyDependentPartField, keyDependentPartException);
         }
 
-        if (extendedAttributesResult.TryGetError(out var extendedAttributesError))
+        if (extendedAttributesResult.TryGetError(out var extendedAttributesException))
         {
-            nodeErrors.Add(extendedAttributesError);
+            nodeErrors.Add(extendedAttributesException);
 
-            if (extendedAttributesError is DecryptionError)
+            if (extendedAttributesException is NodeMetadataDecryptionException)
             {
-                failedDecryptionFields.Add(EncryptedField.NodeExtendedAttributes, extendedAttributesError);
+                failedDecryptionFields.Add(EncryptedField.NodeExtendedAttributes, extendedAttributesException);
             }
         }
 
-        if (modificationTimeResult?.TryGetError(out var modificationTimeError) == true)
+        if (modificationTimeResult?.TryGetError(out var modificationTimeException) == true)
         {
-            nodeErrors.Add(new ExtendedAttributesDeserializationError("Could not read item's modification time", modificationTimeError));
+            nodeErrors.Add(new DataIntegrityException("Could not read item's modification time", modificationTimeException));
         }
 
         return (nodeErrors, failedDecryptionFields);
@@ -459,7 +460,7 @@ internal static partial class DtoToMetadataConverter
     private static Membership? BuildMembership(
         MemberRole role,
         ShareMembershipSummaryDto? membershipDto,
-        Result<Author, SignatureVerificationError>? invitationAuthor)
+        Result<Author, UnverifiedAuthor>? invitationAuthor)
     {
         if (membershipDto is null)
         {

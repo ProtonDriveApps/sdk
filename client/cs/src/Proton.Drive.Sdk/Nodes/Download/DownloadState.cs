@@ -23,7 +23,7 @@ internal sealed partial class DownloadState(
     public BlockListingRevisionDto RevisionDto { get; } = revisionDto;
     public long? ClaimedSize { get; } = claimedSize;
     public IReadOnlyList<int>? ClaimedBlockSizes { get; init; }
-    public ProtonDriveError? ExtendedAttributesError { get; init; }
+    public Exception? ExtendedAttributesException { get; init; }
     public long QueueToken { get; } = queueToken;
     public ContentReadingSecrets Secrets { get; } = secrets;
 

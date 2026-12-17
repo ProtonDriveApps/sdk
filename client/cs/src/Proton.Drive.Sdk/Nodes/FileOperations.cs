@@ -245,7 +245,7 @@ internal static class FileOperations
 
             foreach (var revisionUid in revisionUids.Where(uid => !completedUids.Contains(uid)))
             {
-                yield return new RevisionThumbnail(revisionUid, new ProtonDriveException("Image preview not found"));
+                yield return new RevisionThumbnail(revisionUid, new ThumbnailNotFoundException(revisionUid, "Image preview not found"));
             }
         }
         finally

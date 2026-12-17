@@ -66,11 +66,11 @@ internal interface INodeCryptography
     /// </summary>
     /// <param name="secrets">The secrets of the folder.</param>
     /// <param name="folderUid">The identity of the folder, which the message of the failure names.</param>
-    /// <param name="keyError">The error that tells why the folder has no key, if the caller has it: its message and those of its inner
-    /// errors follow the name of the folder in the message of the failure.</param>
+    /// <param name="keyException">The exception that tells why the folder has no key, if the caller has it: it is the inner exception of the
+    /// failure.</param>
     /// <returns>The secrets that decrypt the children of the folder.</returns>
-    /// <exception cref="InvalidOperationException">The folder has no key. The exception has no inner exception.</exception>
-    NodeDecryptionSecrets GetNodeDecryptionSecretsOrThrow(FolderSecrets secrets, NodeUid folderUid, ProtonDriveError? keyError = null);
+    /// <exception cref="InvalidOperationException">The folder has no key. Its inner exception is <paramref name="keyException"/>.</exception>
+    NodeDecryptionSecrets GetNodeDecryptionSecretsOrThrow(FolderSecrets secrets, NodeUid folderUid, Exception? keyException = null);
 
     /// <summary>
     /// Prepares the cryptographic part of creating a folder in a parent folder: generates its keys and encrypts its name, extended

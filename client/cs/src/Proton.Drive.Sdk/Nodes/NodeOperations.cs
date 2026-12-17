@@ -4,7 +4,7 @@ using System.Runtime.ExceptionServices;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
-using Proton.Drive.Sdk.Cryptography;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
@@ -326,7 +326,7 @@ internal static class NodeOperations
     /// </summary>
     /// <param name="name">The name provided by the caller.</param>
     /// <returns><see cref="ValidationException"/> when the name is empty or longer than <see cref="MaxNodeNameLength"/> characters, <c>null</c> otherwise.</returns>
-    public static Exception? ValidateName(string name)
+    public static ValidationException? ValidateName(string name)
     {
         if (string.IsNullOrEmpty(name))
         {
@@ -342,12 +342,12 @@ internal static class NodeOperations
     }
 
     public static bool ValidateName(
-        Result<string, DecryptionError> decryptionResult,
-        out Result<string, ProtonDriveError> nameResult)
+        Result<string, NodeMetadataDecryptionException> decryptionResult,
+        out Result<string, Exception> nameResult)
     {
-        if (!decryptionResult.TryGetValueElseError(out var name, out var decryptionError))
+        if (!decryptionResult.TryGetValueElseError(out var name, out var decryptionException))
         {
-            nameResult = decryptionError;
+            nameResult = decryptionException;
             return false;
         }
 
@@ -356,7 +356,7 @@ internal static class NodeOperations
         var nameValidationException = ValidateName(name);
         if (nameValidationException != null)
         {
-            nameResult = new InvalidNameError(name, nameValidationException.Message);
+            nameResult = nameValidationException;
             return false;
         }
 

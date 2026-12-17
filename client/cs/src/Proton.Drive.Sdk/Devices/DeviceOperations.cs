@@ -193,7 +193,7 @@ internal static partial class DeviceOperations
         }).ToList();
     }
 
-    private static Device ToDevice(DeviceMetadata device, Result<string, ProtonDriveError> name)
+    private static Device ToDevice(DeviceMetadata device, Result<string, Exception> name)
     {
 #pragma warning disable CS0618 // Device.ShareId is deprecated but must still be populated
         return new Device

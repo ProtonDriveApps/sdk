@@ -54,7 +54,7 @@ internal sealed class ShareCryptography : IShareCryptography
         }
         catch (Exception e)
         {
-            return new AuthorshipVerificationFailure(SignatureVerificationFailureReason.VerificationError, e.ToProtonDriveError());
+            return new AuthorshipVerificationFailure(SignatureVerificationFailureReason.VerificationError, e);
         }
     }
 }

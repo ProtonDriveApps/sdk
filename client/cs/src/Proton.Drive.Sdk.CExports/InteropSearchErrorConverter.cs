@@ -13,8 +13,7 @@ internal static class InteropSearchErrorConverter
 
         error.Domain = ErrorDomain.BusinessLogic;
 
-        // TODO: avoid the possibility of an empty message
-        error.Message = searchException.Error?.FlattenMessage() ?? string.Empty;
+        error.Message = searchException.FlattenMessage();
 
         return true;
     }

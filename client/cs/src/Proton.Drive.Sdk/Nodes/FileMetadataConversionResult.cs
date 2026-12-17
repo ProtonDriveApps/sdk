@@ -4,15 +4,15 @@ namespace Proton.Drive.Sdk.Nodes;
 
 internal readonly record struct FileMetadataConversionResult(
     FileMetadata Metadata,
-    IReadOnlyDictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields);
+    IReadOnlyDictionary<EncryptedField, Exception> FailedDecryptionFields);
 
 internal readonly record struct FolderMetadataConversionResult(
     FolderMetadata Metadata,
-    IReadOnlyDictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields);
+    IReadOnlyDictionary<EncryptedField, Exception> FailedDecryptionFields);
 
 internal readonly record struct NodeMetadataConversionResult(
     NodeMetadata Metadata,
-    IReadOnlyDictionary<EncryptedField, ProtonDriveError> FailedDecryptionFields)
+    IReadOnlyDictionary<EncryptedField, Exception> FailedDecryptionFields)
 {
     public static NodeMetadataConversionResult FromFile(FileMetadataConversionResult result) =>
         new(NodeMetadata.FromFile(result.Metadata), result.FailedDecryptionFields);

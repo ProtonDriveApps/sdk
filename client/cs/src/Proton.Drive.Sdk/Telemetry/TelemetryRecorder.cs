@@ -14,7 +14,7 @@ internal static class TelemetryRecorder
         NodeUid nodeUid,
         LinkDto link,
         ActiveRevisionDto? activeRevision,
-        IReadOnlyDictionary<EncryptedField, ProtonDriveError> failedFields)
+        IReadOnlyDictionary<EncryptedField, Exception> failedFields)
     {
         try
         {

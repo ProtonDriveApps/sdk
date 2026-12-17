@@ -9,12 +9,12 @@ namespace Proton.Drive.Sdk.Cryptography;
 /// </summary>
 /// <param name="author">The claimed author: an email address, or anonymous.</param>
 /// <param name="keys">The public keys of the author, which are none for an anonymous author or when their retrieval failed.</param>
-/// <param name="fetchError">The error of the retrieval of the keys, if it failed.</param>
-internal readonly struct AuthorKeys(Author author, IReadOnlyList<PgpPublicKey> keys, ProtonDriveError? fetchError = null)
+/// <param name="fetchException">The error of the retrieval of the keys, if it failed.</param>
+internal readonly struct AuthorKeys(Author author, IReadOnlyList<PgpPublicKey> keys, Exception? fetchException = null)
 {
     public Author Author { get; } = author;
 
     public IReadOnlyList<PgpPublicKey> Keys { get; } = keys;
 
-    public ProtonDriveError? FetchError { get; } = fetchError;
+    public Exception? FetchException { get; } = fetchException;
 }

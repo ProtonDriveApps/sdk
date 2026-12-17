@@ -24,14 +24,14 @@ internal sealed partial class ShareVerificationReporter(ProtonDriveClient client
     /// <param name="shareId">The share whose passphrase was verified.</param>
     /// <param name="keyAuthor">The verification of the creator of the share.</param>
     /// <param name="creationTime">The creation time of the share, when the API gives it.</param>
-    public void Report(ShareId shareId, Result<Author, SignatureVerificationError> keyAuthor, DateTime? creationTime)
+    public void Report(ShareId shareId, Result<Author, UnverifiedAuthor> keyAuthor, DateTime? creationTime)
     {
-        if (!keyAuthor.TryGetError(out var error) || !_reportedShareIds.TryAdd(shareId, 0))
+        if (!keyAuthor.TryGetError(out var unverifiedAuthor) || !_reportedShareIds.TryAdd(shareId, 0))
         {
             return;
         }
 
-        var classification = GetClassification(error.Reason);
+        var classification = GetClassification(unverifiedAuthor.Exception.Reason);
 
         LogFailedVerification(shareId, classification);
 

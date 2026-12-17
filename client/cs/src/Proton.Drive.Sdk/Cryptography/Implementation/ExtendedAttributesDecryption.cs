@@ -1,4 +1,5 @@
 using Proton.Cryptography.Pgp;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Sdk;
 using Proton.Sdk.Cryptography;
 
@@ -10,25 +11,25 @@ internal static class ExtendedAttributesDecryption
 
     public static ExtendedAttributesDecryptionOutput Decrypt(
         PgpArmoredMessage? encryptedExtendedAttributes,
-        Result<PgpPrivateKey, DecryptionError> nodeKeyResult,
+        Result<PgpPrivateKey, NodeMetadataDecryptionException> nodeKeyResult,
         AuthorKeys authorKeys)
     {
         if (encryptedExtendedAttributes is null)
         {
             return new ExtendedAttributesDecryptionOutput
             {
-                ExtendedAttributes = Result<ReadOnlyMemory<byte>?, DecryptionError>.Success(null),
+                ExtendedAttributes = Result<ReadOnlyMemory<byte>?, NodeMetadataDecryptionException>.Success(null),
                 Author = authorKeys.Author,
             };
         }
 
         // Extended attributes are not decrypted when the node key failed: they have the key's error, which is their only cause of failure.
-        if (!nodeKeyResult.TryGetValueElseError(out var nodeKey, out var keyError))
+        if (!nodeKeyResult.TryGetValueElseError(out var nodeKey, out var keyException))
         {
             return new ExtendedAttributesDecryptionOutput
             {
-                ExtendedAttributes = keyError,
-                Author = AuthorVerification.ToDecryptionFailedError(authorKeys.Author, DecryptionFailedMessage, keyError),
+                ExtendedAttributes = keyException,
+                Author = AuthorVerification.ToDecryptionFailedAuthor(authorKeys.Author, DecryptionFailedMessage, keyException),
             };
         }
 
@@ -47,12 +48,12 @@ internal static class ExtendedAttributesDecryption
         }
         catch (Exception e)
         {
-            var libraryError = e.ToProtonDriveError();
+            var decryptionException = new NodeMetadataDecryptionException(NodeMetadataPart.ExtendedAttributes, e);
 
             return new ExtendedAttributesDecryptionOutput
             {
-                ExtendedAttributes = new DecryptionError(DecryptionFailedMessage, libraryError),
-                Author = AuthorVerification.ToDecryptionFailedError(authorKeys.Author, DecryptionFailedMessage, libraryError),
+                ExtendedAttributes = decryptionException,
+                Author = AuthorVerification.ToDecryptionFailedAuthor(authorKeys.Author, DecryptionFailedMessage, decryptionException),
             };
         }
 

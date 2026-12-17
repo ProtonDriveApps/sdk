@@ -183,7 +183,7 @@ internal interface IRevisionCryptography
     /// <param name="secrets">The secrets that read the content of the file.</param>
     /// <param name="extendedAttributes">The encrypted extended attributes of the revision, if it has some.</param>
     /// <param name="contentAuthorKeys">The keys of the claimed author of the content, that verify the extended attributes.</param>
-    Result<ReadOnlyMemory<byte>?, DecryptionError> DecryptExtendedAttributes(
+    Result<ReadOnlyMemory<byte>?, NodeMetadataDecryptionException> DecryptExtendedAttributes(
         ContentReadingSecrets secrets,
         PgpArmoredMessage? extendedAttributes,
         AuthorKeys contentAuthorKeys);

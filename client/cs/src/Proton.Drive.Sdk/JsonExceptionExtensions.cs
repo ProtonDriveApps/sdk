@@ -4,28 +4,29 @@ namespace Proton.Drive.Sdk;
 
 internal static class JsonExceptionExtensions
 {
-    internal static ProtonDriveError ToEnrichedProtonDriveError(this JsonException e, ReadOnlyMemory<byte> json)
+    /// <summary>
+    /// Describes the token that a JSON document holds at the path where the JSON exception occurred, or returns null when the exception has
+    /// no path, the document has nothing at that path, or the document cannot be parsed.
+    /// </summary>
+    internal static string? GetActualTokenDescription(this JsonException e, ReadOnlyMemory<byte> json)
     {
         if (e.Path is not { Length: > 0 })
         {
-            return e.ToProtonDriveError();
+            return null;
         }
 
         try
         {
             using var doc = JsonDocument.Parse(json);
 
-            if (!TryGetElementAtPath(doc.RootElement, e.Path, out var element))
-            {
-                return e.ToProtonDriveError();
-            }
-
-            return new ProtonDriveError($"Actual token at path '{e.Path}' is {ValueKindToToken(element.ValueKind)}.", e.ToProtonDriveError());
+            return TryGetElementAtPath(doc.RootElement, e.Path, out var element)
+                ? $"Actual token at path '{e.Path}' is {ValueKindToToken(element.ValueKind)}."
+                : null;
         }
         catch (JsonException)
         {
             // Secondary parse failed.
-            return e.ToProtonDriveError();
+            return null;
         }
     }
 

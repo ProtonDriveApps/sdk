@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Proton.Drive.Sdk.Api.Files;
-using Proton.Drive.Sdk.Cryptography;
+using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Serialization;
 using Proton.Sdk;
 
@@ -11,21 +11,23 @@ namespace Proton.Drive.Sdk.Nodes;
 /// </summary>
 internal static class ExtendedAttributesReader
 {
+    private const string ReadFailedMessage = "Could not read item's extended attributes";
+
     /// <summary>
-    /// Reads decrypted extended attributes, keeping the decryption error as it is when they could not be decrypted.
+    /// Reads decrypted extended attributes, keeping the decryption exception as it is when they could not be decrypted.
     /// </summary>
-    /// <param name="decryptedExtendedAttributes">The decrypted extended attributes: their bytes, none if there are none, or the decryption error.</param>
+    /// <param name="decryptedExtendedAttributes">The decrypted extended attributes: their bytes, none if there are none, or the decryption exception.</param>
     /// <returns>The attributes, none if there are none, or why they could not be decrypted or read.</returns>
-    public static Result<ExtendedAttributes?, ProtonDriveError> Read(Result<ReadOnlyMemory<byte>?, DecryptionError> decryptedExtendedAttributes)
+    public static Result<ExtendedAttributes?, Exception> Read(Result<ReadOnlyMemory<byte>?, NodeMetadataDecryptionException> decryptedExtendedAttributes)
     {
-        if (!decryptedExtendedAttributes.TryGetValueElseError(out var serializedExtendedAttributes, out var decryptionError))
+        if (!decryptedExtendedAttributes.TryGetValueElseError(out var serializedExtendedAttributes, out var decryptionException))
         {
-            return decryptionError;
+            return decryptionException;
         }
 
         if (serializedExtendedAttributes is not { } json)
         {
-            return Result<ExtendedAttributes?, ProtonDriveError>.Success(null);
+            return Result<ExtendedAttributes?, Exception>.Success(null);
         }
 
         try
@@ -34,11 +36,13 @@ internal static class ExtendedAttributesReader
         }
         catch (JsonException e)
         {
-            return new ExtendedAttributesDeserializationError(e.ToEnrichedProtonDriveError(json));
+            var tokenDescription = e.GetActualTokenDescription(json);
+
+            return new DataIntegrityException(tokenDescription is null ? ReadFailedMessage : $"{ReadFailedMessage}. {tokenDescription}", e);
         }
         catch (Exception e)
         {
-            return new ProtonDriveError("Could not read item's metadata", e.ToProtonDriveError());
+            return new ProtonDriveException(ReadFailedMessage, e);
         }
     }
 }

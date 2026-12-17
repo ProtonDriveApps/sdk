@@ -17,7 +17,7 @@ internal static class TelemetryEventFactory
         NodeUid nodeUid,
         LinkDto link,
         ActiveRevisionDto? activeRevision,
-        IReadOnlyDictionary<EncryptedField, ProtonDriveError> failedFields)
+        IReadOnlyDictionary<EncryptedField, Exception> failedFields)
     {
         return failedFields.Select(field =>
         {

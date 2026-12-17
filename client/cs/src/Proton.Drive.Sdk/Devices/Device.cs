@@ -16,7 +16,7 @@ public sealed record Device
     public required DeviceType Type { get; init; }
 
     /// <summary>Device name, which may fail to decrypt or have invalid characters.</summary>
-    public required Result<string, ProtonDriveError> Name { get; init; }
+    public required Result<string, Exception> Name { get; init; }
 
     /// <summary>Unique identifier of the device's root folder.</summary>
     public required NodeUid RootFolderUid { get; init; }

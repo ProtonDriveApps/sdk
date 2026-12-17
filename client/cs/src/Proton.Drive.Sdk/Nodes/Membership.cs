@@ -19,8 +19,8 @@ public sealed record Membership
     public required DateTime InviteTime { get; init; }
 
     /// <summary>
-    /// Author who shared the node with the user, or a <see cref="SignatureVerificationError"/>
+    /// Author who shared the node with the user, or an <see cref="UnverifiedAuthor"/>
     /// with the claimed inviter when the invitation signature could not be verified (possibly forged).
     /// </summary>
-    public required Result<Author, SignatureVerificationError> SharedBy { get; init; }
+    public required Result<Author, UnverifiedAuthor> SharedBy { get; init; }
 }

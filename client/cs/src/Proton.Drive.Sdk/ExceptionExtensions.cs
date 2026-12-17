@@ -24,12 +24,6 @@ internal static class ExceptionExtensions
         Adaptive,
     }
 
-    public static ProtonDriveError ToProtonDriveError(this Exception exception)
-    {
-        return new ProtonDriveError(exception.Message, exception.InnerException?.ToProtonDriveError());
-    }
-
-    // TODO: Find a way to share the share this logic with ProtonDriveErrorExtensions.FlattenMessage
     public static string FlattenMessage(this Exception exception)
     {
         var previousMessage = string.Empty;
