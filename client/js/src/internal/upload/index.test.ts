@@ -1,3 +1,4 @@
+import { ValidationError } from '../../errors';
 import { FeatureFlagProvider, ThumbnailType, UploadMetadata } from '../../interface';
 import { getMockTelemetry } from '../../tests/telemetry';
 import { FileRevisionUploader, FileUploader, Uploader } from './fileUploader';
@@ -103,6 +104,24 @@ describe('initUploadModule', () => {
     ];
     for (const suite of suites) {
         describe(suite.method, () => {
+            it('rejects modification time string without UTC offset before waiting for capacity', async () => {
+                const metadata: UploadMetadata = {
+                    expectedSize: 1,
+                    mediaType: 'text/plain',
+                    modificationTime: '2026-10-21T09:55:00',
+                };
+                await expect(suite.getUploader(metadata)).rejects.toThrow(ValidationError);
+            });
+
+            it('accepts modification time string with UTC offset', async () => {
+                const metadata: UploadMetadata = {
+                    expectedSize: 1,
+                    mediaType: 'text/plain',
+                    modificationTime: '2026-10-21T09:55:00+08:00',
+                };
+                await expect(suite.getUploader(metadata)).resolves.toBeDefined();
+            });
+
             it('uses stream path when feature flag is disabled even for small file', async () => {
                 featureFlagProvider.isEnabled.mockResolvedValue(false);
 

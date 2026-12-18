@@ -451,7 +451,7 @@ export class UploadManager {
         nodeRevisionDraft: NodeRevisionDraft,
         manifest: Uint8Array<ArrayBuffer>,
         extendedAttributes: {
-            modificationTime?: Date;
+            modificationTime?: Date | string;
             size: number;
             blockSizes: number[];
             digests: {

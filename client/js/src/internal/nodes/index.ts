@@ -17,7 +17,7 @@ import { NodesAccess } from './nodesAccess';
 import { NodesManagement } from './nodesManagement';
 import { NodesRevisons } from './nodesRevisions';
 
-export { generateFileExtendedAttributes } from './extendedAttributes';
+export { generateFileExtendedAttributes, modificationTimeToDate, validateModificationTime } from './extendedAttributes';
 export type { DecryptedNode, DecryptedRevision } from './interface';
 
 /**

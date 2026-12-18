@@ -36,8 +36,14 @@ export type UploadMetadata = {
      * Modification time of the file.
      *
      * The modification time will be encrypted and stored with the file.
+     *
+     * `Date` cannot hold a UTC offset, so it is stored in UTC. To keep the
+     * time zone offset of the original file, pass an ISO 8601 string with
+     * seconds and a `Z` or `±hh:mm` offset, for example
+     * `2026-10-21T09:55:00+08:00`. Any other string format is rejected
+     * with a `ValidationError`.
      */
-    modificationTime?: Date;
+    modificationTime?: Date | string;
     /**
      * Additional metadata to be stored with the file.
      *

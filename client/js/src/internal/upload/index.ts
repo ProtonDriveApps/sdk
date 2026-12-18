@@ -2,6 +2,7 @@ import { DriveCrypto } from '../../crypto';
 import type { FileUploader } from '../../interface';
 import { FeatureFlagProvider, FeatureFlags, ProtonDriveTelemetry, UploadMetadata } from '../../interface';
 import { DriveAPIService } from '../apiService';
+import { validateModificationTime } from '../nodes';
 import { UploadAPIService } from './apiService';
 import { UploadCryptoService } from './cryptoService';
 import { FileRevisionUploader, FileUploader as FileUploaderClass } from './fileUploader';
@@ -59,6 +60,7 @@ export function initUploadModule(
         metadata: UploadMetadata,
         signal?: AbortSignal,
     ): Promise<FileUploader> {
+        validateModificationTime(metadata.modificationTime);
         await queue.waitForCapacity(metadata.expectedSize, signal);
 
         const onFinish = () => {
@@ -91,6 +93,7 @@ export function initUploadModule(
         metadata: UploadMetadata,
         signal?: AbortSignal,
     ): Promise<FileUploader> {
+        validateModificationTime(metadata.modificationTime);
         await queue.waitForCapacity(metadata.expectedSize, signal);
 
         const onFinish = () => {

@@ -353,7 +353,11 @@ export abstract class NodesManagementBase<
     }
 
     // FIXME create test for create folder
-    async createFolder(parentNodeUid: string, folderName: string, modificationTime?: Date): Promise<TDecryptedNode> {
+    async createFolder(
+        parentNodeUid: string,
+        folderName: string,
+        modificationTime?: Date | string,
+    ): Promise<TDecryptedNode> {
         validateNodeName(folderName);
 
         const parentNode = await this.nodesAccess.getNode(parentNodeUid);

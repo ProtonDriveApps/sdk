@@ -10,6 +10,7 @@ import { NodesCryptoCache } from '../nodes/cryptoCache';
 import { NodesCryptoReporter } from '../nodes/cryptoReporter';
 import { NodesCryptoService } from '../nodes/cryptoService';
 import { NodesEventsHandler } from '../nodes/events';
+import { validateModificationTime } from '../nodes/extendedAttributes';
 import { NodesRevisons } from '../nodes/nodesRevisions';
 import { ShareTargetType } from '../shares';
 import { SharesCache } from '../shares/cache';
@@ -164,6 +165,7 @@ export function initPhotoUploadModule(
         metadata: PhotoUploadMetadata,
         signal?: AbortSignal,
     ): Promise<PhotoFileUploader> {
+        validateModificationTime(metadata.modificationTime);
         await queue.waitForCapacity(metadata.expectedSize, signal);
 
         const onFinish = () => {

@@ -357,7 +357,7 @@ export class ProtonDrivePublicLinkClient {
      *
      * See `ProtonDriveClient.createFolder` for more information.
      */
-    async createFolder(parentNodeUid: NodeOrUid, name: string, modificationTime?: Date): Promise<NodeEntity> {
+    async createFolder(parentNodeUid: NodeOrUid, name: string, modificationTime?: Date | string): Promise<NodeEntity> {
         this.logger.info(`Creating folder in ${getUid(parentNodeUid)}`);
         return convertInternalNodePromise(
             this.sharingPublic.nodes.management.createFolder(getUid(parentNodeUid), name, modificationTime),

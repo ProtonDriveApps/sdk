@@ -740,12 +740,16 @@ export class ProtonDriveClient {
      * @param parentNodeUid - Node entity or its UID string of the parent folder.
      * @param name - Name of the new folder.
      * @param modificationTime - Optional modification time of the folder.
+     *   `Date` cannot hold a UTC offset, so it is stored in UTC. To keep the
+     *   time zone offset, pass an ISO 8601 string with seconds and a `Z` or
+     *   `±hh:mm` offset, for example `2026-10-21T09:55:00+08:00`.
      * @returns The created node entity.
      * @throws {@link Error} If the parent node is not a folder.
      * @throws {@link ValidationError} If the name is empty, too long, or contains a slash.
+     * @throws {@link ValidationError} If the modification time string is not ISO 8601 with a UTC offset.
      * @throws {@link Error} If another node with the same name already exists.
      */
-    async createFolder(parentNodeUid: NodeOrUid, name: string, modificationTime?: Date): Promise<NodeEntity> {
+    async createFolder(parentNodeUid: NodeOrUid, name: string, modificationTime?: Date | string): Promise<NodeEntity> {
         this.logger.info(`Creating folder in ${getUid(parentNodeUid)}`);
         return convertInternalNodePromise(
             this.nodes.management.createFolder(getUid(parentNodeUid), name, modificationTime),

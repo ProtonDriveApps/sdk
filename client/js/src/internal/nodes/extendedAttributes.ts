@@ -1,3 +1,6 @@
+import { c } from 'ttag';
+
+import { ValidationError } from '../../errors';
 import { Logger } from '../../interface';
 
 interface FolderExtendedAttributesSchema {
@@ -51,20 +54,86 @@ export interface FileExtendedAttributesParsed {
     claimedBlockSizes?: number[];
 }
 
-export function generateFolderExtendedAttributes(claimedModificationTime?: Date): string | undefined {
-    if (!claimedModificationTime) {
+/**
+ * ISO 8601 date and time with seconds, an optional fraction of up to seven
+ * digits, and a `Z` or `±hh:mm` UTC offset, for example
+ * `2026-10-21T09:55:00+08:00`. Same format as accepted by the other SDKs.
+ */
+const ISO_8601_WITH_UTC_OFFSET =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,7})?(?:Z|[+-](\d{2}):(\d{2}))$/;
+
+/** Largest UTC offset accepted by the other SDKs (C# `DateTimeOffset`), in minutes. */
+const MAX_UTC_OFFSET_MINUTES = 14 * 60;
+
+/**
+ * Validates the modification time provided by the client.
+ *
+ * `Date` cannot hold a UTC offset, so it is always accepted and stored in UTC.
+ * A string is stored as is to keep its offset, so it must be in the ISO 8601
+ * format with a UTC offset.
+ *
+ * @throws {@link ValidationError} If the string is not a valid ISO 8601 date and time with a UTC offset.
+ */
+export function validateModificationTime(modificationTime?: Date | string): void {
+    if (typeof modificationTime !== 'string') {
+        return;
+    }
+    if (!isValidIso8601WithUtcOffset(modificationTime)) {
+        throw new ValidationError(
+            c('Error').t`Modification time must be an ISO 8601 date and time with seconds and a UTC offset`,
+        );
+    }
+}
+
+/**
+ * Checks each component directly instead of relying on `Date.parse`, which
+ * is engine-specific for this format and rolls over impossible dates.
+ */
+function isValidIso8601WithUtcOffset(value: string): boolean {
+    const match = ISO_8601_WITH_UTC_OFFSET.exec(value);
+    if (!match) {
+        return false;
+    }
+    const [year, month, day, hour, minute, second, offsetHours = 0, offsetMinutes = 0] = match
+        .slice(1)
+        .map((component) => Number(component ?? 0));
+
+    const date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    const isDateValid =
+        year >= 1 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+    const isTimeValid = hour <= 23 && minute <= 59 && second <= 59;
+    const isOffsetValid = offsetMinutes <= 59 && offsetHours * 60 + offsetMinutes <= MAX_UTC_OFFSET_MINUTES;
+
+    return isDateValid && isTimeValid && isOffsetValid;
+}
+
+/**
+ * Converts the modification time to `Date`, for places where only the point
+ * in time matters and the UTC offset can be dropped.
+ */
+export function modificationTimeToDate(modificationTime?: Date | string): Date | undefined {
+    return typeof modificationTime === 'string' ? new Date(modificationTime) : modificationTime;
+}
+
+export function generateFolderExtendedAttributes(claimedModificationTime?: Date | string): string | undefined {
+    if (claimedModificationTime === undefined) {
         return undefined;
     }
     return JSON.stringify({
         Common: {
-            ModificationTime: dateToIsoString(claimedModificationTime),
+            ModificationTime: modificationTimeToString(claimedModificationTime),
         },
     });
 }
 
-function dateToIsoString(date: Date) {
-    const isDateValid = !Number.isNaN(date.getTime());
-    return isDateValid ? date.toISOString() : undefined;
+function modificationTimeToString(modificationTime: Date | string): string | undefined {
+    if (typeof modificationTime === 'string') {
+        validateModificationTime(modificationTime);
+        return modificationTime;
+    }
+    const isDateValid = !Number.isNaN(modificationTime.getTime());
+    return isDateValid ? modificationTime.toISOString() : undefined;
 }
 
 export function parseFolderExtendedAttributes(logger: Logger, extendedAttributes?: string): FolderExtendedAttributes {
@@ -85,7 +154,7 @@ export function parseFolderExtendedAttributes(logger: Logger, extendedAttributes
 
 export function generateFileExtendedAttributes(
     common: {
-        modificationTime?: Date;
+        modificationTime?: Date | string;
         size: number;
         blockSizes: number[];
         digests: {
@@ -100,7 +169,7 @@ export function generateFileExtendedAttributes(
 
     const commonAttributes: FileExtendedAttributesSchema['Common'] = {};
     if (common.modificationTime) {
-        commonAttributes.ModificationTime = dateToIsoString(common.modificationTime);
+        commonAttributes.ModificationTime = modificationTimeToString(common.modificationTime);
     }
     commonAttributes.Size = common.size;
     commonAttributes.BlockSizes = common.blockSizes;

@@ -7,7 +7,7 @@ import {
     UploadMetadata,
 } from '../../interface';
 import { DriveAPIService, drivePaths } from '../apiService';
-import { generateFileExtendedAttributes } from '../nodes';
+import { generateFileExtendedAttributes, modificationTimeToDate } from '../nodes';
 import { splitNodeRevisionUid, splitNodeUid } from '../uids';
 import { UploadAPIService } from '../upload/apiService';
 import { BlockVerifier } from '../upload/blockVerifier';
@@ -166,7 +166,7 @@ export class PhotoUploadManager extends UploadManager {
         nodeRevisionDraft: NodeRevisionDraft,
         manifest: Uint8Array<ArrayBuffer>,
         extendedAttributes: {
-            modificationTime?: Date;
+            modificationTime?: Date | string;
             size: number;
             blockSizes: number[];
             digests: {
@@ -198,7 +198,7 @@ export class PhotoUploadManager extends UploadManager {
         );
         const photo = {
             contentHash,
-            captureTime: uploadMetadata.captureTime || extendedAttributes.modificationTime,
+            captureTime: uploadMetadata.captureTime || modificationTimeToDate(extendedAttributes.modificationTime),
             mainPhotoNodeUid: uploadMetadata.mainPhotoNodeUid,
             tags: uploadMetadata.tags,
         };
