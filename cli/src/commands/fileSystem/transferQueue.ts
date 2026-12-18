@@ -180,7 +180,8 @@ export class DownloadQueue extends TransferQueue<{ remoteNode: NodeEntity }> {
     constructor(
         logger: Logger,
         summary: TransferSummary,
-        private readonly sdk: ProtonDriveClient,
+        // Also satisfied by the URL access client, which downloads through the same queue.
+        private readonly sdk: Pick<ProtonDriveClient, 'iterateFolderChildren'>,
         handlers: TransferQueueHandlers<{ remoteNode: NodeEntity }>,
     ) {
         super(logger, summary, handlers);
