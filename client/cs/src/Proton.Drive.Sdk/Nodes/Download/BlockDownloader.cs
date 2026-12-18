@@ -31,7 +31,8 @@ internal sealed partial class BlockDownloader
         DecryptBlock decryptBlock,
         Stream outputStream,
         RefreshTransferTarget? refreshTransferTargetAsync,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? expectedPlaintextSize = null)
     {
         var blockBareUrl = bareUrl;
         var blockToken = token;
@@ -39,6 +40,7 @@ internal sealed partial class BlockDownloader
         return await Policy
             .Handle<Exception>(ex => !cancellationToken.IsCancellationRequested
                 && ex is not FileContentsDecryptionException
+                && ex is not SeekingNotSupportedException
                 && RetryPolicy.IsRetriable(ex))
             .WaitAndRetryAsync(
                 retryCount: 4,
@@ -58,9 +60,9 @@ internal sealed partial class BlockDownloader
                     LogBlobDownloadRetry(index, revisionUid, retryNumber, exception.FlattenMessage());
                     outputStream.Seek(0, SeekOrigin.Begin);
                 })
-            .ExecuteAsync(ExecuteDownloadAsync).ConfigureAwait(false);
+            .ExecuteAsync(ExecuteDownloadAsync, cancellationToken).ConfigureAwait(false);
 
-        async Task<ReadOnlyMemory<byte>> ExecuteDownloadAsync()
+        async Task<ReadOnlyMemory<byte>> ExecuteDownloadAsync(CancellationToken cancellationToken)
         {
             var blobStream = await _client.Api.Storage.GetBlobStreamAsync(blockBareUrl, blockToken, cancellationToken).ConfigureAwait(false);
 
@@ -74,11 +76,29 @@ internal sealed partial class BlockDownloader
 
                 await using (plaintextStream.ConfigureAwait(false))
                 {
-                    await plaintextStream.CopyToAsync(outputStream, cancellationToken).ConfigureAwait(false);
+                    if (expectedPlaintextSize is { } size)
+                    {
+                        await CopyWithSizeLimitAsync(plaintextStream, outputStream, size, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await plaintextStream.CopyToAsync(outputStream, cancellationToken).ConfigureAwait(false);
+                    }
                 }
 
                 return ciphertextHash.GetSha256Digest();
             }
+        }
+    }
+
+    private static async Task CopyWithSizeLimitAsync(Stream plaintextStream, Stream outputStream, int expectedSize, CancellationToken cancellationToken)
+    {
+        var copied = await plaintextStream.PartiallyCopyToAsync(outputStream, expectedSize, Memory<byte>.Empty, cancellationToken).ConfigureAwait(false);
+
+        // Read one extra byte to distinguish an exact-size block from an oversized one and finish decryption at EOF.
+        if (copied == expectedSize && await plaintextStream.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false) != 0)
+        {
+            throw new SeekingNotSupportedException("A block does not have the size the file's block sizes give. Download the whole file instead.");
         }
     }
 

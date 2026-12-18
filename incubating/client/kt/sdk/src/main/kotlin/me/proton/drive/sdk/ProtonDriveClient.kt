@@ -32,7 +32,8 @@ interface ProtonDriveClient : ProtonSdkClient {
     fun enumerateFolderChildrenNodeUids(folderUid: NodeUid): Flow<NodeUid>
     fun enumerateEvents(scopeId: ScopeId, cursorEventId: DriveEventId? = null): Flow<DriveEvent>
     /**
-     * Close it before this client.
+     * The SDK returns a [SeekableDownloader]. Check for that capability before requesting partial reads.
+     * Close any open content before the downloader, then close this client.
      * @throws IllegalStateException once this client is closed.
      */
     suspend fun downloader(request: FileDownloaderRequest): Downloader

@@ -23,7 +23,8 @@ interface ProtonPhotosClient : ProtonSdkClient {
     fun enumerateAlbum(albumUid: NodeUid): Flow<AlbumItem>
     fun enumerateSharedWithMeNodeUids(): Flow<NodeUid>
     /**
-     * Close it before this client.
+     * The SDK returns a [SeekableDownloader]. Check for that capability before requesting partial reads.
+     * Close any open content before the downloader, then close this client.
      * @throws IllegalStateException once this client is closed.
      */
     suspend fun downloader(request: PhotosDownloaderRequest): Downloader

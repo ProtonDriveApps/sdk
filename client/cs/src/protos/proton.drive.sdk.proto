@@ -113,6 +113,13 @@ message Request {
         DrivePhotosClientDeleteAlbumRequest drive_photos_client_delete_album = 2031;
         DrivePhotosClientUpdateAlbumRequest drive_photos_client_update_album = 2032;
         DrivePhotosClientRemovePhotosFromAlbumRequest drive_photos_client_remove_photos_from_album = 2033;
+
+        FileDownloaderGetSeekableStreamRequest file_downloader_get_seekable_stream = 2100;
+        DrivePhotosClientGetSeekableStreamRequest drive_photos_client_get_seekable_stream = 2101;
+        SeekableStreamReadRequest seekable_stream_read = 2102;
+        SeekableStreamSeekRequest seekable_stream_seek = 2103;
+        SeekableStreamGetLengthRequest seekable_stream_get_length = 2104;
+        SeekableStreamFreeRequest seekable_stream_free = 2105;
     };
 }
 
@@ -1053,6 +1060,57 @@ message DownloadToFileRequest {
 // The response must not have a value.
 message FileDownloaderFreeRequest  {
     int64 file_downloader_handle = 1;
+}
+
+// Seekable stream: reads part of a file without downloading all of it. Only the blocks that are read are downloaded.
+// Partial reads decrypt blocks without verifying their signatures or the file's signed manifest.
+
+// The response value must be an Int64Value carrying a handle to a seekable stream, which the bindings must free.
+// Fails when the file was uploaded without the information needed to seek.
+message FileDownloaderGetSeekableStreamRequest {
+    int64 downloader_handle = 1;
+    int64 cancellation_token_source_handle = 2;
+    int32 cached_block_count = 3; // 1 to 16 decrypted blocks to keep; 0 keeps the default of 2
+}
+
+// The response value must be an Int64Value carrying a handle to a seekable stream, which the bindings must free.
+// Fails when the photo was uploaded without the information needed to seek.
+message DrivePhotosClientGetSeekableStreamRequest {
+    int64 downloader_handle = 1;
+    int64 cancellation_token_source_handle = 2;
+    int32 cached_block_count = 3; // 1 to 16 decrypted blocks to keep; 0 keeps the default of 2
+}
+
+// The response value must be an Int32Value carrying the number of bytes read, or 0 at the end of the content.
+// The caller must keep the writable buffer valid until the response, even when cancelling the read.
+message SeekableStreamReadRequest {
+    int64 stream_handle = 1;
+    int32 buffer_length = 2;
+    int64 cancellation_token_source_handle = 3;
+    int64 buffer_pointer = 4;
+}
+
+// The response value must be an Int64Value carrying the new position. Positions past the end are allowed.
+message SeekableStreamSeekRequest {
+    int64 stream_handle = 1;
+    int64 offset = 2;
+    StreamSeekOrigin origin = 3;
+}
+
+enum StreamSeekOrigin {
+    STREAM_SEEK_ORIGIN_BEGIN = 0;
+    STREAM_SEEK_ORIGIN_CURRENT = 1;
+    STREAM_SEEK_ORIGIN_END = 2;
+}
+
+// The response value must be an Int64Value carrying the length of the file's content.
+message SeekableStreamGetLengthRequest {
+    int64 stream_handle = 1;
+}
+
+// The response must not have a value.
+message SeekableStreamFreeRequest {
+    int64 stream_handle = 1;
 }
 
 // The response message must be of type BoolValue.

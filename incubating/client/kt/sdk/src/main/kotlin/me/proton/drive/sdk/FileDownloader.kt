@@ -8,6 +8,7 @@ import me.proton.drive.sdk.extension.toEntity
 import me.proton.drive.sdk.extension.toPercentageString
 import me.proton.drive.sdk.internal.JniDownloadController
 import me.proton.drive.sdk.internal.JniFileDownloader
+import me.proton.drive.sdk.internal.JniSeekableStream
 import me.proton.drive.sdk.internal.ownedCancellationTokenSource
 import me.proton.drive.sdk.internal.toLogId
 import java.nio.channels.SeekableByteChannel
@@ -19,7 +20,7 @@ class FileDownloader internal constructor(
     internal val handle: Long,
     private val bridge: JniFileDownloader,
     override val cancellationTokenSource: CancellationTokenSource
-) : SdkNode(client), Downloader {
+) : SdkNode(client), SeekableDownloader {
 
     override suspend fun downloadToStream(
         coroutineScope: CoroutineScope,
@@ -56,6 +57,15 @@ class FileDownloader internal constructor(
             coroutineScopeConsumer = coroutineScopeReference::set,
             cancellationTokenSource = source,
         ).also(controllerReference::set)
+    }
+
+    override suspend fun seekableContent(cachedBlockCount: Int): SeekableContent {
+        requireCachedBlockCount(cachedBlockCount)
+        val streamBridge = JniSeekableStream(owner = bridge)
+        return openSeekableContent(this, streamBridge) { sourceHandle ->
+            log(INFO, "seekableContent")
+            streamBridge.getFromFileDownloader(handle, sourceHandle, cachedBlockCount)
+        }
     }
 
     override fun close() {

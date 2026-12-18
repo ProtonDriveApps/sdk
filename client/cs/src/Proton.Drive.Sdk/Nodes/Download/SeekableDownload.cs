@@ -25,7 +25,13 @@ internal static class SeekableDownload
         IReadOnlyList<int> blockSizes,
         int cachedBlockCount = SeekableRevisionStream.DefaultCachedBlockCount)
     {
-        return new SeekableRevisionStream(new BlockLayout(blockSizes), new BlockContentReader(client, downloadState).ReadBlockAsync, cachedBlockCount);
+        var layout = new BlockLayout(blockSizes);
+        var reader = new BlockContentReader(client, downloadState);
+
+        return new SeekableRevisionStream(
+            layout,
+            (index, cancellationToken) => reader.ReadBlockAsync(index, layout.GetBlockSize(index), cancellationToken),
+            cachedBlockCount);
     }
 
     public static IReadOnlyList<int> GetBlockSizes(DownloadState downloadState)

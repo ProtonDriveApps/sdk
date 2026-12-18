@@ -13,6 +13,7 @@ import proton.drive.sdk.RequestKt
 import proton.drive.sdk.request
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.resumeWithException
 
 /**
  * Sends requests to native code, in order, and keeps alive every native client that native code can still call.
@@ -69,7 +70,14 @@ abstract class JniBaseProtonDriveSdk(
         // Created here to capture the caller's stack trace
         val response = callback(continuation)
         submit(onDropped = { continuation.resumeWithReleaseException("executeOnce ${method(name)}") }) {
-            send(oneShotClient(name, response), request(block))
+            // A request that failed before dispatch has no callback to resume the caller for cleanup.
+            runCatching {
+                val payload = request(block)
+                val client = oneShotClient(name, response)
+                runCatching { send(client, payload) }
+                    .onFailure { client.release() }
+                    .getOrThrow()
+            }.onFailure { continuation.resumeWithException(it) }
         }
     }
 

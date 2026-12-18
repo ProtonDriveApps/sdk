@@ -1,4 +1,3 @@
-using System.Buffers;
 using Microsoft.IO;
 
 namespace Proton.Drive.Sdk.Nodes.Download;
@@ -27,7 +26,7 @@ internal sealed class SeekableRevisionStream : Stream
     private readonly CancellationTokenSource _disposal = new();
 
     private long _position;
-    private volatile bool _isDisposed;
+    private int _isDisposed;
 
     public SeekableRevisionStream(
         BlockLayout layout,
@@ -41,8 +40,8 @@ internal sealed class SeekableRevisionStream : Stream
         _cachedBlockCount = cachedBlockCount;
     }
 
-    public override bool CanRead => !_isDisposed;
-    public override bool CanSeek => !_isDisposed;
+    public override bool CanRead => !IsDisposed;
+    public override bool CanSeek => !IsDisposed;
     public override bool CanWrite => false;
     public override long Length => _layout.Length;
 
@@ -51,6 +50,8 @@ internal sealed class SeekableRevisionStream : Stream
         get => _position;
         set => Seek(value, SeekOrigin.Begin);
     }
+
+    private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
 
     public static void CheckCachedBlockCount(int cachedBlockCount)
     {
@@ -64,7 +65,7 @@ internal sealed class SeekableRevisionStream : Stream
 
         try
         {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
 
             var newPosition = origin switch
             {
@@ -85,7 +86,7 @@ internal sealed class SeekableRevisionStream : Stream
         }
         finally
         {
-            _lock.Release();
+            ReleaseLock();
         }
     }
 
@@ -100,27 +101,20 @@ internal sealed class SeekableRevisionStream : Stream
 
         try
         {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
 
             if (buffer.IsEmpty || !_layout.TryLocate(_position, out var blockIndex, out var offsetInBlock))
             {
                 return 0;
             }
 
-            var block = await GetBlockAsync(blockIndex, cancellationToken).ConfigureAwait(false);
+            var block = FindCachedBlock(blockIndex) ?? await DownloadBlockAsync(blockIndex, cancellationToken).ConfigureAwait(false);
 
-            var count = (int)Math.Min(buffer.Length, block.Length - offsetInBlock);
-
-            block.GetReadOnlySequence().Slice(offsetInBlock, count).CopyTo(buffer.Span);
-
-            _position += count;
-
-            return count;
+            return ReadFromBlock(block, offsetInBlock, buffer.Span);
         }
         finally
         {
-            ClearCacheIfDisposed();
-            _lock.Release();
+            ReleaseLock();
         }
     }
 
@@ -136,12 +130,26 @@ internal sealed class SeekableRevisionStream : Stream
 
     public override int Read(Span<byte> buffer)
     {
-        var bytes = new byte[buffer.Length];
-        var count = ReadAsync(bytes, _disposal.Token).AsTask().GetAwaiter().GetResult();
+        var cancellationToken = _disposal.Token;
+        _lock.Wait(cancellationToken);
 
-        bytes.AsSpan(0, count).CopyTo(buffer);
+        try
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
 
-        return count;
+            if (buffer.IsEmpty || !_layout.TryLocate(_position, out var blockIndex, out var offsetInBlock))
+            {
+                return 0;
+            }
+
+            var block = FindCachedBlock(blockIndex) ?? DownloadBlock(blockIndex, cancellationToken);
+
+            return ReadFromBlock(block, offsetInBlock, buffer);
+        }
+        finally
+        {
+            ReleaseLock();
+        }
     }
 
     public override void Flush()
@@ -155,43 +163,60 @@ internal sealed class SeekableRevisionStream : Stream
     // Never waits for a read in flight: it is cancelled and clears the cache when it lets go of the lock.
     protected override void Dispose(bool disposing)
     {
-        if (!_isDisposed)
+        if (disposing && Interlocked.Exchange(ref _isDisposed, 1) == 0)
         {
-            _isDisposed = true;
-            _disposal.Cancel();
-
-            if (_lock.Wait(0, CancellationToken.None))
+            try
             {
-                try
-                {
-                    ClearCacheIfDisposed();
-                }
-                finally
-                {
-                    _lock.Release();
-                }
+                _disposal.Cancel();
             }
-
-            _disposal.Dispose();
+            finally
+            {
+                _disposal.Dispose();
+                TryClearDisposedCache();
+            }
         }
 
         base.Dispose(disposing);
     }
 
-    private void ClearCacheIfDisposed()
+    private void ReleaseLock()
     {
-        if (_isDisposed)
-        {
-            foreach (var block in _cachedBlocks)
-            {
-                block.Content.Dispose();
-            }
+        // Check after releasing so a concurrent Dispose either takes the lock itself or leaves the cleanup to us.
+        _lock.Release();
+        TryClearDisposedCache();
+    }
 
-            _cachedBlocks.Clear();
+    private void TryClearDisposedCache()
+    {
+        if (!IsDisposed || !_lock.Wait(0, CancellationToken.None))
+        {
+            return;
+        }
+
+        try
+        {
+            while (_cachedBlocks.First is { } block)
+            {
+                _cachedBlocks.RemoveFirst();
+                block.Value.Content.Dispose();
+            }
+        }
+        finally
+        {
+            _lock.Release();
         }
     }
 
-    private async ValueTask<RecyclableMemoryStream> GetBlockAsync(int blockIndex, CancellationToken cancellationToken)
+    private int ReadFromBlock(RecyclableMemoryStream block, int offsetInBlock, Span<byte> buffer)
+    {
+        block.Position = offsetInBlock;
+        var count = block.Read(buffer);
+        _position += count;
+
+        return count;
+    }
+
+    private RecyclableMemoryStream? FindCachedBlock(int blockIndex)
     {
         for (var node = _cachedBlocks.First; node is not null; node = node.Next)
         {
@@ -204,6 +229,17 @@ internal sealed class SeekableRevisionStream : Stream
             }
         }
 
+        return null;
+    }
+
+    private RecyclableMemoryStream DownloadBlock(int blockIndex, CancellationToken cancellationToken)
+    {
+        // A caller blocking in Read may have a synchronization context also used by the HTTP handler.
+        return Task.Run(() => DownloadBlockAsync(blockIndex, cancellationToken).AsTask(), cancellationToken).GetAwaiter().GetResult();
+    }
+
+    private async ValueTask<RecyclableMemoryStream> DownloadBlockAsync(int blockIndex, CancellationToken cancellationToken)
+    {
         var content = await _readBlockAsync(blockIndex, cancellationToken).ConfigureAwait(false);
 
         try

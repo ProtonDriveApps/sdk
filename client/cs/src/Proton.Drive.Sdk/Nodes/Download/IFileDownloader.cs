@@ -13,6 +13,8 @@ public interface IFileDownloader : IDisposable
     /// <remarks>
     /// The stream does not check the authenticity of the content: blocks are only decrypted, and neither their signatures nor the file's
     /// signed manifest are verified. Use <see cref="DownloadToStream"/> for verified content. Reads and seeks on the stream are serialized, and disposing it cancels a read in flight.
+    /// A read writes into the supplied buffer and can return fewer bytes than requested at a block boundary.
+    /// A read into a non-empty buffer returns zero at the end of the content.
     /// The block sizes come from the file's encrypted attributes. As for the claimed size of a whole-file download, their signature is not checked;
     /// if the attributes cannot be read at all, the exception below carries the cause.
     /// Reading from the stream throws <see cref="SeekingNotSupportedException"/> if a requested block is unavailable or its size does not match the block sizes.

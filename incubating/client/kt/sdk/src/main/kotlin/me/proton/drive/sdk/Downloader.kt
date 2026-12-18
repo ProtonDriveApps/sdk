@@ -4,6 +4,8 @@ import kotlinx.coroutines.CoroutineScope
 import java.nio.channels.WritableByteChannel
 
 /**
+ * For partial reads, check whether this downloader is a [SeekableDownloader].
+ *
  * Close it, and the controllers it returned, before its client: until then the closed client keeps its native
  * callbacks.
  */

@@ -8,7 +8,7 @@ internal sealed partial class BlockContentReader(ProtonDriveClient client, Downl
 {
     private readonly ILogger _logger = client.Telemetry.GetLogger("Block content reader");
 
-    public async ValueTask<RecyclableMemoryStream> ReadBlockAsync(int index, CancellationToken cancellationToken)
+    public async ValueTask<RecyclableMemoryStream> ReadBlockAsync(int index, int expectedPlaintextSize, CancellationToken cancellationToken)
     {
         if (!client.DownloadQueue.TryEnqueueBlock())
         {
@@ -38,7 +38,8 @@ internal sealed partial class BlockContentReader(ProtonDriveClient client, Downl
                     encryptedBlock => client.Cryptography.Revision.DecryptBlock(state.Secrets, encryptedBlock),
                     output,
                     ct => BlockTransferTargets.GetAsync(client, state.Uid, index, ct),
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken,
+                    expectedPlaintextSize).ConfigureAwait(false);
 
                 // A retried download starts again from the beginning of the stream and may be shorter than the failed attempt.
                 output.SetLength(output.Position);

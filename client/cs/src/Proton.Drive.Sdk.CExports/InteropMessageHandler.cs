@@ -183,6 +183,24 @@ internal static class InteropMessageHandler
                 Request.PayloadOneofCase.FileDownloaderFree
                     => InteropFileDownloader.HandleFree(request.FileDownloaderFree),
 
+                Request.PayloadOneofCase.FileDownloaderGetSeekableStream
+                    => await InteropSeekableStream.HandleGetFromFileDownloaderAsync(request.FileDownloaderGetSeekableStream).ConfigureAwait(false),
+
+                Request.PayloadOneofCase.DrivePhotosClientGetSeekableStream
+                    => await InteropSeekableStream.HandleGetFromPhotosDownloaderAsync(request.DrivePhotosClientGetSeekableStream).ConfigureAwait(false),
+
+                Request.PayloadOneofCase.SeekableStreamRead
+                    => await InteropSeekableStream.HandleReadAsync(request.SeekableStreamRead).ConfigureAwait(false),
+
+                Request.PayloadOneofCase.SeekableStreamSeek
+                    => InteropSeekableStream.HandleSeek(request.SeekableStreamSeek),
+
+                Request.PayloadOneofCase.SeekableStreamGetLength
+                    => InteropSeekableStream.HandleGetLength(request.SeekableStreamGetLength),
+
+                Request.PayloadOneofCase.SeekableStreamFree
+                    => await InteropSeekableStream.HandleFreeAsync(request.SeekableStreamFree).ConfigureAwait(false),
+
                 Request.PayloadOneofCase.DownloadControllerIsPaused
                     => InteropDownloadController.HandleIsPaused(request.DownloadControllerIsPaused),
 
