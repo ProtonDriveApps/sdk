@@ -1,5 +1,38 @@
 # Changelog
 
+## cs/v0.36.0 (2026-12-18)
+
+### Features
+- Read part of a file with a seekable stream
+- Let hosts collect managed memory through a C export
+- Let the host limit the managed thread pool
+- Expose block transfer parallelism
+- Read part of a file with a seekable stream
+
+### Bug Fixes
+- Return a result per node when enumerating nodes
+- Fix use-after-free in account request callback
+- Report every error as an exception that keeps its cause
+
+### Other
+- Build iOS with storage-backed transfer buffers and without dehydration
+
+
+## cs/v0.35.0 (2026-12-10)
+
+### Features
+- Add photo tags to the photos timeline items
+- Look up photo duplicates in batches
+- Add cancellation functions for thumbnail downloads
+- Enumerate thumbnails by revision UID
+- Update the media type of files on move
+- Encrypt the second-level cache's secrets with a mandatory key given with its repository
+
+### Bug Fixes
+- Keep client callbacks alive until pending calls respond
+- Report the existing node when a folder name is taken
+
+
 ## cs/v0.34.0 (2026-12-02)
 
 ### Features
