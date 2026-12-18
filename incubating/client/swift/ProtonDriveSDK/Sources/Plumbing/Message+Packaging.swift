@@ -245,6 +245,38 @@ extension Message {
                 $0.payload = .downloadControllerFree(request)
             }
 
+            // MARK: - Seekable stream
+
+        case let request as Proton_Drive_Sdk_FileDownloaderGetSeekableStreamRequest:
+            Proton_Drive_Sdk_Request.with {
+                $0.payload = .fileDownloaderGetSeekableStream(request)
+            }
+
+        case let request as Proton_Drive_Sdk_DrivePhotosClientGetSeekableStreamRequest:
+            Proton_Drive_Sdk_Request.with {
+                $0.payload = .drivePhotosClientGetSeekableStream(request)
+            }
+
+        case let request as Proton_Drive_Sdk_SeekableStreamReadRequest:
+            Proton_Drive_Sdk_Request.with {
+                $0.payload = .seekableStreamRead(request)
+            }
+
+        case let request as Proton_Drive_Sdk_SeekableStreamSeekRequest:
+            Proton_Drive_Sdk_Request.with {
+                $0.payload = .seekableStreamSeek(request)
+            }
+
+        case let request as Proton_Drive_Sdk_SeekableStreamGetLengthRequest:
+            Proton_Drive_Sdk_Request.with {
+                $0.payload = .seekableStreamGetLength(request)
+            }
+
+        case let request as Proton_Drive_Sdk_SeekableStreamFreeRequest:
+            Proton_Drive_Sdk_Request.with {
+                $0.payload = .seekableStreamFree(request)
+            }
+
             // MARK: - Photo Client
 
         case let request as Proton_Drive_Sdk_DrivePhotosClientCreateRequest:

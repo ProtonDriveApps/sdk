@@ -652,6 +652,20 @@ extension ProtonPhotosClient {
             progressCallback: progressCallback
         )
     }
+
+    /// Opens a seekable, read-only view of the photo's content that downloads only the blocks that are read.
+    /// Cancelling the calling task cancels the opening.
+    /// - Throws: `ProtonDriveSDKError` whose `type` is `SeekingNotSupportedException` when the photo cannot be
+    ///   read in parts; download the whole photo instead, or whose `type` is `ArgumentOutOfRangeException` when
+    ///   `cachedBlockCount` is outside 1 to `SeekableContent.maxCachedBlockCount`.
+    /// - Parameter cachedBlockCount: How many decrypted blocks to keep. A player that reads from several places of a file at
+    ///   once, such as a movie with subtitles stored apart from its frames, can keep more so that it does not download them again.
+    public func seekableContent(
+        photoUid: SDKNodeUid,
+        cachedBlockCount: Int = SeekableContent.defaultCachedBlockCount
+    ) async throws -> SeekableContent {
+        try await downloadsManager.seekableContent(photoUid: photoUid, cachedBlockCount: cachedBlockCount)
+    }
 }
 
 // MARK: - Upload

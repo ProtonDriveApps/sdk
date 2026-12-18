@@ -136,6 +136,15 @@ actor DownloadsManager {
         downloadCancellationToken.free()
     }
     
+    func seekableContent(revisionUid: SDKRevisionUid, cachedBlockCount: Int) async throws -> SeekableContent {
+        try await InteropSeekableStreamBridge(logger: logger).openFromFileDownloader(cachedBlockCount: cachedBlockCount) { cancellationHandle in
+            try await self.buildFileDownloaderForStream(
+                revisionUid: revisionUid.sdkCompatibleIdentifier,
+                cancellationHandle: cancellationHandle
+            )
+        }
+    }
+
     private func freeCancellationTokenSourceIfNeeded(cancellationToken: UUID) {
         guard let cancellationTokenSource = activeDownloads[cancellationToken] else { return }
         activeDownloads[cancellationToken] = nil

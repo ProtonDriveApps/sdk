@@ -294,6 +294,20 @@ extension ProtonDriveClient {
     public func cancelThumbnailsDownload(cancellationToken: UUID) async throws {
         try await thumbnailsManager.cancelDownload(with: cancellationToken)
     }
+
+    /// Opens a seekable, read-only view of the revision's content that downloads only the blocks that are read.
+    /// Cancelling the calling task cancels the opening.
+    /// - Throws: `ProtonDriveSDKError` whose `type` is `SeekingNotSupportedException` when the file cannot be
+    ///   read in parts; download the whole file instead, or whose `type` is `ArgumentOutOfRangeException` when
+    ///   `cachedBlockCount` is outside 1 to `SeekableContent.maxCachedBlockCount`.
+    /// - Parameter cachedBlockCount: How many decrypted blocks to keep. A player that reads from several places of a file at
+    ///   once, such as a movie with subtitles stored apart from its frames, can keep more so that it does not download them again.
+    public func seekableContent(
+        revisionUid: SDKRevisionUid,
+        cachedBlockCount: Int = SeekableContent.defaultCachedBlockCount
+    ) async throws -> SeekableContent {
+        try await downloadsManager.seekableContent(revisionUid: revisionUid, cachedBlockCount: cachedBlockCount)
+    }
 }
 
 // MARK: - Upload file

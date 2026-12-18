@@ -78,6 +78,19 @@ actor PhotoDownloadsManager {
         downloadCancellationToken.free()
     }
 
+    func seekableContent(photoUid: SDKNodeUid, cachedBlockCount: Int) async throws -> SeekableContent {
+        let clientHandle = self.clientHandle
+        let logger = self.logger
+        return try await InteropSeekableStreamBridge(logger: logger).openFromPhotosDownloader(cachedBlockCount: cachedBlockCount) { cancellationHandle in
+            let downloaderRequest = Proton_Drive_Sdk_DrivePhotosClientGetPhotoDownloaderRequest.with {
+                $0.clientHandle = Int64(clientHandle)
+                $0.photoUid = photoUid.sdkCompatibleIdentifier
+                $0.cancellationTokenSourceHandle = Int64(cancellationHandle)
+            }
+            return try await SDKRequestHandler.send(downloaderRequest, logger: logger)
+        }
+    }
+
     private func freeCancellationTokenSourceIfNeeded(cancellationToken: UUID) {
         guard let cancellationTokenSource = activeDownloads[cancellationToken] else { return }
         activeDownloads[cancellationToken] = nil
