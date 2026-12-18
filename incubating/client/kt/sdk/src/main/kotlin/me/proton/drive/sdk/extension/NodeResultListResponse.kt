@@ -1,15 +1,15 @@
 package me.proton.drive.sdk.extension
 
-import me.proton.drive.sdk.entity.NodeResultPair
+import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.NodeUid
 import proton.drive.sdk.ProtonDriveSdk
 
-fun ProtonDriveSdk.NodeResultListResponse.toEntity(): List<NodeResultPair> =
+fun ProtonDriveSdk.NodeResultListResponse.toEntity(): List<IdentifiedResult<NodeUid, Unit>> =
     resultsList.map { it.toEntity() }
 
-fun ProtonDriveSdk.NodeResultPair.toEntity(): NodeResultPair =
+fun ProtonDriveSdk.NodeResultPair.toEntity(): IdentifiedResult<NodeUid, Unit> =
     if (hasError()) {
-        NodeResultPair.Failure(nodeUid = NodeUid(nodeUid), error = error.toException())
+        IdentifiedResult.Failure(uid = NodeUid(nodeUid), error = error.toException())
     } else {
-        NodeResultPair.Success(nodeUid = NodeUid(nodeUid))
+        IdentifiedResult.Success(uid = NodeUid(nodeUid), value = Unit)
     }

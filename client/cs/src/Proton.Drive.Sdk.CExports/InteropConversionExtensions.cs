@@ -357,14 +357,6 @@ internal static class InteropConversionExtensions
         }
     }
 
-    extension(PhotoUpdateResult result)
-    {
-        public NodeResultPair ToInterop()
-        {
-            return ToNodeResultPair(result.NodeUid, result.Result);
-        }
-    }
-
     extension(Nodes.PhotoDuplicateResult result)
     {
         public PhotoDuplicateResult ToInterop()
@@ -441,19 +433,30 @@ internal static class InteropConversionExtensions
         }
     }
 
-    extension(NodeActionResult result)
+    extension(IdentifiedResult<NodeUid, Exception> result)
     {
         public NodeResultPair ToInterop()
         {
-            return ToNodeResultPair(result.NodeUid, result.Result);
+            return ToNodeResultPair(result.Uid, result);
         }
     }
 
-    extension(Nodes.Move.NodeMoveResult result)
+    extension(IdentifiedResult<RevisionUid, ReadOnlyMemory<byte>, Exception> result)
     {
-        public NodeResultPair ToInterop()
+        public RevisionThumbnail ToInterop()
         {
-            return ToNodeResultPair(result.NodeUid, result.Result);
+            var thumbnail = new RevisionThumbnail { RevisionUid = result.Uid.ToString() };
+
+            if (result.TryGetValueElseError(out var data, out var error))
+            {
+                thumbnail.Data = ByteString.CopyFrom(data.Span);
+            }
+            else
+            {
+                thumbnail.Error = error.ToProtoError(InteropDriveErrorConverter.SetDomainAndCodes);
+            }
+
+            return thumbnail;
         }
     }
 

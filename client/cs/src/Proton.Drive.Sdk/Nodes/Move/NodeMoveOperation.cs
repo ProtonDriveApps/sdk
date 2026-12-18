@@ -15,7 +15,7 @@ internal static class NodeMoveOperation
 {
     private const int MaximumBatchSize = 150;
 
-    public static async IAsyncEnumerable<NodeMoveResult> MoveMultipleAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> MoveMultipleAsync(
         ProtonDriveClient client,
         IEnumerable<NodeMoveItem> items,
         NodeUid targetParentUid,
@@ -38,19 +38,22 @@ internal static class NodeMoveOperation
         {
             if (NodeOperations.ValidateName(item.TargetName) is { } validationException)
             {
-                yield return new NodeMoveResult(item.NodeUid, validationException);
+                yield return new IdentifiedResult<NodeUid, Exception>(item.NodeUid, validationException);
                 continue;
             }
 
             if (item.NodeUid.VolumeId != volumeId)
             {
-                yield return new NodeMoveResult(item.NodeUid, new InvalidOperationException($"Node {item.NodeUid} cannot have {targetParentUid} as parent"));
+                yield return new IdentifiedResult<NodeUid, Exception>(
+                    item.NodeUid,
+                    new InvalidOperationException($"Node {item.NodeUid} cannot have {targetParentUid} as parent"));
+
                 continue;
             }
 
             if (!secretsResult.TryGetValueElseError(out var secrets, out var loadError))
             {
-                yield return new NodeMoveResult(item.NodeUid, loadError);
+                yield return new IdentifiedResult<NodeUid, Exception>(item.NodeUid, loadError);
                 continue;
             }
 
@@ -114,7 +117,7 @@ internal static class NodeMoveOperation
         };
     }
 
-    private static async IAsyncEnumerable<NodeMoveResult> PrepareItemAndAddToBatchAsync(
+    private static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> PrepareItemAndAddToBatchAsync(
         ProtonDriveClient client,
         NodeMoveItem item,
         FileOrFolderSecrets secrets,
@@ -157,11 +160,11 @@ internal static class NodeMoveOperation
         }
         else
         {
-            yield return new NodeMoveResult(item.NodeUid, preparationError);
+            yield return new IdentifiedResult<NodeUid, Exception>(item.NodeUid, preparationError);
         }
     }
 
-    private static async IAsyncEnumerable<NodeMoveResult> AddToBatchAsync(
+    private static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> AddToBatchAsync(
         NodeMoveBatchItem batchItem,
         ProtonDriveClient client,
         VolumeId volumeId,
@@ -181,7 +184,7 @@ internal static class NodeMoveOperation
         }
     }
 
-    private static async IAsyncEnumerable<NodeMoveResult> SubmitBatchAsync(
+    private static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> SubmitBatchAsync(
         ProtonDriveClient client,
         VolumeId volumeId,
         NodeUid targetParentUid,
@@ -217,7 +220,7 @@ internal static class NodeMoveOperation
             {
                 if (!CanBeRetried(item.Value, response))
                 {
-                    yield return new NodeMoveResult(nodeUid, MapItemErrorToException(volumeId, targetParentUid, nodeUid, response));
+                    yield return new IdentifiedResult<NodeUid, Exception>(nodeUid, MapItemErrorToException(volumeId, targetParentUid, nodeUid, response));
                     continue;
                 }
 
@@ -226,7 +229,7 @@ internal static class NodeMoveOperation
 
                 if (!itemForRetryResult.TryGetValueElseError(out var itemForRetry, out var exception))
                 {
-                    yield return new NodeMoveResult(nodeUid, exception);
+                    yield return new IdentifiedResult<NodeUid, Exception>(nodeUid, exception);
                     continue;
                 }
 
@@ -234,14 +237,14 @@ internal static class NodeMoveOperation
                 continue;
             }
 
-            yield return new NodeMoveResult(nodeUid, Result<Exception>.Success);
+            yield return new IdentifiedResult<NodeUid, Exception>(nodeUid, Result<Exception>.Success);
         }
 
         foreach (var linkId in batch.Items.Keys)
         {
             var nodeUid = new NodeUid(volumeId, linkId);
 
-            yield return new NodeMoveResult(nodeUid, new NodeNotFoundException(nodeUid));
+            yield return new IdentifiedResult<NodeUid, Exception>(nodeUid, new NodeNotFoundException(nodeUid));
         }
 
         batch.StartNextBatch();

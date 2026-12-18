@@ -6,6 +6,7 @@ import me.proton.drive.sdk.entity.DeviceType
 import me.proton.drive.sdk.entity.DeviceUid
 import me.proton.drive.sdk.entity.DriveSearchLogicalIndex
 import me.proton.drive.sdk.entity.DriveSearchWorkSchedule
+import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.SearchHit
 import me.proton.drive.sdk.entity.DriveEvent
 import me.proton.drive.sdk.entity.DriveEventId
@@ -15,14 +16,13 @@ import me.proton.drive.sdk.entity.AvailableNameTarget
 import me.proton.drive.sdk.entity.FileUploaderRequest
 import me.proton.drive.sdk.entity.FolderNode
 import me.proton.drive.sdk.entity.NodeMoveItem
-import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.ScopeId
 import java.time.OffsetDateTime
 
 interface ProtonDriveClient : ProtonSdkClient {
     suspend fun getAvailableName(parentFolderUid: NodeUid, name: String, target: AvailableNameTarget): String
-    fun moveNodes(items: List<NodeMoveItem>, targetParentFolderUid: NodeUid): Flow<NodeResultPair>
+    fun moveNodes(items: List<NodeMoveItem>, targetParentFolderUid: NodeUid): Flow<IdentifiedResult<NodeUid, Unit>>
     suspend fun createFolder(
         parentFolderUid: NodeUid,
         name: String,

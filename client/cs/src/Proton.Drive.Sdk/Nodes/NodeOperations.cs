@@ -137,7 +137,7 @@ internal static class NodeOperations
         return results;
     }
 
-    public static async IAsyncEnumerable<NodeActionResult> TrashAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> TrashAsync(
         ProtonDriveClient client,
         IEnumerable<NodeUid> uids,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -156,13 +156,13 @@ internal static class NodeOperations
 
                     var result = response.IsSuccess ? Result<Exception>.Success : new ProtonApiException(response);
 
-                    yield return new NodeActionResult(uid, result);
+                    yield return new IdentifiedResult<NodeUid, Exception>(uid, result);
                 }
             }
         }
     }
 
-    public static async IAsyncEnumerable<NodeActionResult> DeleteFromTrashAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> DeleteFromTrashAsync(
         ProtonDriveClient client,
         IEnumerable<NodeUid> uids,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -181,13 +181,13 @@ internal static class NodeOperations
 
                     var result = response.IsSuccess ? Result<Exception>.Success : new ProtonApiException(response);
 
-                    yield return new NodeActionResult(uid, result);
+                    yield return new IdentifiedResult<NodeUid, Exception>(uid, result);
                 }
             }
         }
     }
 
-    public static async IAsyncEnumerable<NodeActionResult> RestoreFromTrashAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> RestoreFromTrashAsync(
         ProtonDriveClient client,
         IEnumerable<NodeUid> uids,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -207,7 +207,7 @@ internal static class NodeOperations
                     var result = response.IsSuccess ? Result<Exception>.Success : new ProtonApiException(response);
 
                     // FIXME: update local state after restore
-                    yield return new NodeActionResult(uid, result);
+                    yield return new IdentifiedResult<NodeUid, Exception>(uid, result);
                 }
             }
         }

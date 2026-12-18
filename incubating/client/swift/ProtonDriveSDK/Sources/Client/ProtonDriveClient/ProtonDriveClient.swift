@@ -160,6 +160,11 @@ public actor ProtonDriveClient: Sendable, ProtonSDKClient {
         return driveClient
     }
 
+    /// Calls `onThumbnailDownloaded` once per distinct revision UID, in no guaranteed order.
+    /// A `success` holds the decrypted thumbnail data and a `failure` holds the error that prevented it.
+    /// A revision with no thumbnail available is a `failure` whose error's `additionalErrorData` is a `ThumbnailNotFoundErrorData`:
+    /// check the error itself, not its `innerError`, and not only its code, which other API errors can carry too.
+    /// The failure of one revision does not stop the enumeration; a failure of the whole request ends it and throws.
     public func downloadThumbnails(
         revisionUids: [SDKRevisionUid],
         type: ThumbnailData.ThumbnailType,

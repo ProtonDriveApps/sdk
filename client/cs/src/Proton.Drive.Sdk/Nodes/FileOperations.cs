@@ -6,6 +6,7 @@ using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk;
 using Proton.Sdk.Api;
+using ThumbnailResult = Proton.Sdk.IdentifiedResult<Proton.Drive.Sdk.Nodes.RevisionUid, System.ReadOnlyMemory<byte>, System.Exception>;
 
 namespace Proton.Drive.Sdk.Nodes;
 
@@ -28,7 +29,7 @@ internal static class FileOperations
         return fileSecrets;
     }
 
-    public static async IAsyncEnumerable<RevisionThumbnail> EnumerateThumbnailsAsync(
+    public static async IAsyncEnumerable<ThumbnailResult> EnumerateThumbnailsAsync(
         ProtonDriveClient client,
         IEnumerable<RevisionUid> revisionUids,
         ThumbnailType thumbnailType,
@@ -62,7 +63,7 @@ internal static class FileOperations
     /// Thumbnails of revisions whose files' content keys are cached are downloaded, and their results yielded, without waiting for the node data.
     /// If either request fails as a whole, the enumeration ends with that failure. Every task started here is cancelled and awaited before it ends.
     /// </remarks>
-    private static async IAsyncEnumerable<RevisionThumbnail> EnumerateBatchThumbnailsAsync(
+    private static async IAsyncEnumerable<ThumbnailResult> EnumerateBatchThumbnailsAsync(
         ProtonDriveClient client,
         VolumeId volumeId,
         IReadOnlyList<RevisionUid> revisionUids,
@@ -106,7 +107,7 @@ internal static class FileOperations
 
         Task<RevisionThumbnailListResponse>? urlTask = null;
         Task<Dictionary<LinkId, Result<NodeMetadata, Exception>>>? nodeDataTask = null;
-        var downloadTasks = new Queue<Task<RevisionThumbnail>>();
+        var downloadTasks = new Queue<Task<ThumbnailResult>>();
 
         try
         {
@@ -143,7 +144,7 @@ internal static class FileOperations
                         ? new ThumbnailNotFoundException(revisionUid, error.Error)
                         : new ProtonApiException(error.Error, transportCode: null, error.Code);
 
-                    yield return new RevisionThumbnail(revisionUid, thumbnailException);
+                    yield return new ThumbnailResult(revisionUid, thumbnailException);
                 }
             }
 
@@ -204,21 +205,21 @@ internal static class FileOperations
                     if (!nodeResult.TryGetValueElseError(out var metadata, out var exception))
                     {
                         completedUids.Add(revisionUid);
-                        yield return new RevisionThumbnail(revisionUid, exception);
+                        yield return new ThumbnailResult(revisionUid, exception);
                         continue;
                     }
 
                     if (!metadata.TryGetFileElseFolder(out _, out var fileSecrets, out _, out _))
                     {
                         completedUids.Add(revisionUid);
-                        yield return new RevisionThumbnail(revisionUid, new InvalidNodeTypeException(NotAFileErrorMessage));
+                        yield return new ThumbnailResult(revisionUid, new InvalidNodeTypeException(NotAFileErrorMessage));
                         continue;
                     }
 
                     if (!client.Cryptography.Revision.TryGetThumbnailDecryptionSecrets(fileSecrets, out var thumbnailSecrets))
                     {
                         completedUids.Add(revisionUid);
-                        yield return new RevisionThumbnail(revisionUid, new ProtonDriveException($"Content key not available for file {nodeUid}"));
+                        yield return new ThumbnailResult(revisionUid, new ProtonDriveException($"Content key not available for file {nodeUid}"));
                         continue;
                     }
 
@@ -245,7 +246,7 @@ internal static class FileOperations
 
             foreach (var revisionUid in revisionUids.Where(uid => !completedUids.Contains(uid)))
             {
-                yield return new RevisionThumbnail(revisionUid, new ThumbnailNotFoundException(revisionUid, "Image preview not found"));
+                yield return new ThumbnailResult(revisionUid, new ThumbnailNotFoundException(revisionUid, "Image preview not found"));
             }
         }
         finally
@@ -278,9 +279,9 @@ internal static class FileOperations
     /// <summary>
     /// Starts the download of a thumbnail once a download slot is free, yielding the oldest download's result if that is needed to free a slot.
     /// </summary>
-    private static async IAsyncEnumerable<RevisionThumbnail> EnqueueDownloadAsync(
+    private static async IAsyncEnumerable<ThumbnailResult> EnqueueDownloadAsync(
         ProtonDriveClient client,
-        Queue<Task<RevisionThumbnail>> downloadTasks,
+        Queue<Task<ThumbnailResult>> downloadTasks,
         RevisionUid revisionUid,
         RevisionThumbnailBlock block,
         ThumbnailDecryptionSecrets thumbnailSecrets,
@@ -299,7 +300,7 @@ internal static class FileOperations
         downloadTasks.Enqueue(DownloadThumbnailAsync(client, revisionUid, block, thumbnailSecrets, cancellationToken));
     }
 
-    private static async Task<RevisionThumbnail> DownloadThumbnailAsync(
+    private static async Task<ThumbnailResult> DownloadThumbnailAsync(
         ProtonDriveClient client,
         RevisionUid revisionUid,
         RevisionThumbnailBlock block,
@@ -325,12 +326,12 @@ internal static class FileOperations
 
                 var thumbnailData = outputStream.TryGetBuffer(out var outputBuffer) ? outputBuffer : outputStream.ToArray();
 
-                return new RevisionThumbnail(revisionUid, (ReadOnlyMemory<byte>)thumbnailData);
+                return new ThumbnailResult(revisionUid, (ReadOnlyMemory<byte>)thumbnailData);
             }
         }
         catch (Exception ex)
         {
-            return new RevisionThumbnail(revisionUid, ex);
+            return new ThumbnailResult(revisionUid, ex);
         }
         finally
         {

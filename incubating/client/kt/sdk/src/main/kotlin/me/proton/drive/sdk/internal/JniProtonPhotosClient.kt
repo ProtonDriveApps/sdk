@@ -8,6 +8,7 @@ import kotlinx.coroutines.channels.ProducerScope
 import me.proton.drive.sdk.converter.NodeConverter
 import me.proton.drive.sdk.converter.NodeResultListResponseConverter
 import me.proton.drive.sdk.entity.ClientCreateRequest
+import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.extension.LongResponseCallback
 import me.proton.drive.sdk.extension.UnitResponseCallback
@@ -159,7 +160,7 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
         }
 
     suspend fun trashNodes(
-        coroutineScope: ProducerScope<me.proton.drive.sdk.entity.NodeResultPair>,
+        coroutineScope: ProducerScope<IdentifiedResult<NodeUid, Unit>>,
         request: ProtonDriveSdk.DrivePhotosClientTrashNodesRequest,
         yield: suspend (ProtonDriveSdk.NodeResultPair) -> Unit,
     ): Unit = executeEnumerate(
@@ -173,7 +174,7 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
     }
 
     suspend fun updatePhotos(
-        coroutineScope: ProducerScope<me.proton.drive.sdk.entity.NodeResultPair>,
+        coroutineScope: ProducerScope<IdentifiedResult<NodeUid, Unit>>,
         request: ProtonDriveSdk.DrivePhotosClientUpdatePhotosRequest,
         yield: suspend (ProtonDriveSdk.NodeResultPair) -> Unit,
     ): Unit = executeEnumerate(
@@ -187,7 +188,7 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
         }
 
     suspend fun deleteNodes(
-        coroutineScope: ProducerScope<me.proton.drive.sdk.entity.NodeResultPair>,
+        coroutineScope: ProducerScope<IdentifiedResult<NodeUid, Unit>>,
         request: ProtonDriveSdk.DrivePhotosClientDeleteNodesRequest,
         yield: suspend (ProtonDriveSdk.NodeResultPair) -> Unit,
     ): Unit = executeEnumerate(
@@ -201,7 +202,7 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
     }
 
     suspend fun restoreNodes(
-        coroutineScope: ProducerScope<me.proton.drive.sdk.entity.NodeResultPair>,
+        coroutineScope: ProducerScope<IdentifiedResult<NodeUid, Unit>>,
         request: ProtonDriveSdk.DrivePhotosClientRestoreNodesRequest,
         yield: suspend (ProtonDriveSdk.NodeResultPair) -> Unit,
     ): Unit = executeEnumerate(

@@ -168,14 +168,15 @@ public sealed class ProtonPhotosClient
     /// Enumerates the thumbnails of the given revisions, yielding one result per distinct revision UID, in no particular order.
     /// </summary>
     /// <remarks>
-    /// The result of a revision with no thumbnail available holds a <see cref="ThumbnailNotFoundException"/>.
+    /// The success of a revision holds the decrypted thumbnail data and its failure holds the exception that caused it, a
+    /// <see cref="ThumbnailNotFoundException"/> when no thumbnail is available for the revision. A failure of one revision does not stop the enumeration.
     /// Requires a back-end with the revision thumbnails endpoint. Revision UIDs issued by the SDK are always well formed:
     /// a hand-made or corrupted one with a malformed revision ID ends the enumeration with the back-end's validation error.
     /// </remarks>
     /// <param name="revisionUids">The UIDs of the revisions, such as the active revision of a photo node or of a timeline or album item.</param>
     /// <param name="thumbnailType">The type of thumbnail to get.</param>
     /// <param name="cancellationToken">The token to cancel the enumeration.</param>
-    public IAsyncEnumerable<RevisionThumbnail> EnumerateThumbnailsAsync(
+    public IAsyncEnumerable<IdentifiedResult<RevisionUid, ReadOnlyMemory<byte>, Exception>> EnumerateThumbnailsAsync(
         IEnumerable<RevisionUid> revisionUids,
         ThumbnailType thumbnailType = ThumbnailType.Thumbnail,
         CancellationToken cancellationToken = default)
@@ -209,17 +210,17 @@ public sealed class ProtonPhotosClient
         return Shares.SharingOperations.LeaveSharedNodeAsync(DriveClient, nodeUid, cancellationToken);
     }
 
-    public IAsyncEnumerable<NodeActionResult> TrashNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> TrashNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
     {
         return NodeOperations.TrashAsync(DriveClient, uids, cancellationToken);
     }
 
-    public IAsyncEnumerable<NodeActionResult> DeleteNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> DeleteNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
     {
         return NodeOperations.DeleteFromTrashAsync(DriveClient, uids, cancellationToken);
     }
 
-    public IAsyncEnumerable<NodeActionResult> RestoreNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> RestoreNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
     {
         return NodeOperations.RestoreFromTrashAsync(DriveClient, uids, cancellationToken);
     }
@@ -266,7 +267,8 @@ public sealed class ProtonPhotosClient
     /// Favoriting a photo not yet in the user's timeline (in an album, or shared from another volume) re-encrypts it
     /// and its related photos for the timeline root, so the server attaches it to the timeline while favoriting it.
     /// </remarks>
-    public IAsyncEnumerable<PhotoUpdateResult> UpdatePhotosAsync(
+    /// <returns>An asynchronous stream with one result per photo, yielded as its update completes, which indicates its success or failure.</returns>
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> UpdatePhotosAsync(
         IReadOnlyList<PhotoTagsUpdate> updates,
         CancellationToken cancellationToken)
     {
@@ -278,7 +280,7 @@ public sealed class ProtonPhotosClient
     /// Same-volume photos are moved into the timeline root; cross-volume photos (e.g. from a shared-with-me album) are
     /// copied. A photo already in the timeline is reported as a per-node error.
     /// </remarks>
-    public IAsyncEnumerable<NodeActionResult> SavePhotosToTimelineAsync(
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> SavePhotosToTimelineAsync(
         IReadOnlyList<NodeUid> photoUids,
         CancellationToken cancellationToken)
     {
@@ -290,7 +292,7 @@ public sealed class ProtonPhotosClient
     /// Same-volume photos are added directly to the album; cross-volume photos (e.g. from a shared-with-me album or
     /// another user's timeline) are copied. A photo already in the album is reported as a per-node error.
     /// </remarks>
-    public IAsyncEnumerable<NodeActionResult> AddPhotosToAlbumAsync(
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> AddPhotosToAlbumAsync(
         NodeUid albumUid,
         IReadOnlyList<NodeUid> photoUids,
         CancellationToken cancellationToken)
@@ -304,7 +306,7 @@ public sealed class ProtonPhotosClient
     /// One result is yielded per photo. A failed request is reported as a failure for every photo it carried, and a
     /// photo from a different volume than the album is reported as a validation failure without being sent.
     /// </remarks>
-    public IAsyncEnumerable<NodeActionResult> RemovePhotosFromAlbumAsync(
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> RemovePhotosFromAlbumAsync(
         NodeUid albumUid,
         IReadOnlyList<NodeUid> photoUids,
         CancellationToken cancellationToken)

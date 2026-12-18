@@ -3,19 +3,26 @@ package me.proton.drive.sdk
 import kotlinx.coroutines.flow.Flow
 import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.Node
-import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.RecentlyAccessedReportItem
-import me.proton.drive.sdk.entity.RevisionThumbnail
 import me.proton.drive.sdk.entity.RevisionUid
 import me.proton.drive.sdk.entity.ThumbnailType
 
 interface ProtonSdkClient : AutoCloseable {
-    fun enumerateThumbnails(revisionUids: List<RevisionUid>, type: ThumbnailType): Flow<RevisionThumbnail>
+    /**
+     * Emits one [IdentifiedResult] per distinct revision UID, in no guaranteed order.
+     *
+     * An [IdentifiedResult.Success] holds the decrypted thumbnail data and an [IdentifiedResult.Failure] holds
+     * the exception that prevented it. A revision with no thumbnail available is a failure whose
+     * `error.error?.additionalData` is [ProtonSdkError.Data.ThumbnailNotFound]. Check the failure itself,
+     * not its cause, and not only its error code, which other API errors can carry too.
+     * The failure of one revision does not stop the flow.
+     */
+    fun enumerateThumbnails(revisionUids: List<RevisionUid>, type: ThumbnailType): Flow<IdentifiedResult<RevisionUid, ByteArray>>
     suspend fun getNode(nodeUid: NodeUid): Node?
-    fun trashNodes(nodeUids: List<NodeUid>): Flow<NodeResultPair>
-    fun deleteNodes(nodeUids: List<NodeUid>): Flow<NodeResultPair>
-    fun restoreNodes(nodeUids: List<NodeUid>): Flow<NodeResultPair>
+    fun trashNodes(nodeUids: List<NodeUid>): Flow<IdentifiedResult<NodeUid, Unit>>
+    fun deleteNodes(nodeUids: List<NodeUid>): Flow<IdentifiedResult<NodeUid, Unit>>
+    fun restoreNodes(nodeUids: List<NodeUid>): Flow<IdentifiedResult<NodeUid, Unit>>
     fun enumerateTrashNodeUids(): Flow<NodeUid>
     suspend fun emptyTrash()
     fun enumerateSharedNodeUids(): Flow<NodeUid>

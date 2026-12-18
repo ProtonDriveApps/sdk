@@ -950,24 +950,6 @@ public struct Device: Sendable {
     }
 }
 
-public struct NodeResult: Sendable {
-    public let nodeUid: SDKNodeUid
-    public let error: ProtonDriveSDKError?
-
-    public init(nodeUid: SDKNodeUid, error: ProtonDriveSDKError?) {
-        self.nodeUid = nodeUid
-        self.error = error
-    }
-
-    init?(sdkNodeResult: Proton_Drive_Sdk_NodeResultPair) {
-        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: sdkNodeResult.nodeUid) else { return nil }
-        self.nodeUid = nodeUid
-        self.error = sdkNodeResult.hasError ? ProtonDriveSDKError(protoError: sdkNodeResult.error) : nil
-    }
-}
-
-public typealias TrashNodeResult = NodeResult
-
 /// The result of an operation on an item identified by a UID: a value, or the error that prevented it.
 public enum IdentifiedResult<Uid: Sendable, Value: Sendable>: Sendable {
     case success(uid: Uid, value: Value)
@@ -977,6 +959,17 @@ public enum IdentifiedResult<Uid: Sendable, Value: Sendable>: Sendable {
         switch self {
         case .success(let uid, _), .failure(let uid, _):
             return uid
+        }
+    }
+}
+
+extension IdentifiedResult where Uid == SDKNodeUid, Value == Void {
+    init?(sdkNodeResult: Proton_Drive_Sdk_NodeResultPair) {
+        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: sdkNodeResult.nodeUid) else { return nil }
+        if sdkNodeResult.hasError {
+            self = .failure(uid: nodeUid, error: ProtonDriveSDKError(protoError: sdkNodeResult.error))
+        } else {
+            self = .success(uid: nodeUid, value: ())
         }
     }
 }
@@ -1226,8 +1219,10 @@ public struct FileOperationProgress {
 /// Callback for node UID enumeration updates
 public typealias NodeUidCallback = @Sendable (Result<SDKNodeUid, Error>) -> Void
 
-/// Callback for per-node result updates, streamed one per node as each operation completes
-public typealias NodeResultCallback = @Sendable (Result<NodeResult, Error>) -> Void
+/// Callback for per-node result updates, streamed one per node as each operation completes.
+/// The `failure` of a node holds the error that prevented the operation on it and does not stop the other nodes.
+/// A failure of the callback itself means that the update could not be decoded.
+public typealias NodeResultCallback = @Sendable (Result<IdentifiedResult<SDKNodeUid, Void>, Error>) -> Void
 
 /// Callback for node enumeration updates, called once per requested node.
 /// A node that does not exist or is not accessible to the user is a `failure` whose error's `additionalErrorData` is a `NodeNotFoundErrorData`:
@@ -1248,8 +1243,13 @@ public typealias PhotoTimelineItemCallback = @Sendable (Result<PhotoTimelineItem
 /// Callback for album item enumeration updates
 public typealias AlbumItemCallback = @Sendable (Result<AlbumItem, Error>) -> Void
 
-/// Callback for thumbnail updates
-public typealias ThumbnailCallback = @Sendable (Result<ThumbnailDataWithId?, Error>) -> Void
+/// Callback for thumbnail updates, called once per distinct revision UID, in no guaranteed order.
+/// A `success` holds the decrypted thumbnail data and a `failure` holds the error that prevented it.
+/// A revision with no thumbnail available is a `failure` whose error's `additionalErrorData` is a `ThumbnailNotFoundErrorData`:
+/// check the error itself, not its `innerError`, and not only its code, which other API errors can carry too.
+/// The failure of one revision does not stop the enumeration.
+/// A `nil` value means that the update could not be decoded.
+public typealias ThumbnailCallback = @Sendable (Result<IdentifiedResult<SDKRevisionUid, Data>?, Error>) -> Void
 
 /// Recommended delay before repeating a search maintenance call.
 @_spi(ExperimentalSearch)
@@ -1282,27 +1282,16 @@ public struct SearchHit: Sendable {
 @_spi(ExperimentalSearch)
 public typealias SearchHitCallback = @Sendable (Result<SearchHit, Error>) -> Void
 
-/// Thumbnail with the UID of the revision it belongs to
-public struct ThumbnailDataWithId: Sendable {
-    public let revisionUid: SDKRevisionUid
-    public let result: Result<Data, ProtonDriveSDKError>
-
-    public init(revisionUid: SDKRevisionUid,
-                result: Result<Data, ProtonDriveSDKError>) {
-        self.revisionUid = revisionUid
-        self.result = result
-    }
-
+extension IdentifiedResult where Uid == SDKRevisionUid, Value == Data {
     init?(revisionThumbnail: Proton_Drive_Sdk_RevisionThumbnail) {
         guard let revisionUid = SDKRevisionUid(sdkCompatibleIdentifier: revisionThumbnail.revisionUid) else {
             return nil
         }
-        self.revisionUid = revisionUid
         switch revisionThumbnail.result {
         case .data(let data):
-            self.result = .success(data)
+            self = .success(uid: revisionUid, value: data)
         case .error(let error):
-            self.result = .failure(ProtonDriveSDKError(protoError: error))
+            self = .failure(uid: revisionUid, error: ProtonDriveSDKError(protoError: error))
         case .none:
             assert(false, "Unexpected case")
             return nil
@@ -1312,11 +1301,10 @@ public struct ThumbnailDataWithId: Sendable {
     #if DEBUG
     // Only for test
     public init?(uid: SDKRevisionUid, successData: Data?, errorMessage: String?) {
-        self.revisionUid = uid
         if let successData {
-            self.result = .success(successData)
+            self = .success(uid: uid, value: successData)
         } else if let errorMessage {
-            self.result = .failure(ProtonDriveSDKError(interopError: .wrongResult(message: errorMessage)))
+            self = .failure(uid: uid, error: ProtonDriveSDKError(interopError: .wrongResult(message: errorMessage)))
         } else {
             return nil
         }

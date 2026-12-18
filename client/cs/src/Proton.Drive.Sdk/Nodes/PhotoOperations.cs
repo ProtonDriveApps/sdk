@@ -33,7 +33,7 @@ internal static partial class PhotoOperations
     private const int MaxPhotosPerRemoveBatch = 10;
 
     /// <summary>Sends one batch of same-volume payloads to the target-specific API endpoint and maps the outcomes.</summary>
-    private delegate ValueTask<IReadOnlyList<NodeActionResult>> SameVolumeBatchHandler(
+    private delegate ValueTask<IReadOnlyList<IdentifiedResult<NodeUid, Exception>>> SameVolumeBatchHandler(
         ProtonDriveClient client,
         NodeUid targetNodeUid,
         IReadOnlyList<TransferEncryptedPhotoPayload> payloads,
@@ -168,7 +168,7 @@ internal static partial class PhotoOperations
         }
     }
 
-    public static async IAsyncEnumerable<PhotoUpdateResult> UpdatePhotosAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> UpdatePhotosAsync(
         ProtonDriveClient client,
         IReadOnlyList<PhotoTagsUpdate> updates,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -179,7 +179,7 @@ internal static partial class PhotoOperations
 
             if (preparation.Error is { } error)
             {
-                yield return new PhotoUpdateResult(update.NodeUid, error);
+                yield return new IdentifiedResult<NodeUid, Exception>(update.NodeUid, error);
                 continue;
             }
 
@@ -195,7 +195,7 @@ internal static partial class PhotoOperations
                 result = exception;
             }
 
-            yield return new PhotoUpdateResult(update.NodeUid, result);
+            yield return new IdentifiedResult<NodeUid, Exception>(update.NodeUid, result);
         }
     }
 
@@ -204,7 +204,7 @@ internal static partial class PhotoOperations
     /// cross-volume photos (e.g. from shared-with-me albums) are copied via the generic copy endpoint.
     /// Mirrors the JS <c>saveToTimeline</c>, including the single retry when the server reports missing related photos.
     /// </summary>
-    public static async IAsyncEnumerable<NodeActionResult> SavePhotosToTimelineAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> SavePhotosToTimelineAsync(
         ProtonDriveClient client,
         IReadOnlyList<NodeUid> photoUids,
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -228,7 +228,7 @@ internal static partial class PhotoOperations
     /// cross-volume photos (e.g. from a shared-with-me album or another user's timeline) are copied via the generic copy endpoint.
     /// Mirrors the JS <c>AddToAlbumProcess</c>, including the single retry when the server reports missing related photos.
     /// </summary>
-    public static async IAsyncEnumerable<NodeActionResult> AddPhotosToAlbumAsync(
+    public static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> AddPhotosToAlbumAsync(
         ProtonDriveClient client,
         NodeUid albumUid,
         IReadOnlyList<NodeUid> photoUids,
@@ -252,7 +252,7 @@ internal static partial class PhotoOperations
     /// Removes photos from an album without deleting them, yielding one result per photo. A failed request fails every
     /// photo it carried, as the API reports a single outcome per request. Mirrors the JS <c>removePhotosFromAlbum</c>.
     /// </summary>
-    public static IAsyncEnumerable<NodeActionResult> RemovePhotosFromAlbumAsync(
+    public static IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> RemovePhotosFromAlbumAsync(
         ProtonDriveClient client,
         NodeUid albumUid,
         IReadOnlyList<NodeUid> photoUids,
@@ -343,7 +343,7 @@ internal static partial class PhotoOperations
         return DeleteAlbumCoreAsync(client, albumUid, force, saveToTimeline, SavePhotosToTimelineAsync, cancellationToken);
     }
 
-    internal static async IAsyncEnumerable<NodeActionResult> RemovePhotosFromAlbumInBatchesAsync(
+    internal static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> RemovePhotosFromAlbumInBatchesAsync(
         ProtonDriveClient client,
         NodeUid albumUid,
         IReadOnlyList<NodeUid> photoUids,
@@ -356,7 +356,7 @@ internal static partial class PhotoOperations
         {
             if (photoUid.VolumeId != albumUid.VolumeId)
             {
-                yield return new NodeActionResult(photoUid, new ValidationException("The photo must be in the same volume as the album"));
+                yield return new IdentifiedResult<NodeUid, Exception>(photoUid, new ValidationException("The photo must be in the same volume as the album"));
                 continue;
             }
 
@@ -382,7 +382,7 @@ internal static partial class PhotoOperations
 
             foreach (var photoUid in batch)
             {
-                yield return new NodeActionResult(photoUid, error is null ? Result<Exception>.Success : error);
+                yield return new IdentifiedResult<NodeUid, Exception>(photoUid, error is null ? Result<Exception>.Success : error);
             }
         }
     }
@@ -392,7 +392,7 @@ internal static partial class PhotoOperations
         NodeUid albumUid,
         bool force,
         bool saveToTimeline,
-        Func<ProtonDriveClient, IReadOnlyList<NodeUid>, CancellationToken, IAsyncEnumerable<NodeActionResult>> savePhotosToTimeline,
+        Func<ProtonDriveClient, IReadOnlyList<NodeUid>, CancellationToken, IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>>> savePhotosToTimeline,
         CancellationToken cancellationToken)
     {
         try
@@ -403,7 +403,7 @@ internal static partial class PhotoOperations
         {
             await foreach (var result in savePhotosToTimeline(client, exception.PhotosOnlyInAlbumNodeUids, cancellationToken).ConfigureAwait(false))
             {
-                if (result.Result.TryGetError(out var error))
+                if (result.TryGetError(out var error))
                 {
                     // The error was thrown and caught deeper down; rethrowing it directly would overwrite its original stack trace.
                     ExceptionDispatchInfo.Capture(error).Throw();
@@ -449,7 +449,7 @@ internal static partial class PhotoOperations
     }
 
     /// <summary>Maps <c>transfer-multiple</c> per-link outcomes to results, mirroring the JS handling in <c>transferPhotos</c>.</summary>
-    internal static IReadOnlyList<NodeActionResult> RecordTransferOutcomes(
+    internal static IReadOnlyList<IdentifiedResult<NodeUid, Exception>> RecordTransferOutcomes(
         VolumeId volumeId,
         IReadOnlyList<TransferEncryptedPhotoPayload> payloads,
         IReadOnlyList<TransferPhotoResponsePair> responses,
@@ -472,7 +472,7 @@ internal static partial class PhotoOperations
                 : new ProtonApiException(pair.Response);
         }
 
-        var outcomes = new List<NodeActionResult>(payloads.Count);
+        var outcomes = new List<IdentifiedResult<NodeUid, Exception>>(payloads.Count);
 
         // Report only the main photos, mirroring JS transferPhotos: the response keys errors by link ID and
         // only main payloads are enumerated, so a related photo's own failure is not reported (the
@@ -579,7 +579,7 @@ internal static partial class PhotoOperations
     }
 
     /// <summary>Builds the <c>add-multiple</c> request from the given payloads (main + related, flattened) and maps the outcomes.</summary>
-    internal static async ValueTask<IReadOnlyList<NodeActionResult>> AddToAlbumSameVolumeBatchAsync(
+    internal static async ValueTask<IReadOnlyList<IdentifiedResult<NodeUid, Exception>>> AddToAlbumSameVolumeBatchAsync(
         ProtonDriveClient client,
         NodeUid albumUid,
         IReadOnlyList<TransferEncryptedPhotoPayload> payloads,
@@ -601,7 +601,7 @@ internal static partial class PhotoOperations
         return RecordTransferOutcomes(volumeId, payloads, response.Responses, queue, retriedPhotoUids);
     }
 
-    internal static async ValueTask<IReadOnlyList<NodeActionResult>> TransferSameVolumeBatchAsync(
+    internal static async ValueTask<IReadOnlyList<IdentifiedResult<NodeUid, Exception>>> TransferSameVolumeBatchAsync(
         ProtonDriveClient client,
         NodeUid targetNodeUid,
         IReadOnlyList<TransferEncryptedPhotoPayload> payloads,
@@ -754,7 +754,7 @@ internal static partial class PhotoOperations
     /// the resolved target and which same-volume API call is made. Retries once per photo when the server reports
     /// missing related photos.
     /// </summary>
-    private static async IAsyncEnumerable<NodeActionResult> TransferPhotosToTargetAsync(
+    private static async IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> TransferPhotosToTargetAsync(
         ProtonDriveClient client,
         PhotoTransferTarget target,
         IReadOnlyList<NodeUid> photoUids,
@@ -784,7 +784,7 @@ internal static partial class PhotoOperations
             // Build errors (including "already in the target") are reported per node, not silently skipped.
             foreach (var (nodeUid, error) in errors)
             {
-                yield return new NodeActionResult(nodeUid, error);
+                yield return new IdentifiedResult<NodeUid, Exception>(nodeUid, error);
             }
 
             var sameVolumePayloads = payloads.Where(payload => payload.NodeUid.VolumeId == target.NodeUid.VolumeId).ToList();
@@ -991,7 +991,7 @@ internal static partial class PhotoOperations
         return batch;
     }
 
-    private static async ValueTask<NodeActionResult?> CopyCrossVolumePhotoAsync(
+    private static async ValueTask<IdentifiedResult<NodeUid, Exception>?> CopyCrossVolumePhotoAsync(
         ProtonDriveClient client,
         NodeUid targetNodeUid,
         TransferEncryptedPhotoPayload payload,
@@ -1032,7 +1032,7 @@ internal static partial class PhotoOperations
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return new NodeActionResult(payload.NodeUid, exception);
+            return new IdentifiedResult<NodeUid, Exception>(payload.NodeUid, exception);
         }
     }
 
@@ -1055,7 +1055,7 @@ internal static partial class PhotoOperations
         }
     }
 
-    private static NodeActionResult? RecordOutcome(
+    private static IdentifiedResult<NodeUid, Exception>? RecordOutcome(
         NodeUid nodeUid,
         Exception? error,
         Queue<PhotoTransferPayloadBuilder.PhotoPayloadItem> queue,
@@ -1064,7 +1064,7 @@ internal static partial class PhotoOperations
         switch (error)
         {
             case null:
-                return new NodeActionResult(nodeUid, Result<Exception>.Success);
+                return new IdentifiedResult<NodeUid, Exception>(nodeUid, Result<Exception>.Success);
 
             // Retry once with the related photos the server asked for; Add returns false once already retried.
             case MissingRelatedPhotosException missing when retriedPhotoUids.Add(nodeUid):
@@ -1072,7 +1072,7 @@ internal static partial class PhotoOperations
                 return null;
 
             default:
-                return new NodeActionResult(nodeUid, error);
+                return new IdentifiedResult<NodeUid, Exception>(nodeUid, error);
         }
     }
 

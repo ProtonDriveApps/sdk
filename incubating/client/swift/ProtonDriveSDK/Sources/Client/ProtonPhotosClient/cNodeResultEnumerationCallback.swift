@@ -21,7 +21,7 @@ let cNodeResultEnumerationCallback: CCallback = { stateHandle, byteArray in
     let weakWrapper = box.state
 
     let protoPair = Proton_Drive_Sdk_NodeResultPair(byteArray: byteArray)
-    guard let result = NodeResult(sdkNodeResult: protoPair) else {
+    guard let result = IdentifiedResult<SDKNodeUid, Void>(sdkNodeResult: protoPair) else {
         weakWrapper.value?.callback(.failure(
             ProtonDriveSDKError(interopError: .incorrectIDFormat(id: protoPair.nodeUid))
         ))

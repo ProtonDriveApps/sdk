@@ -185,14 +185,15 @@ public sealed partial class ProtonDriveClient
     /// Enumerates the thumbnails of the given revisions, yielding one result per distinct revision UID, in no particular order.
     /// </summary>
     /// <remarks>
-    /// The result of a revision with no thumbnail available holds a <see cref="ThumbnailNotFoundException"/>.
+    /// The success of a revision holds the decrypted thumbnail data and its failure holds the exception that caused it, a
+    /// <see cref="ThumbnailNotFoundException"/> when no thumbnail is available for the revision. A failure of one revision does not stop the enumeration.
     /// Requires a back-end with the revision thumbnails endpoint. Revision UIDs issued by the SDK are always well formed:
     /// a hand-made or corrupted one with a malformed revision ID ends the enumeration with the back-end's validation error.
     /// </remarks>
     /// <param name="revisionUids">The UIDs of the revisions, such as the active revision of a file node.</param>
     /// <param name="type">The type of thumbnail to get.</param>
     /// <param name="cancellationToken">The token to cancel the enumeration.</param>
-    public IAsyncEnumerable<RevisionThumbnail> EnumerateThumbnailsAsync(
+    public IAsyncEnumerable<IdentifiedResult<RevisionUid, ReadOnlyMemory<byte>, Exception>> EnumerateThumbnailsAsync(
         IEnumerable<RevisionUid> revisionUids,
         ThumbnailType type,
         CancellationToken cancellationToken = default)
@@ -279,8 +280,8 @@ public sealed partial class ProtonDriveClient
     /// <param name="requestItems">Items for each node involved in the operation, describing their current and target values.</param>
     /// <param name="targetParentUid">The unique identifier of the parent folder that the nodes should have after the operation.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>An asynchronous stream of <see cref="NodeMoveResult"/> objects, which indicate the success or failure of each move operation.</returns>
-    public IAsyncEnumerable<NodeMoveResult> MoveNodesAsync(
+    /// <returns>An asynchronous stream with one result per node, which indicates the success or failure of its move.</returns>
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> MoveNodesAsync(
         IEnumerable<NodeMoveItem> requestItems,
         NodeUid targetParentUid,
         CancellationToken cancellationToken)
@@ -315,17 +316,17 @@ public sealed partial class ProtonDriveClient
         return SharingOperations.LeaveSharedNodeAsync(this, nodeUid, cancellationToken);
     }
 
-    public IAsyncEnumerable<NodeActionResult> TrashNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> TrashNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
     {
         return NodeOperations.TrashAsync(this, uids, cancellationToken);
     }
 
-    public IAsyncEnumerable<NodeActionResult> DeleteNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> DeleteNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
     {
         return NodeOperations.DeleteFromTrashAsync(this, uids, cancellationToken);
     }
 
-    public IAsyncEnumerable<NodeActionResult> RestoreNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Exception>> RestoreNodesAsync(IEnumerable<NodeUid> uids, CancellationToken cancellationToken)
     {
         return NodeOperations.RestoreFromTrashAsync(this, uids, cancellationToken);
     }

@@ -19,13 +19,11 @@ import me.proton.drive.sdk.entity.DriveEvent
 import me.proton.drive.sdk.entity.DriveEventId
 import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.Node
-import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.PhotoDuplicateMatchType
 import me.proton.drive.sdk.entity.PhotoDuplicateQuery
 import me.proton.drive.sdk.entity.PhotoDuplicateResult
 import me.proton.drive.sdk.entity.RecentlyAccessedReportItem
-import me.proton.drive.sdk.entity.RevisionThumbnail
 import me.proton.drive.sdk.entity.RevisionUid
 import me.proton.drive.sdk.extension.toTimestamp
 import me.proton.drive.sdk.entity.PhotoTagsUpdate
@@ -72,7 +70,7 @@ internal class InteropProtonPhotosClient internal constructor(
     override fun enumerateThumbnails(
         revisionUids: List<RevisionUid>,
         type: ThumbnailType,
-    ): Flow<RevisionThumbnail> = channelFlow {
+    ): Flow<IdentifiedResult<RevisionUid, ByteArray>> = channelFlow {
         log(INFO, "enumerateThumbnails(${revisionUids.size}, $type)")
         cancellationCoroutineScope { source ->
             bridge.enumerateThumbnails(
@@ -180,7 +178,7 @@ internal class InteropProtonPhotosClient internal constructor(
 
     override fun trashNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "trashNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.trashNodes(
@@ -200,7 +198,7 @@ internal class InteropProtonPhotosClient internal constructor(
 
     override fun deleteNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "deleteNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.deleteNodes(
@@ -220,7 +218,7 @@ internal class InteropProtonPhotosClient internal constructor(
 
     override fun restoreNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "restoreNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.restoreNodes(
@@ -240,7 +238,7 @@ internal class InteropProtonPhotosClient internal constructor(
 
     override fun updatePhotos(
         updates: List<PhotoTagsUpdate>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "updatePhotos(${updates.size} photos)")
         cancellationCoroutineScope { source ->
             bridge.updatePhotos(
@@ -260,7 +258,7 @@ internal class InteropProtonPhotosClient internal constructor(
 
     override fun savePhotosToTimeline(
         photoUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "savePhotosToTimeline(${photoUids.size} photos)")
         cancellationCoroutineScope { source ->
             bridge.savePhotosToTimeline(
@@ -281,7 +279,7 @@ internal class InteropProtonPhotosClient internal constructor(
     override fun addPhotosToAlbum(
         albumUid: NodeUid,
         photoUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "addPhotosToAlbum(${photoUids.size} photos)")
         cancellationCoroutineScope { source ->
             bridge.addPhotosToAlbum(
@@ -303,7 +301,7 @@ internal class InteropProtonPhotosClient internal constructor(
     override fun removePhotosFromAlbum(
         albumUid: NodeUid,
         photoUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "removePhotosFromAlbum(${photoUids.size} photos)")
         cancellationCoroutineScope { source ->
             bridge.removePhotosFromAlbum(

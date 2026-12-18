@@ -5,7 +5,7 @@ import me.proton.drive.sdk.entity.AlbumItem
 import me.proton.drive.sdk.entity.AlbumNode
 import me.proton.drive.sdk.entity.DriveEvent
 import me.proton.drive.sdk.entity.DriveEventId
-import me.proton.drive.sdk.entity.NodeResultPair
+import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.PhotoDuplicateMatchType
 import me.proton.drive.sdk.entity.PhotoDuplicateQuery
@@ -37,12 +37,12 @@ interface ProtonPhotosClient : ProtonSdkClient {
         matchTypes: Set<PhotoDuplicateMatchType>,
         generateSha1: suspend (queryId: String) -> ByteArray,
     ): Flow<PhotoDuplicateResult>
-    fun updatePhotos(updates: List<PhotoTagsUpdate>): Flow<NodeResultPair>
-    fun savePhotosToTimeline(photoUids: List<NodeUid>): Flow<NodeResultPair>
-    fun addPhotosToAlbum(albumUid: NodeUid, photoUids: List<NodeUid>): Flow<NodeResultPair>
+    fun updatePhotos(updates: List<PhotoTagsUpdate>): Flow<IdentifiedResult<NodeUid, Unit>>
+    fun savePhotosToTimeline(photoUids: List<NodeUid>): Flow<IdentifiedResult<NodeUid, Unit>>
+    fun addPhotosToAlbum(albumUid: NodeUid, photoUids: List<NodeUid>): Flow<IdentifiedResult<NodeUid, Unit>>
     suspend fun deleteAlbum(albumUid: NodeUid, force: Boolean = false, saveToTimeline: Boolean = false)
     suspend fun createAlbum(name: String): AlbumNode
-    fun removePhotosFromAlbum(albumUid: NodeUid, photoUids: List<NodeUid>): Flow<NodeResultPair>
+    fun removePhotosFromAlbum(albumUid: NodeUid, photoUids: List<NodeUid>): Flow<IdentifiedResult<NodeUid, Unit>>
     suspend fun updateAlbum(albumUid: NodeUid, name: String? = null, coverPhotoUid: NodeUid? = null): AlbumNode
 }
 

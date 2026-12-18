@@ -205,18 +205,7 @@ internal static class InteropProtonDriveClient
 
         await foreach (var x in thumbnailsEnumerable.ConfigureAwait(false))
         {
-            var thumbnail = new RevisionThumbnail { RevisionUid = x.RevisionUid.ToString() };
-
-            if (x.Result.TryGetValueElseError(out var data, out var error))
-            {
-                thumbnail.Data = ByteString.CopyFrom(data.Span);
-            }
-            else
-            {
-                thumbnail.Error = error.ToProtoError(InteropDriveErrorConverter.SetDomainAndCodes);
-            }
-
-            yieldAction.InvokeWithMessage(bindingsHandle, thumbnail);
+            yieldAction.InvokeWithMessage(bindingsHandle, x.ToInterop());
         }
 
         return null;

@@ -30,10 +30,8 @@ import me.proton.drive.sdk.entity.FileUploaderRequest
 import me.proton.drive.sdk.entity.FolderNode
 import me.proton.drive.sdk.entity.Node
 import me.proton.drive.sdk.entity.NodeMoveItem
-import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
 import me.proton.drive.sdk.entity.RecentlyAccessedReportItem
-import me.proton.drive.sdk.entity.RevisionThumbnail
 import me.proton.drive.sdk.entity.RevisionUid
 import me.proton.drive.sdk.entity.ScopeId
 import me.proton.drive.sdk.entity.ThumbnailType
@@ -97,7 +95,7 @@ internal class InteropProtonDriveClient internal constructor(
     override fun enumerateThumbnails(
         revisionUids: List<RevisionUid>,
         type: ThumbnailType,
-    ): Flow<RevisionThumbnail> = channelFlow {
+    ): Flow<IdentifiedResult<RevisionUid, ByteArray>> = channelFlow {
         log(INFO, "enumerateThumbnails(${revisionUids.size}, $type)")
         cancellationCoroutineScope { source ->
             bridge.enumerateThumbnails(
@@ -119,7 +117,7 @@ internal class InteropProtonDriveClient internal constructor(
     override fun moveNodes(
         items: List<NodeMoveItem>,
         targetParentFolderUid: NodeUid,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "moveNodes(${items.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.moveNodes(
@@ -230,7 +228,7 @@ internal class InteropProtonDriveClient internal constructor(
 
     override fun trashNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "trashNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.trashNodes(
@@ -250,7 +248,7 @@ internal class InteropProtonDriveClient internal constructor(
 
     override fun deleteNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "deleteNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.deleteNodes(
@@ -270,7 +268,7 @@ internal class InteropProtonDriveClient internal constructor(
 
     override fun restoreNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<NodeResultPair> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Unit>> = channelFlow {
         log(INFO, "restoreNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.restoreNodes(
