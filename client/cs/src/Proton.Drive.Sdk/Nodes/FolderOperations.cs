@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Files;
 using Proton.Drive.Sdk.Api.Folders;
@@ -60,17 +61,35 @@ internal static class FolderOperations
             throw validationException;
         }
 
-        var parentResult = await client.GetNodeAsync(parentUid, cancellationToken).ConfigureAwait(false);
-        if (parentResult is null)
+        var volumeOwnerOrNull = await client.Cache.TryGetVolumeOwnerAsync(parentUid.VolumeId, cancellationToken).ConfigureAwait(false);
+        if (volumeOwnerOrNull is not { } volumeOwner)
         {
-            throw new InvalidOperationException("Parent node not found.");
+            // Fetching the parent fills the cache with the owner of the volume.
+            var parentResult = await client.GetNodeAsync(parentUid, cancellationToken).ConfigureAwait(false);
+            if (parentResult is null)
+            {
+                throw new ParentFolderNotFoundException(parentUid);
+            }
+
+            volumeOwner = parentResult.OwnedBy;
         }
 
-        var parentOwnedBy = parentResult.OwnedBy;
+        NodeCreationSecrets parentSecrets;
+        Address membershipAddress;
+        try
+        {
+            parentSecrets = await GetSecretsToCreateChildAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
 
-        var parentSecrets = await GetSecretsToCreateChildAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
-
-        var membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
+            membershipAddress = await NodeOperations.GetMembershipAddressAsync(client, parentUid, cancellationToken).ConfigureAwait(false);
+        }
+        catch (NodeNotFoundException e) when (e.NodeUid == parentUid)
+        {
+            throw new ParentFolderNotFoundException(parentUid, e);
+        }
+        catch (ProtonApiException<DetailedApiResponse> e) when (e.Code is DriveApiResponseCodes.DoesNotExist)
+        {
+            throw new ParentFolderNotFoundException(parentUid, e);
+        }
 
         var extendedAttributes = new ExtendedAttributes
         {
@@ -112,6 +131,10 @@ internal static class FolderOperations
         {
             throw new NodeWithSameNameExistsException(parentUid.VolumeId, e);
         }
+        catch (ProtonApiException<DetailedApiResponse> e) when (e.Code is DriveApiResponseCodes.DoesNotExist)
+        {
+            throw new ParentFolderNotFoundException(parentUid, e);
+        }
 
         var folderUid = new NodeUid(parentUid.VolumeId, response.FolderId.Value);
 
@@ -131,7 +154,7 @@ internal static class FolderOperations
             NameAuthor = author,
             KeyAuthor = author,
             CreationTime = DateTime.UtcNow,
-            OwnedBy = parentOwnedBy,
+            OwnedBy = volumeOwner,
             IsShared = false,
             IsSharedByUrl = false,
             DirectRole = isOnOwnVolume ? MemberRole.Admin : MemberRole.Inherited,

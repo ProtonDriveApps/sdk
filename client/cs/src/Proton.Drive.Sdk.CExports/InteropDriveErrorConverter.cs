@@ -104,6 +104,15 @@ internal static class InteropDriveErrorConverter
                 error.AdditionalData = Any.Pack(ToAdditionalData(e));
                 break;
 
+            case ParentFolderNotFoundException e:
+                if (e.Code is not null)
+                {
+                    error.PrimaryCode = e.Code.Value;
+                }
+
+                error.Domain = ErrorDomain.BusinessLogic;
+                break;
+
             case ThumbnailNotFoundException e:
                 if (e.Code is not null)
                 {

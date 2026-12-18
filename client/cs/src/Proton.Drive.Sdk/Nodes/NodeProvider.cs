@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Api.Shares;
+using Proton.Drive.Sdk.Caching;
 using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
@@ -171,7 +172,7 @@ internal sealed class NodeProvider(
                 secrets,
                 cancellationToken).ConfigureAwait(false);
 
-            await _client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
+            await _client.Cache.SetNodeMetadataAsync(conversionResult.Metadata, cancellationToken).ConfigureAwait(false);
 
             return conversionResult.Metadata;
         }
@@ -270,7 +271,7 @@ internal sealed class NodeProvider(
                 currentParentSecrets,
                 cancellationToken).ConfigureAwait(false);
 
-            await _client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
+            await _client.Cache.SetNodeMetadataAsync(conversionResult.Metadata, cancellationToken).ConfigureAwait(false);
 
             var folderSecrets = conversionResult.Metadata.GetFolderSecretsOrThrow();
 

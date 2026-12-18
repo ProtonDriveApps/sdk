@@ -74,9 +74,9 @@ internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter s
             async ct =>
             {
                 var readSecrets = await TryReadSecretsFromRepositoryAsync(
-                        key,
-                        static (exporter, label, bytes) => exporter.ImportShare(label, bytes),
-                        ct).ConfigureAwait(false);
+                    key,
+                    static (exporter, label, bytes) => exporter.ImportShare(label, bytes),
+                    ct).ConfigureAwait(false);
 
                 if (readSecrets.TryGetValue(out var storedSecrets))
                 {
@@ -86,10 +86,10 @@ internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter s
                 var createdSecrets = await factory.Invoke(ct).ConfigureAwait(false);
 
                 await WriteSecretsToRepositoryAsync(
-                        key,
-                        createdSecrets,
-                        static (exporter, label, entrySecrets) => exporter.Export(label, entrySecrets),
-                        ct).ConfigureAwait(false);
+                    key,
+                    createdSecrets,
+                    static (exporter, label, entrySecrets) => exporter.Export(label, entrySecrets),
+                    ct).ConfigureAwait(false);
 
                 return createdSecrets;
             },
@@ -154,6 +154,41 @@ internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter s
         return RemoveAsync(GetNodeCacheKey(nodeId), cancellationToken);
     }
 
+    public async ValueTask<OwnedBy?> TryGetVolumeOwnerAsync(VolumeId volumeId, CancellationToken cancellationToken)
+    {
+        var key = GetVolumeOwnerCacheKey(volumeId);
+
+        if (_memoryCache.TryGet<OwnedBy>(key, out var liveOwner))
+        {
+            return liveOwner;
+        }
+
+        var storedOwnerOrNone = await TryReadValueFromRepositoryAsync(
+            key,
+            DriveCacheSerializerContext.Default.OwnedBy,
+            static value => value is null ? Option<OwnedBy>.None : Option<OwnedBy>.Some(value),
+            cancellationToken).ConfigureAwait(false);
+
+        if (storedOwnerOrNone.TryGetValue(out var storedOwner))
+        {
+            _memoryCache.Set(key, storedOwner);
+        }
+
+        return storedOwner;
+    }
+
+    public ValueTask SetVolumeOwnerAsync(VolumeId volumeId, OwnedBy owner, CancellationToken cancellationToken)
+    {
+        var key = GetVolumeOwnerCacheKey(volumeId);
+
+        if (_memoryCache.TryGet<OwnedBy>(key, out var liveOwner) && liveOwner == owner)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return SetAsync(key, owner, DriveCacheSerializerContext.Default.OwnedBy, cancellationToken);
+    }
+
     public async ValueTask ClearAsync()
     {
         _memoryCache.Clear();
@@ -191,6 +226,11 @@ internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter s
     private static string GetShareCacheKey(ShareId shareId)
     {
         return $"share:{shareId}:key";
+    }
+
+    private static string GetVolumeOwnerCacheKey(VolumeId volumeId)
+    {
+        return $"volume:{volumeId}:owner";
     }
 
     private static string GetNodeCacheKey(NodeUid nodeId)

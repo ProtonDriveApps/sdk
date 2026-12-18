@@ -43,7 +43,7 @@ internal static class VolumeOperations
             NameAuthor = new Author { EmailAddress = defaultAddress.EmailAddress },
             KeyAuthor = new Author { EmailAddress = defaultAddress.EmailAddress },
             CreationTime = DateTime.UtcNow,
-            OwnedBy = new OwnedBy(Email: defaultAddress.EmailAddress),
+            OwnedBy = new OwnedBy(EmailAddress: defaultAddress.EmailAddress),
             IsShared = false,
             IsSharedByUrl = false,
             DirectRole = MemberRole.Admin,
@@ -53,6 +53,7 @@ internal static class VolumeOperations
         var rootFolderSecrets = new FileOrFolderSecrets(null, creationPayload.RootShare.RootFolderSecrets);
 
         await client.Cache.SetMainVolumeIdAsync(volume.Id, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetVolumeOwnerAsync(volume.Id, rootFolder.OwnedBy, cancellationToken).ConfigureAwait(false);
         await client.Cache.SetShareAsync(volume.RootShareId, creationPayload.RootShare.ShareSecrets, cancellationToken).ConfigureAwait(false);
         await client.Cache.SetNodeAsync(volume.RootFolderId, rootFolderSecrets, cancellationToken).ConfigureAwait(false);
 
@@ -114,7 +115,7 @@ internal static class VolumeOperations
             NameAuthor = new Author { EmailAddress = defaultAddress.EmailAddress },
             KeyAuthor = new Author { EmailAddress = defaultAddress.EmailAddress },
             CreationTime = DateTime.UtcNow,
-            OwnedBy = new OwnedBy(Email: defaultAddress.EmailAddress),
+            OwnedBy = new OwnedBy(EmailAddress: defaultAddress.EmailAddress),
             IsShared = false,
             IsSharedByUrl = false,
             DirectRole = MemberRole.Admin,
@@ -124,6 +125,7 @@ internal static class VolumeOperations
         var rootFolderSecrets = new FileOrFolderSecrets(null, creationPayload.RootShare.RootFolderSecrets);
 
         await client.Cache.SetPhotosVolumeIdAsync(volume.Id, cancellationToken).ConfigureAwait(false);
+        await client.Cache.SetVolumeOwnerAsync(volume.Id, rootFolder.OwnedBy, cancellationToken).ConfigureAwait(false);
         await client.Cache.SetShareAsync(volume.RootShareId, creationPayload.RootShare.ShareSecrets, cancellationToken).ConfigureAwait(false);
         await client.Cache.SetNodeAsync(volume.RootFolderId, rootFolderSecrets, cancellationToken).ConfigureAwait(false);
 

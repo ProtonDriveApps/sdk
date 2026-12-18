@@ -599,14 +599,14 @@ internal static class InteropConversionExtensions
             }
 
             var result = new OwnedBy();
-            if (ownedBy.Email != null)
+            if (ownedBy.EmailAddress != null)
             {
-                result.Email = ownedBy.Email;
+                result.Email = ownedBy.EmailAddress;
             }
 
-            if (ownedBy.Organization != null)
+            if (ownedBy.OrganizationName != null)
             {
-                result.Organization = ownedBy.Organization;
+                result.Organization = ownedBy.OrganizationName;
             }
 
             return result;

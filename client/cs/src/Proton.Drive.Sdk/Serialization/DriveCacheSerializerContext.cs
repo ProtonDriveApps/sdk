@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Volumes;
 
 namespace Proton.Drive.Sdk.Serialization;
@@ -10,4 +11,5 @@ namespace Proton.Drive.Sdk.Serialization;
     RespectRequiredConstructorParameters = true)]
 #pragma warning restore SA1114, SA1118
 [JsonSerializable(typeof(VolumeId?))]
+[JsonSerializable(typeof(OwnedBy))]
 internal sealed partial class DriveCacheSerializerContext : JsonSerializerContext;

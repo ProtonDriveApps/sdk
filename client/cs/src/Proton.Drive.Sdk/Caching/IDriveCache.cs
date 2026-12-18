@@ -45,5 +45,17 @@ internal interface IDriveCache
 
     ValueTask RemoveNodeAsync(NodeUid nodeId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Gets the owner of a volume from memory, else from what the repository stores, which is then kept in memory.
+    /// </summary>
+    /// <returns>The owner, or null if the cache has none for the volume.</returns>
+    ValueTask<OwnedBy?> TryGetVolumeOwnerAsync(VolumeId volumeId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Keeps the owner of a volume in memory and stores it in the repository, unless memory already holds an equal owner for the volume, in
+    /// which case nothing is written. A different owner replaces the one held.
+    /// </summary>
+    ValueTask SetVolumeOwnerAsync(VolumeId volumeId, OwnedBy owner, CancellationToken cancellationToken);
+
     ValueTask ClearAsync();
 }

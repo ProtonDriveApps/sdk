@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
 using Proton.Drive.Sdk.Api.Photos;
+using Proton.Drive.Sdk.Caching;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
 using Proton.Sdk.Api;
@@ -49,7 +50,7 @@ internal static class PhotosNodeOperations
                 shareSecrets,
                 cancellationToken).ConfigureAwait(false);
 
-            await client.Cache.SetNodeAsync(conversionResult.Metadata.Node.Uid, conversionResult.Metadata.Secrets, cancellationToken).ConfigureAwait(false);
+            await client.Cache.SetNodeMetadataAsync(conversionResult.Metadata, cancellationToken).ConfigureAwait(false);
 
             return conversionResult.Metadata.GetFolderNodeOrThrow();
         }
