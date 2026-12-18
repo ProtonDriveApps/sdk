@@ -17,6 +17,7 @@ import me.proton.drive.sdk.entity.AlbumItem
 import me.proton.drive.sdk.entity.AlbumNode
 import me.proton.drive.sdk.entity.DriveEvent
 import me.proton.drive.sdk.entity.DriveEventId
+import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.Node
 import me.proton.drive.sdk.entity.NodeResultPair
 import me.proton.drive.sdk.entity.NodeUid
@@ -351,7 +352,7 @@ internal class InteropProtonPhotosClient internal constructor(
 
     override fun enumerateNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<Node> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Node>> = channelFlow {
         log(INFO, "enumerateNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.enumerateNodes(
@@ -362,8 +363,8 @@ internal class InteropProtonPhotosClient internal constructor(
                     cancellationTokenSourceHandle = source.handle
                     yieldAction = ProtonDriveSdkNativeClient.getYieldPointer()
                 },
-                yield = { node ->
-                    send(node.toEntity())
+                yield = { nodeResult ->
+                    send(nodeResult.toEntity())
                 }
             )
         }

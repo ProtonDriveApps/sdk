@@ -239,9 +239,9 @@ internal static class InteropProtonPhotosClient
 
         var nodeUids = request.NodeUids.Select(NodeUid.Parse).ToAsyncEnumerable();
 
-        await foreach (var node in client.EnumerateNodesAsync(nodeUids, cancellationToken).ConfigureAwait(false))
+        await foreach (var nodeResult in client.EnumerateNodesAsync(nodeUids, cancellationToken).ConfigureAwait(false))
         {
-            yieldAction.InvokeWithMessage(bindingsHandle, node.ToInterop());
+            yieldAction.InvokeWithMessage(bindingsHandle, nodeResult.ToInterop());
         }
 
         return null;

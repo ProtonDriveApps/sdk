@@ -353,12 +353,12 @@ class JniProtonPhotosClient internal constructor() : JniBaseProtonDriveSdk() {
     suspend fun enumerateNodes(
         coroutineScope: CoroutineScope,
         request: ProtonDriveSdk.DrivePhotosClientEnumerateNodesRequest,
-        yield: suspend (ProtonDriveSdk.Node) -> Unit,
+        yield: suspend (ProtonDriveSdk.IdentifiedNodeResult) -> Unit,
     ): Unit = executeEnumerate(
         name = "enumerateNodes",
         callback = UnitResponseCallback,
         yield = yield,
-        parser = ProtonDriveSdk.Node::parseFrom,
+        parser = ProtonDriveSdk.IdentifiedNodeResult::parseFrom,
         coroutineScopeProvider = { coroutineScope },
     ) {
         drivePhotosClientEnumerateNodes = request

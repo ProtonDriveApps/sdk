@@ -544,8 +544,11 @@ extension ProtonDriveClient {
         try await cancelOperation(identifier: .getNode(cancellationToken))
     }
 
-    /// Behavior comes from the C# SDK, not this wrapper: UIDs that resolve to no node are skipped,
-    /// the order is not guaranteed, and the first unrecoverable error ends the enumeration and throws.
+    /// Calls `onNodeEnumerated` once per requested UID, in no guaranteed order.
+    /// A node that does not exist or is not accessible to the user is a `failure` whose error's `additionalErrorData` is a
+    /// `NodeNotFoundErrorData`: check the error itself, not its `innerError`, and not only its code, which other API errors can carry too.
+    /// Any other failure of a node means that the node may still exist, so do not treat it as deleted.
+    /// The failure of one node does not stop the enumeration; a failure of the whole request ends it and throws.
     public func enumerateNodes(
         nodeUids: [SDKNodeUid],
         cancellationToken: UUID,

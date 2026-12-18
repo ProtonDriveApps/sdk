@@ -20,11 +20,11 @@ let cNodeEnumerationCallback: CCallback = { stateHandle, byteArray in
     }
     let weakWrapper = box.state
 
-    let protoNode = Proton_Drive_Sdk_Node(byteArray: byteArray)
-    do {
-        let node = try DriveNode(sdkNode: protoNode)
-        weakWrapper.value?.callback(.success(node))
-    } catch {
-        weakWrapper.value?.callback(.failure(error))
+    let protoResult = Proton_Drive_Sdk_IdentifiedNodeResult(byteArray: byteArray)
+    if let nodeResult = IdentifiedResult<SDKNodeUid, DriveNode>(sdkIdentifiedNodeResult: protoResult) {
+        weakWrapper.value?.callback(.success(nodeResult))
+    } else {
+        let message = "Invalid node UID in node result: \(protoResult.nodeUid)"
+        weakWrapper.value?.callback(.failure(ProtonDriveSDKError(interopError: .wrongSDKResponse(message: message))))
     }
 }

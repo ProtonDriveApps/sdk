@@ -241,7 +241,7 @@ internal sealed class NodeProvider(
 
             var linkDetails = response.Links is { Count: > 0 } links
                 ? links[0]
-                : throw new NodeNotFoundException(nodeUid);
+                : throw new ProtonDriveException($"An ancestor of the node was not found: {nodeUid}", new NodeNotFoundException(nodeUid));
 
             linkAncestry.Push(linkDetails);
 
@@ -300,7 +300,7 @@ internal sealed class NodeProvider(
                     linkDetailsDto.Sharing?.ShareId,
                     cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogError(ex, "Album \"{Uid}\" not found", new NodeUid(volumeId, albumInclusionId));
             }

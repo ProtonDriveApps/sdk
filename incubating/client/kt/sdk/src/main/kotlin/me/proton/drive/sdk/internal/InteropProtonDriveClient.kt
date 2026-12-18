@@ -21,6 +21,7 @@ import me.proton.drive.sdk.entity.DeviceUid
 import me.proton.drive.sdk.entity.DriveSearchLogicalIndex
 import me.proton.drive.sdk.entity.DriveSearchWorkSchedule
 import me.proton.drive.sdk.entity.DriveEvent
+import me.proton.drive.sdk.entity.IdentifiedResult
 import me.proton.drive.sdk.entity.SearchHit
 import me.proton.drive.sdk.entity.DriveEventId
 import me.proton.drive.sdk.entity.FileDownloaderRequest
@@ -440,7 +441,7 @@ internal class InteropProtonDriveClient internal constructor(
 
     override fun enumerateNodes(
         nodeUids: List<NodeUid>,
-    ): Flow<Node> = channelFlow {
+    ): Flow<IdentifiedResult<NodeUid, Node>> = channelFlow {
         log(INFO, "enumerateNodes(${nodeUids.size} nodes)")
         cancellationCoroutineScope { source ->
             bridge.enumerateNodes(
@@ -451,8 +452,8 @@ internal class InteropProtonDriveClient internal constructor(
                     cancellationTokenSourceHandle = source.handle
                     yieldAction = ProtonDriveSdkNativeClient.getYieldPointer()
                 },
-                yield = { node ->
-                    send(node.toEntity())
+                yield = { nodeResult ->
+                    send(nodeResult.toEntity())
                 }
             )
         }

@@ -661,6 +661,16 @@ message NodeResultPair {
   Error error = 2;
 }
 
+// A requested node, or the reason it could not be obtained.
+// A NodeNotFoundException error means that the node does not exist or is not accessible to the user. Any other error means that the node may still exist.
+message IdentifiedNodeResult {
+  string node_uid = 1;
+  oneof result {
+    Node node = 2;
+    Error error = 3;
+  }
+}
+
 message NodeResultListResponse {
   repeated NodeResultPair results = 1;
 }
@@ -760,7 +770,7 @@ message DriveClientEnumerateEventsRequest {
     int64 cancellation_token_source_handle = 5;
 }
 
-// The response must not have a value, yield_action will be called for each item.
+// The response must not have a value, yield_action will be called with an IdentifiedNodeResult for each requested node.
 message DriveClientEnumerateNodesRequest {
     repeated string node_uids = 1;
     int64 client_handle = 2;
@@ -1460,7 +1470,7 @@ message DrivePhotosClientEnumerateEventsRequest {
     int64 cancellation_token_source_handle = 5;
 }
 
-// The response must not have a value, yield_action will be called for each item.
+// The response must not have a value, yield_action will be called with an IdentifiedNodeResult for each requested node.
 message DrivePhotosClientEnumerateNodesRequest {
     repeated string node_uids = 1;
     int64 client_handle = 2;

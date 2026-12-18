@@ -968,6 +968,45 @@ public struct NodeResult: Sendable {
 
 public typealias TrashNodeResult = NodeResult
 
+/// The result of an operation on an item identified by a UID: a value, or the error that prevented it.
+public enum IdentifiedResult<Uid: Sendable, Value: Sendable>: Sendable {
+    case success(uid: Uid, value: Value)
+    case failure(uid: Uid, error: ProtonDriveSDKError)
+
+    public var uid: Uid {
+        switch self {
+        case .success(let uid, _), .failure(let uid, _):
+            return uid
+        }
+    }
+}
+
+extension IdentifiedResult where Uid == SDKNodeUid, Value == DriveNode {
+    init?(sdkIdentifiedNodeResult: Proton_Drive_Sdk_IdentifiedNodeResult) {
+        guard let nodeUid = SDKNodeUid(sdkCompatibleIdentifier: sdkIdentifiedNodeResult.nodeUid) else { return nil }
+        switch sdkIdentifiedNodeResult.result {
+        case .node(let node):
+            do {
+                self = .success(uid: nodeUid, value: try DriveNode(sdkNode: node))
+            } catch let error as ProtonDriveSDKError {
+                self = .failure(uid: nodeUid, error: error)
+            } catch {
+                self = .failure(
+                    uid: nodeUid,
+                    error: ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Invalid identified node result: \(error)"))
+                )
+            }
+        case .error(let error):
+            self = .failure(uid: nodeUid, error: ProtonDriveSDKError(protoError: error))
+        case .none:
+            self = .failure(
+                uid: nodeUid,
+                error: ProtonDriveSDKError(interopError: .wrongSDKResponse(message: "Invalid identified node result: neither node nor error set"))
+            )
+        }
+    }
+}
+
 public struct SDKDriveEvent: Sendable {
     /// The unique event id; use it as the cursor for the next enumeration.
     public let eventId: String
@@ -1190,8 +1229,12 @@ public typealias NodeUidCallback = @Sendable (Result<SDKNodeUid, Error>) -> Void
 /// Callback for per-node result updates, streamed one per node as each operation completes
 public typealias NodeResultCallback = @Sendable (Result<NodeResult, Error>) -> Void
 
-/// Callback for node enumeration updates
-public typealias NodeCallback = @Sendable (Result<DriveNode, Error>) -> Void
+/// Callback for node enumeration updates, called once per requested node.
+/// A node that does not exist or is not accessible to the user is a `failure` whose error's `additionalErrorData` is a `NodeNotFoundErrorData`:
+/// check the error itself, not its `innerError`, and not only its code, which other API errors can carry too.
+/// Any other failure of a node means that the node may still exist, so do not treat it as deleted.
+/// A failure of the callback itself means that the update could not be decoded.
+public typealias NodeCallback = @Sendable (Result<IdentifiedResult<SDKNodeUid, DriveNode>, Error>) -> Void
 
 /// Callback for device enumeration updates
 public typealias DeviceCallback = @Sendable (Result<Device, Error>) -> Void

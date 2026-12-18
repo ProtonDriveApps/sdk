@@ -125,7 +125,8 @@ internal sealed class ProtonDriveClientAdapter(ProtonDriveClient client) : Drive
         {
             if (!result.TryGetValueElseError(out var metadata, out var error))
             {
-                if (error is NodeNotFoundException)
+                // A missing ancestor must stay a failure of this node alone: any other error fails the whole extraction batch.
+                if (error is NodeNotFoundException or { InnerException: NodeNotFoundException })
                 {
                     throw SearchNodeProviderException.ForInvalidNode(nodeUid.ToString());
                 }

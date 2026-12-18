@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using Proton.Drive.Sdk.Account.Addresses;
 using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Links;
@@ -61,32 +60,18 @@ internal static class NodeOperations
     {
         return client.NodeProvider
             .EnumerateNodeMetadataAsync(uid.VolumeId, [uid.LinkId], cancellationToken)
-            .Select(x =>
-            {
-                if (!x.Result.TryGetValueElseError(out var metadata, out var exception))
-                {
-                    if (exception is not NodeNotFoundException)
-                    {
-                        ExceptionDispatchInfo.Throw(exception);
-                    }
-
-                    return null;
-                }
-
-                return metadata.Node;
-            })
+            .Select(x => x.Result.GetValueUnlessMissing(out var metadata) ? metadata.Node : null)
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public static IAsyncEnumerable<Node> EnumerateNodesAsync(
+    public static IAsyncEnumerable<IdentifiedResult<NodeUid, Node, Exception>> EnumerateNodesAsync(
         ProtonDriveClient client,
         IAsyncEnumerable<NodeUid> nodeUids,
         CancellationToken cancellationToken = default)
     {
         // TODO: replace grouping with something that does not require enumerating everything first
-        return nodeUids.GroupBy(uid => uid.VolumeId, uid => uid.LinkId)
-            .SelectMany(linkGroup => EnumerateNodeMetadataAsync(client, linkGroup.Key, linkGroup, cancellationToken))
-            .Select(metadata => metadata.Node);
+        return nodeUids.GroupBy(uid => uid.VolumeId)
+            .SelectMany(uidGroup => EnumerateVolumeNodesAsync(client, uidGroup.Key, uidGroup, cancellationToken));
     }
 
     public static async IAsyncEnumerable<NodeMetadata> EnumerateNodeMetadataAsync(
@@ -97,18 +82,10 @@ internal static class NodeOperations
     {
         await foreach (var (_, result) in client.NodeProvider.EnumerateNodeMetadataAsync(volumeId, linkIds, cancellationToken).ConfigureAwait(false))
         {
-            if (!result.TryGetValueElseError(out var nodeMetadata, out var error))
+            if (result.GetValueUnlessMissing(out var nodeMetadata))
             {
-                // TODO: explicitly return missing nodes instead of skipping them
-                if (error is NodeNotFoundException)
-                {
-                    continue;
-                }
-
-                ExceptionDispatchInfo.Throw(error);
+                yield return nodeMetadata;
             }
-
-            yield return nodeMetadata;
         }
     }
 
@@ -120,18 +97,10 @@ internal static class NodeOperations
     {
         await foreach (var (_, result) in client.NodeProvider.EnumerateNodeSecretsAsync(volumeId, linkIds, cancellationToken).ConfigureAwait(false))
         {
-            if (!result.TryGetValueElseError(out var secrets, out var error))
+            if (result.GetValueUnlessMissing(out var secrets))
             {
-                // TODO: explicitly return missing nodes instead of skipping them
-                if (error is NodeNotFoundException)
-                {
-                    continue;
-                }
-
-                ExceptionDispatchInfo.Throw(error);
+                yield return secrets;
             }
-
-            yield return secrets;
         }
     }
 
@@ -362,6 +331,19 @@ internal static class NodeOperations
 
         nameResult = name;
         return true;
+    }
+
+    private static IAsyncEnumerable<IdentifiedResult<NodeUid, Node, Exception>> EnumerateVolumeNodesAsync(
+        ProtonDriveClient client,
+        VolumeId volumeId,
+        IEnumerable<NodeUid> uids,
+        CancellationToken cancellationToken)
+    {
+        var uidLinkIdPairs = uids.Select(uid => (uid, uid.LinkId));
+
+        return client.NodeProvider
+            .EnumerateNodeMetadataAsync(volumeId, uidLinkIdPairs, cancellationToken)
+            .Select(x => new IdentifiedResult<NodeUid, Node, Exception>(x.Item, x.Result.Convert(metadata => metadata.Node, error => error)));
     }
 
     private static async ValueTask<FolderNode?> GetFreshExistingMyFilesFolderAsync(ProtonDriveClient client, CancellationToken cancellationToken)

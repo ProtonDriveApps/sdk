@@ -21,10 +21,18 @@ internal static partial class DeviceOperations
 
         var devicesByRootFolderUid = devices.ToDictionary(device => device.RootFolderUid);
 
-        var nodes = NodeOperations.EnumerateNodesAsync(client, devicesByRootFolderUid.Keys.ToAsyncEnumerable(), cancellationToken);
+        var rootFolderResults = NodeOperations.EnumerateNodesAsync(client, devicesByRootFolderUid.Keys.ToAsyncEnumerable(), cancellationToken);
 
-        await foreach (var node in nodes.ConfigureAwait(false))
+        await foreach (var rootFolderResult in rootFolderResults.ConfigureAwait(false))
         {
+            Result<Node, Exception> result = rootFolderResult;
+
+            // A missing root folder is skipped, any other failure is thrown.
+            if (!result.GetValueUnlessMissing(out var node))
+            {
+                continue;
+            }
+
             if (devicesByRootFolderUid.TryGetValue(node.Uid, out var device))
             {
                 yield return ToDevice(device, node.Name);

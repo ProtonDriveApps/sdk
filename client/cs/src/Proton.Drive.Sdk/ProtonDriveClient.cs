@@ -16,6 +16,7 @@ using Proton.Drive.Sdk.Nodes.Upload;
 using Proton.Drive.Sdk.Nodes.Upload.Verification;
 using Proton.Drive.Sdk.Shares;
 using Proton.Drive.Sdk.Volumes;
+using Proton.Sdk;
 using Proton.Sdk.Api;
 using Proton.Sdk.Configuration;
 using Proton.Sdk.Telemetry;
@@ -153,7 +154,19 @@ public sealed partial class ProtonDriveClient
         return NodeOperations.TryGetNodeAsync(this, nodeUid, cancellationToken);
     }
 
-    public IAsyncEnumerable<Node> EnumerateNodesAsync(IAsyncEnumerable<NodeUid> nodeUids, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Gets the nodes with the given UIDs, yielding one result per requested UID, in no guaranteed order.
+    /// </summary>
+    /// <remarks>
+    /// A node that does not exist or is not accessible to the user is a failure holding a <see cref="NodeNotFoundException"/> carrying the UID of the node.
+    /// Check the exception of the failure itself, not its inner exception.
+    /// Any other exception means that the node could not be read, for example because an ancestor is missing or a decryption failed, and the node may
+    /// still exist: do not treat it as deleted. A failure of one node does not stop the enumeration. A failure of the request for a whole batch, and
+    /// cancellation, are thrown.
+    /// </remarks>
+    public IAsyncEnumerable<IdentifiedResult<NodeUid, Node, Exception>> EnumerateNodesAsync(
+        IAsyncEnumerable<NodeUid> nodeUids,
+        CancellationToken cancellationToken = default)
     {
         return NodeOperations.EnumerateNodesAsync(this, nodeUids, cancellationToken);
     }

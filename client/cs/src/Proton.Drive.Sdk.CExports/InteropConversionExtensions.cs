@@ -422,6 +422,25 @@ internal static class InteropConversionExtensions
         }
     }
 
+    extension(IdentifiedResult<Nodes.NodeUid, Nodes.Node, Exception> result)
+    {
+        public IdentifiedNodeResult ToInterop()
+        {
+            var nodeResult = new IdentifiedNodeResult { NodeUid = result.Uid.ToString() };
+
+            if (result.TryGetValueElseError(out var node, out var error))
+            {
+                nodeResult.Node = node.ToInterop();
+            }
+            else
+            {
+                nodeResult.Error = error.ToProtoError(InteropDriveErrorConverter.SetDomainAndCodes);
+            }
+
+            return nodeResult;
+        }
+    }
+
     extension(NodeActionResult result)
     {
         public NodeResultPair ToInterop()
