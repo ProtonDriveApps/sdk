@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "La signature est manquante pour ${ signatureType }."
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "La date de modification doit être une date et une heure au format ISO 8601, avec les secondes et un décalage UTC."
+      ],
       "Move operation aborted": [
         "Le déplacement a été annulé."
       ],

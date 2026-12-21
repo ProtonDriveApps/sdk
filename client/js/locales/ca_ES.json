@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "Falta la signatura per a ${ signatureType }"
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "L'hora de modificació ha de ser una data i hora ISO 8601 amb segons i un desplaçament UTC"
+      ],
       "Move operation aborted": [
         "S'ha cancel·lat l'operació de moviment"
       ],

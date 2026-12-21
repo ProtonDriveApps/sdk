@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "Semnătură lipsă pentru ${ signatureType }"
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "Data și ora modificării trebuie să fie exprimate în formatul ISO 8601, incluzând secundele și decalajul față de UTC."
+      ],
       "Move operation aborted": [
         "Mutarea a fost anulată."
       ],

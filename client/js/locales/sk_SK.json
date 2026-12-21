@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "Chýba podpis pre ${ signatureType }"
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "Čas úpravy musí byť dátum a čas vo formáte ISO 8601 so sekundami a posunom voči UTC"
+      ],
       "Move operation aborted": [
         "Presun bol prerušený"
       ],

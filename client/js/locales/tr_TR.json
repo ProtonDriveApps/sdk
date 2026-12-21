@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "${ signatureType } için imza eksik"
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "Değişiklik tarihi ve saati saniye ve UTC ofseti içeren bir ISO 8601 tarih ve saat biçiminde olmalıdır"
+      ],
       "Move operation aborted": [
         "Taşıma işlemi iptal edildi"
       ],

@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "Λείπει υπογραφή για ${ signatureType }"
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "Ο χρόνος τροποποίησης πρέπει να είναι ημερομηνία και ώρα σε μορφή ISO 8601, με δευτερόλεπτα και μετατόπιση UTC."
+      ],
       "Move operation aborted": [
         "Η μετακίνηση ακυρώθηκε"
       ],

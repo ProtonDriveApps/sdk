@@ -33,7 +33,7 @@
         "Operação de coópia abortada"
       ],
       "Copying item to a non-folder is not allowed": [
-        "Não é permitido copiar um item para um diretório diferente"
+        "Não é permitido copiar o item para um destino que não seja uma pasta"
       ],
       "Could not find an available name": [
         "Não foi possível encontrar um nome disponível"
@@ -137,6 +137,9 @@
       "Missing signature for ${ signatureType }": [
         "Assinatura ausente para ${ signatureType }"
       ],
+      "Modification time must be an ISO 8601 date and time with seconds and a UTC offset": [
+        "A hora de modificação tem de ser uma data e hora ISO 8601 com segundos e um desvio UTC"
+      ],
       "Move operation aborted": [
         "O deslocamento foi cancelado."
       ],
@@ -220,7 +223,7 @@
         "O ficheiro carregado não corresponde ao original. Tente novamente."
       ],
       "This file has missing crypto material": [
-        "Este ficheiro tem material de criptomoeda em falta"
+        "Este ficheiro tem material criptográfico em falta"
       ],
       "This file has no version available to download": [
         "Este ficheiro não tem nenhuma versão disponível para download"
