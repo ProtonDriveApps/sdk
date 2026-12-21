@@ -1,4 +1,4 @@
-import { IntegrityError } from '../../errors';
+import { AbortError, IntegrityError } from '../../errors';
 import { Logger, Thumbnail, ThumbnailType, UploadMetadata } from '../../interface';
 import { getMockLogger } from '../../tests/logger';
 import { APIHTTPError, HTTPErrorCode } from '../apiService';
@@ -870,6 +870,29 @@ describe('StreamUploader', () => {
 
             await expect(promise).rejects.toThrow('Operation aborted');
             expect(streamCancel).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not leave block upload rejections unhandled when aborted', async () => {
+            // Like a real request, the upload rejects when the signal aborts.
+            let uploadStarted: () => void;
+            const started = new Promise<void>((resolve) => (uploadStarted = resolve));
+            apiService.uploadBlock = jest
+                .fn()
+                .mockImplementation((_: string, __: string, ___: Uint8Array, ____: unknown, signal: AbortSignal) => {
+                    return new Promise((_, reject) => {
+                        uploadStarted();
+                        signal.addEventListener('abort', () => reject(new AbortError()));
+                    });
+                });
+
+            const promise = uploader.start(stream, thumbnails);
+            streamController.enqueue(new Uint8Array(FILE_CHUNK_SIZE));
+            await started;
+            abortController.abort();
+
+            await expect(promise).rejects.toThrow('Operation aborted');
+            // Node reports an unhandled rejection after the microtask queue is empty.
+            await new Promise((resolve) => setTimeout(resolve, 0));
         });
 
         it('should cancel the stream when encryption fails', async () => {

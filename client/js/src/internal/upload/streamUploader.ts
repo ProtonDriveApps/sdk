@@ -454,14 +454,17 @@ export class StreamUploader {
             this.thumbnailUploadTokens.delete(thumbnailToken.type);
 
             const uploadKey = `thumbnail:${thumbnailToken.type}`;
-            this.ongoingUploads.set(uploadKey, {
-                uploadPromise: this.uploadThumbnail(thumbnailToken, encryptedThumbnail, onProgress).finally(() => {
-                    this.ongoingUploads.delete(uploadKey);
+            const uploadPromise = this.uploadThumbnail(thumbnailToken, encryptedThumbnail, onProgress).finally(() => {
+                this.ongoingUploads.delete(uploadKey);
 
-                    // Help the garbage collector to clean up the memory.
-                    encryptedThumbnail = undefined;
-                }),
+                // Help the garbage collector to clean up the memory.
+                encryptedThumbnail = undefined;
             });
+            // encryptAndUploadBlocks can throw before it awaits this promise,
+            // for example on abort. Promise.race and Promise.all still get
+            // the rejection.
+            uploadPromise.catch(() => {});
+            this.ongoingUploads.set(uploadKey, { uploadPromise });
         }
     }
 
@@ -484,15 +487,17 @@ export class StreamUploader {
             this.blockUploadTokens.delete(blockToken.index);
 
             const uploadKey = `block:${blockToken.index}`;
-            this.ongoingUploads.set(uploadKey, {
-                index: blockToken.index,
-                uploadPromise: this.uploadBlock(blockToken, encryptedBlock, onProgress).finally(() => {
-                    this.ongoingUploads.delete(uploadKey);
+            const uploadPromise = this.uploadBlock(blockToken, encryptedBlock, onProgress).finally(() => {
+                this.ongoingUploads.delete(uploadKey);
 
-                    // Help the garbage collector to clean up the memory.
-                    encryptedBlock = undefined;
-                }),
+                // Help the garbage collector to clean up the memory.
+                encryptedBlock = undefined;
             });
+            // encryptAndUploadBlocks can throw before it awaits this promise,
+            // for example on abort. Promise.race and Promise.all still get
+            // the rejection.
+            uploadPromise.catch(() => {});
+            this.ongoingUploads.set(uploadKey, { index: blockToken.index, uploadPromise });
         }
     }
 
