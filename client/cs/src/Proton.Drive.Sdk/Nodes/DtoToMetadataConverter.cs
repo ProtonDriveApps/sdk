@@ -257,7 +257,7 @@ internal static partial class DtoToMetadataConverter
             CreationTime = activeRevisionDto.CreationTime,
             StorageSize = activeRevisionDto.StorageQuotaConsumption,
             ClaimedSize = extendedAttributes?.Common?.Size,
-            ClaimedModificationTime = modificationTimeResult?.GetValueOrDefault(),
+            ClaimedModificationTime = modificationTimeResult?.TryGetValue(out var claimedModificationTime) == true ? claimedModificationTime : null,
             ClaimedDigests = new FileContentDigests
             {
                 Sha1 = extendedAttributes?.Common?.Digests?.Sha1,
