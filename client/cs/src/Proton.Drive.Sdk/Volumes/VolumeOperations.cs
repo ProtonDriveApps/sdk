@@ -1,5 +1,8 @@
+using System.Net;
 using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
 using Proton.Drive.Sdk.Account.Addresses;
+using Proton.Drive.Sdk.Api;
 using Proton.Drive.Sdk.Api.Photos;
 using Proton.Drive.Sdk.Api.Volumes;
 using Proton.Drive.Sdk.Api.Volumes.Events;
@@ -7,10 +10,11 @@ using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Events;
 using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Shares;
+using Proton.Sdk.Api;
 
 namespace Proton.Drive.Sdk.Volumes;
 
-internal static class VolumeOperations
+internal static partial class VolumeOperations
 {
     private const string RootFolderName = "root";
     private const int TrashPageSize = 500;
@@ -190,7 +194,24 @@ internal static class VolumeOperations
 
         while (true)
         {
-            var volumeEventsResponse = await client.Api.Volumes.GetEventsAsync(volumeId, cursorEventId, cancellationToken).ConfigureAwait(false);
+            VolumeEventListResponse? volumeEventsResponse = null;
+
+            try
+            {
+                volumeEventsResponse = await client.Api.Volumes.GetEventsAsync(volumeId, cursorEventId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ProtonApiException e) when (ErrorMeansAccessLost(e))
+            {
+                LogEventsNoLongerAccessible(client.Telemetry.GetLogger("Volumes"), volumeId, e.Code);
+
+                // Yielding is not allowed in a catch block: the null response is handled below.
+            }
+
+            if (volumeEventsResponse is null)
+            {
+                yield return new EventsScopeAccessLostEvent(cursorEventId);
+                yield break;
+            }
 
             if (volumeEventsResponse.RefreshRequired)
             {
@@ -220,6 +241,15 @@ internal static class VolumeOperations
 
             cursorEventId = volumeEventsResponse.LastEventId;
         }
+    }
+
+    private static bool ErrorMeansAccessLost(ProtonApiException exception)
+    {
+        return exception is
+        {
+            TransportCode: (int)HttpStatusCode.UnprocessableEntity,
+            Code: DriveApiResponseCodes.NotEnoughPermissions or DriveApiResponseCodes.DoesNotExist,
+        };
     }
 
     private static VolumeCreationRequest GetCreationRequest(AddressId addressId, AddressKeyId addressKeyId, VolumeCreationPayload creationPayload)
@@ -264,4 +294,7 @@ internal static class VolumeOperations
             },
         };
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Events of volume {VolumeId} are no longer accessible (response code {ResponseCode})")]
+    private static partial void LogEventsNoLongerAccessible(ILogger logger, VolumeId volumeId, int responseCode);
 }
