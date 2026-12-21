@@ -327,6 +327,74 @@ describe('NodesCryptoService', () => {
         const decryptedName = new TextDecoder('utf-8', { fatal: true }).decode(data);
         expect(decryptedName).toBe('new folder');
     });
+
+    it('should encrypt and decrypt anonymous node moved by anonymous user', async () => {
+        const name = 'new folder';
+        const extendedAttributes = '{extendedAttributes}';
+
+        const encryptedNodeCrypto = await nodesCryptoService.createFolder(
+            { key: parentKey, hashKey },
+            signingNodeKeys,
+            name,
+            extendedAttributes,
+        );
+
+        const newParentKey = await cryptoProxy.generateKey({
+            userIDs: [{ name: 'Drive key' }],
+            type: 'ecc',
+            curve: 'ed25519Legacy',
+        });
+        const anonymousMoveSigningKeys: NodeSigningKeys = {
+            type: 'nodeKey',
+            nodeKey: encryptedNodeCrypto.keys.key,
+            parentNodeKey: newParentKey,
+        };
+
+        const encryptedNode = makeEncryptedNodeFromFolderCrypto(encryptedNodeCrypto.encryptedCrypto);
+        const nameSessionKey = await nodesCryptoService.getNameSessionKey(encryptedNode, parentKey);
+        const result = await nodesCryptoService.encryptNodeWithNewParent(
+            { ok: true, value: name },
+            {
+                passphrase: encryptedNodeCrypto.keys.passphrase,
+                passphraseSessionKey: encryptedNodeCrypto.keys.passphraseSessionKey,
+                nameSessionKey,
+            },
+            { key: newParentKey, hashKey },
+            anonymousMoveSigningKeys,
+        );
+
+        const newEncryptedNode = {
+            ...encryptedNode,
+            parentUid: 'newParentNodeUid',
+            encryptedName: result.encryptedName,
+            hash: result.hash,
+            encryptedCrypto: {
+                ...encryptedNode.encryptedCrypto,
+                armoredNodePassphrase: result.armoredNodePassphrase,
+                armoredNodePassphraseSignature: result.armoredNodePassphraseSignature,
+                signatureEmail: result.signatureEmail,
+                nameSignatureEmail: result.nameSignatureEmail,
+            },
+        };
+        const { node: decryptedNode } = await nodesCryptoService.decryptNode(newEncryptedNode, newParentKey);
+        verifyNodeFolder(decryptedNode, {
+            name,
+            hash: '758c29f021892c8180fc4c70777a39d312394f5bd1752502dba034980f82e91a',
+            keyAuthor: null,
+            nameAuthor: null,
+            extendedAttributes,
+        });
+
+        const { data, verificationStatus } = await cryptoProxy.decryptMessage({
+            armoredMessage: newEncryptedNode.encryptedName,
+            sessionKeys: nameSessionKey,
+            verificationKeys: [newParentKey],
+            format: 'binary',
+        });
+        const decryptedName = new TextDecoder('utf-8', { fatal: true }).decode(data);
+        expect(decryptedName).toBe(name);
+        expect(verificationStatus).toBe(VERIFICATION_STATUS.SIGNED_AND_VALID);
+    });
 });
 
 function makeEncryptedNodeFromFolderCrypto(

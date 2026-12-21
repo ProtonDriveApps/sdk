@@ -878,7 +878,8 @@ export class NodesCryptoService {
         }
 
         const email = signingKeys.type === 'userAddress' ? signingKeys.email : null;
-        const nameAndPassprhaseSigningKey = signingKeys.type === 'userAddress' ? signingKeys.key : signingKeys.nodeKey;
+        const nameAndPassprhaseSigningKey =
+            signingKeys.type === 'userAddress' ? signingKeys.key : signingKeys.parentNodeKey;
         if (!nameAndPassprhaseSigningKey) {
             // This is a bug within the SDK.
             throw new Error('Cannot re-encrypt node without a name and passphrase signing key');

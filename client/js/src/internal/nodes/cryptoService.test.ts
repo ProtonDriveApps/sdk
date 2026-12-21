@@ -1727,11 +1727,11 @@ describe('nodesCryptoService', () => {
             );
         });
 
-        it('should encrypt node data for move operation with node key (anonymous context)', async () => {
+        it('should encrypt node data for move operation with new parent node key (anonymous context)', async () => {
             const signingKeys: NodeSigningKeys = {
                 type: 'nodeKey',
-                nodeKey: 'addressKey' as any,
-                parentNodeKey: 'parentNodeKey' as any,
+                nodeKey: 'movedNodeKey' as any,
+                parentNodeKey: 'newParentNodeKey' as any,
             };
 
             const result = await cryptoService.encryptNodeWithNewParent(
@@ -1754,15 +1754,28 @@ describe('nodesCryptoService', () => {
                 'testFile.txt',
                 keys.nameSessionKey,
                 parentKeys.key,
-                signingKeys.nodeKey,
+                signingKeys.parentNodeKey,
             );
             expect(driveCrypto.generateLookupHash).toHaveBeenCalledWith('testFile.txt', parentKeys.hashKey);
             expect(driveCrypto.encryptPassphrase).toHaveBeenCalledWith(
                 keys.passphrase,
                 keys.passphraseSessionKey,
                 [parentKeys.key],
-                signingKeys.nodeKey,
+                signingKeys.parentNodeKey,
             );
+        });
+
+        it('should throw error when anonymous signing keys have no parent node key', async () => {
+            const signingKeys: NodeSigningKeys = {
+                type: 'nodeKey',
+                nodeKey: 'movedNodeKey' as any,
+            };
+
+            await expect(
+                cryptoService.encryptNodeWithNewParent(node.name, keys as any, parentKeys, signingKeys),
+            ).rejects.toThrow('Cannot re-encrypt node without a name and passphrase signing key');
+            expect(driveCrypto.encryptNodeName).not.toHaveBeenCalled();
+            expect(driveCrypto.encryptPassphrase).not.toHaveBeenCalled();
         });
 
         it('should throw error when moving to non-folder', async () => {
