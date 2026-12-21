@@ -3,15 +3,36 @@ import { Database } from 'bun:sqlite';
 import type { EntityResult, ProtonDriveCache } from '@protontech/drive-sdk';
 
 const SQLITE_BUSY_TIMEOUT_MS = 5000;
+const SQLITE_BUSY_RETRY_DELAY_MS = 25;
+
+function isSqliteBusyError(error: unknown): boolean {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' && code.startsWith('SQLITE_BUSY');
+}
+
+function enableWriteAheadLog(db: Database): void {
+    const deadline = Date.now() + SQLITE_BUSY_TIMEOUT_MS;
+    for (;;) {
+        try {
+            db.run('PRAGMA journal_mode = WAL');
+            return;
+        } catch (error: unknown) {
+            if (!isSqliteBusyError(error) || Date.now() >= deadline) {
+                throw error;
+            }
+            Bun.sleepSync(SQLITE_BUSY_RETRY_DELAY_MS);
+        }
+    }
+}
 
 export class SQLiteCache implements ProtonDriveCache<string> {
     private db: Database;
 
     constructor(cacheFile: string) {
         this.db = new Database(cacheFile, { create: true });
-        this.db.run(`PRAGMA journal_mode = WAL`);
-        this.db.run(`PRAGMA synchronous = NORMAL`);
         this.db.run(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
+        enableWriteAheadLog(this.db);
+        this.db.run(`PRAGMA synchronous = NORMAL`);
         this.db.run('CREATE TABLE IF NOT EXISTS entities (key TEXT PRIMARY KEY, value TEXT)');
         this.db.run('CREATE TABLE IF NOT EXISTS entities_labels (label TEXT, key TEXT, UNIQUE (label, key))');
     }
