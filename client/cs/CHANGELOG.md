@@ -1,5 +1,15 @@
 # Changelog
 
+## cs/v0.37.0 (2026-12-21)
+
+### Features
+- Add seekable content for reading part of a file
+
+### Bug Fixes
+- Report when the user loses access to a volume's events
+- Report a missing parent folder when creating a folder, without fetching the parent every time
+
+
 ## cs/v0.36.0 (2026-12-18)
 
 ### Features
