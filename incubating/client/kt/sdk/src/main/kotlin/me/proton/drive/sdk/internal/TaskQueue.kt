@@ -37,9 +37,24 @@ internal class TaskQueue(private val onError: (Exception) -> Unit) : AutoCloseab
     }
 
     // A throwing task would end the consumer, leaving every later submit queued forever.
-    private fun runIsolated(task: () -> Unit) = try {
-        task()
-    } catch (error: Exception) {
-        onError(error)
+    private fun runIsolated(task: () -> Unit) {
+        runningTask.set(true)
+        try {
+            task()
+        } catch (error: Exception) {
+            onError(error)
+        } finally {
+            runningTask.set(false)
+        }
+    }
+
+    companion object {
+        private val runningTask = ThreadLocal.withInitial { false }
+
+        /**
+         * Whether this thread runs a task of a queue. Such a task must not wait for the app: the tasks behind it
+         * may be what the app waits for.
+         */
+        val isRunningTask: Boolean get() = runningTask.get()
     }
 }

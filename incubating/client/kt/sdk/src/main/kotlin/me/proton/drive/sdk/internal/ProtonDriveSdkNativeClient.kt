@@ -8,6 +8,7 @@ import com.google.protobuf.bytesValue
 import com.google.protobuf.kotlin.toByteString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -52,8 +53,10 @@ class ProtonDriveSdkNativeClient<E> internal constructor(
     val sha1ForIdProvider: suspend (String) -> ByteArray = { error("sha1ForIdProvider not configured for $name") },
     val logger: (Level, String) -> Unit = { _, _ -> },
     private val coroutineScopeProvider: CoroutineScopeProvider = { null },
+    // Replaced in unit tests, which run without the native library.
+    createWeakReference: (ProtonDriveSdkNativeClient<E>) -> Long = JniWeakReference::create,
 ) {
-    private val clientWeakRef: Long = JniWeakReference.create(this)
+    private val clientWeakRef: Long = createWeakReference(this)
     private val released = AtomicBoolean(false)
     private val weakReferenceLock = Any()
     val inactiveJobWeakReferences = ArrayDeque<Long>()
@@ -114,13 +117,46 @@ class ProtonDriveSdkNativeClient<E> internal constructor(
         callback(data)
     }
 
-    @Suppress("unused") // Called by JNI
-    fun onYield(data: ByteBuffer) = dispatchParsedCallback(
-        callback = "yield",
-        data = data,
-        parser = yieldHandler.parser,
-        block = yieldHandler.callback,
-    )
+    /**
+     * Hands the value to its enumeration's flow before returning, so the app gets values in the order native yields
+     * them, and native waits while the flow has no room. A value that fails to parse or map fails the flow.
+     */
+    @Suppress("TooGenericExceptionCaught", "unused") // Called by JNI
+    fun onYield(data: ByteBuffer) {
+        try {
+            logger(VERBOSE, "yield for $name of size: ${data.capacity()}")
+            val scope = coroutineScope("yield")
+            if (!scope.isActive) {
+                logger(DEBUG, "Yield for $name dropped, its enumeration has ended")
+                return
+            }
+            // data is only valid during this call.
+            val value = runCatching { yieldHandler.parser(data) }
+            // Runs here up to its first suspension, the send into the flow, so a value is in the flow before native
+            // yields the next one even when this does not wait for it below.
+            val delivery = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                yieldHandler.callback(value.getOrThrow())
+            }
+            delivery.invokeOnCompletion { error ->
+                when (error) {
+                    null -> Unit
+                    is CancellationException -> logger(DEBUG, "Yield for $name was cancelled")
+                    else -> logger(WARN, "Yield for $name failed its enumeration: ${error.stackTraceToString()}")
+                }
+            }
+            // Native yields on a request queue when it needs no await first. Waiting there would hold back the
+            // requests behind it, which the app may be waiting for while it collects.
+            if (!TaskQueue.isRunningTask) {
+                runBlocking(Dispatchers.Unconfined) { delivery.join() }
+            }
+        } catch (error: NoCoroutineScopeException) {
+            logger(ERROR, "Error while scheduling yield")
+            logger(ERROR, error.stackTraceToString())
+        } catch (error: Exception) {
+            logger(ERROR, "Error while delivering yield")
+            logger(ERROR, error.stackTraceToString())
+        }
+    }
 
     @Suppress("unused") // Called by JNI
     fun onProgress(data: ByteBuffer) = dispatchParsedCallback(
