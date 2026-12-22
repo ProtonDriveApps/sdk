@@ -1,5 +1,12 @@
 # Changelog
 
+## cs/v0.38.0 (2026-12-21)
+
+### Bug Fixes
+- Stop reordering and dropping enumerated values
+- Leave the claimed modification time unset when it is invalid
+
+
 ## cs/v0.37.0 (2026-12-21)
 
 ### Features
