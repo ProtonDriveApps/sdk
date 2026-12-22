@@ -1,6 +1,7 @@
 using System.Net;
 using Proton.Drive.Sdk.Cryptography;
 using Proton.Drive.Sdk.Http;
+using Proton.Drive.Sdk.Nodes;
 using Proton.Drive.Sdk.Nodes.Download;
 using Proton.Drive.Sdk.Nodes.Upload;
 using Proton.Drive.Sdk.Nodes.Upload.Verification;
@@ -15,6 +16,11 @@ internal static class TelemetryErrorResolver
         return exception switch
         {
             ValidationException => DownloadError.ValidationError,
+
+            // A missing ancestor is reported as a plain ProtonDriveException that wraps a NodeNotFoundException, so that it is not taken for
+            // the requested node being missing, but it is still a validation error. Subclasses, such as integrity errors, keep their own arms.
+            ProtonDriveException { InnerException: NodeNotFoundException } when exception.GetType() == typeof(ProtonDriveException) =>
+                DownloadError.ValidationError,
 
             // Reported as download success
             CompletedDownloadManifestVerificationException => null,
@@ -54,6 +60,11 @@ internal static class TelemetryErrorResolver
         return exception switch
         {
             ValidationException => UploadError.ValidationError,
+
+            // A missing ancestor is reported as a plain ProtonDriveException that wraps a NodeNotFoundException, so that it is not taken for
+            // the requested node being missing, but it is still a validation error. Subclasses, such as integrity errors, keep their own arms.
+            ProtonDriveException { InnerException: NodeNotFoundException } when exception.GetType() == typeof(ProtonDriveException) =>
+                UploadError.ValidationError,
 
             // Upload errors
             IntegrityException => UploadError.IntegrityError,
