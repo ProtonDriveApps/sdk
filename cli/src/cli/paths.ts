@@ -264,11 +264,19 @@ export class Path {
         throw new ValidationError('Root node not found');
     }
 
-    private async getTrashedNode(name: string) {
+    private async getTrashedNode(uidOrName: string) {
+        // UID is unique while names in trash are not, so an exact UID match wins over a name match.
+        let nodeMatchedByName: NodeEntity | undefined;
         for await (const maybeNode of this.sdk.iterateTrashedNodes()) {
-            if (getName(maybeNode) === name) {
+            if (maybeNode.uid === uidOrName) {
                 return maybeNode;
             }
+            if (!nodeMatchedByName && getName(maybeNode) === uidOrName) {
+                nodeMatchedByName = maybeNode;
+            }
+        }
+        if (nodeMatchedByName) {
+            return nodeMatchedByName;
         }
         throw new ValidationError('Trashed node not found');
     }
