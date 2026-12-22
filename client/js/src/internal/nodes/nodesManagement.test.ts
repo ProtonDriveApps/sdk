@@ -126,6 +126,7 @@ describe('NodesManagement', () => {
                 key: 'root-key',
             }),
             notifyNodeChanged: jest.fn(),
+            notifyNodeCreated: jest.fn(),
             notifyNodeDeleted: jest.fn(),
         };
 
@@ -427,6 +428,54 @@ describe('NodesManagement', () => {
     it('copyNode throws error if name is invalid', async () => {
         const promise = management.copyNode('nodeUid', 'newParentNodeUid', '');
         await expect(promise).rejects.toThrow(ValidationError);
+    });
+
+    it('createFolder caches the new folder node', async () => {
+        const encryptedCrypto = {
+            encryptedName: 'folderEncryptedName',
+            hash: 'folderHash',
+            armoredKey: 'folderArmoredKey',
+            armoredNodePassphrase: 'folderArmoredNodePassphrase',
+            armoredNodePassphraseSignature: 'folderArmoredNodePassphraseSignature',
+            folder: {
+                armoredExtendedAttributes: undefined,
+                armoredHashKey: 'folderArmoredHashKey',
+            },
+            signatureEmail: 'folderSignatureEmail',
+            nameSignatureEmail: 'folderNameSignatureEmail',
+        };
+        const keys = {
+            passphrase: 'folderPassphrase',
+            key: 'folderKey',
+            passphraseSessionKey: 'folderPassphraseSessionKey',
+            hashKey: new Uint8Array([1, 2, 3]),
+        };
+        cryptoService.createFolder = jest.fn().mockResolvedValue({ encryptedCrypto, keys });
+        apiService.createFolder = jest.fn().mockResolvedValue('v1~newFolderId');
+
+        const node = await management.createFolder('parentUid', 'new folder');
+
+        expect(apiService.createFolder).toHaveBeenCalledWith('parentUid', {
+            armoredKey: 'folderArmoredKey',
+            armoredHashKey: 'folderArmoredHashKey',
+            armoredNodePassphrase: 'folderArmoredNodePassphrase',
+            armoredNodePassphraseSignature: 'folderArmoredNodePassphraseSignature',
+            signatureEmail: 'folderSignatureEmail',
+            encryptedName: 'folderEncryptedName',
+            hash: 'folderHash',
+            armoredExtendedAttributes: undefined,
+        });
+        expect(cryptoCache.setNodeKeys).toHaveBeenCalledWith('v1~newFolderId', keys);
+        expect(node).toMatchObject({
+            uid: 'v1~newFolderId',
+            parentUid: 'parentUid',
+            type: NodeType.Folder,
+            name: { ok: true, value: 'new folder' },
+            encryptedName: 'folderEncryptedName',
+            hash: 'folderHash',
+            isStale: false,
+        });
+        expect(nodesAccess.notifyNodeCreated).toHaveBeenCalledWith(node);
     });
 
     it('trashes node and updates cache', async () => {
