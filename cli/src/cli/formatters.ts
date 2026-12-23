@@ -44,7 +44,15 @@ export function formatReadableJson(json: object) {
 }
 
 export function formatAuthor(author: Author) {
-    return author.ok ? author.value : `(${author.error.claimedAuthor})`;
+    return author.ok ? formatAuthorName(author.value) : `(${formatAuthorName(author.error.claimedAuthor)})`;
+}
+
+// The SDK represents an anonymous author (URL access upload) as null.
+function formatAuthorName(name: string | null | undefined): string {
+    if (name === null) {
+        return 'anonymous';
+    }
+    return name ?? 'unknown';
 }
 
 export function formatDate(date: Date, humanReadable: boolean = false) {
