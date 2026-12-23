@@ -766,6 +766,20 @@ describe('nodesAccess', () => {
         });
     });
 
+    describe('notifyNodeCreated', () => {
+        it('should cache created node', async () => {
+            const node = { uid: 'volumeId~nodeId', isStale: false } as DecryptedNode;
+            cache.setNode = jest.fn();
+            await access.notifyNodeCreated(node);
+            expect(cache.setNode).toHaveBeenCalledWith(node);
+        });
+        it('should not throw when caching fails', async () => {
+            const node = { uid: 'volumeId~nodeId', isStale: false } as DecryptedNode;
+            cache.setNode = jest.fn().mockRejectedValue(new Error('cache unavailable'));
+            await expect(access.notifyNodeCreated(node)).resolves.toBeUndefined();
+        });
+    });
+
     describe('notifyNodeDeleted', () => {
         it('should reset parent listing', async () => {
             await access.notifyNodeDeleted('v1~n1');

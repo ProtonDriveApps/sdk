@@ -240,6 +240,18 @@ export abstract class NodesAccessBase<
     }
 
     /**
+     * Call to store a newly created node in cache without waiting for an API refresh.
+     * This should be refactored into a clean cache layer once the cache is split off.
+     */
+    async notifyNodeCreated(node: TDecryptedNode): Promise<void> {
+        try {
+            await this.cache.setNode(node);
+        } catch (error: unknown) {
+            this.logger.warn(`Failed to cache created node ${node.uid}: ${error}`);
+        }
+    }
+
+    /**
      * Call to remove a node from cache. This should be refactored when the cache is split off.
      */
     async notifyNodeDeleted(nodeUid: string): Promise<void> {

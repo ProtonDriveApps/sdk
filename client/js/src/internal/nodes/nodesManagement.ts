@@ -388,6 +388,7 @@ export abstract class NodesManagementBase<
 
         const node = this.generateNodeFolder(parentNode, nodeUid, folderName, encryptedCrypto);
         await this.cryptoCache.setNodeKeys(nodeUid, keys);
+        await this.nodesAccess.notifyNodeCreated(node);
         return node;
     }
 
