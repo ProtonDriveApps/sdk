@@ -402,11 +402,13 @@ public sealed partial class ProtonDriveClient
     }
 
     // A client without a second-level cache protects its secrets with a key that nothing keeps, so that no secrets are held unprotected.
-    internal static DriveCache CreateCache(SecondLevelCacheConfiguration? configuration)
+    internal static DriveCache CreateCache(SecondLevelCacheConfiguration? configuration, int? maxMemoryEntryCountOverride = null)
     {
+        var maxMemoryEntryCount = maxMemoryEntryCountOverride ?? DriveCache.DefaultMaxMemoryEntryCount;
+
         return configuration is null
-            ? new DriveCache(null, DriveCryptography.CreateSecretsExporter(DriveCryptography.GenerateThrowAwaySecretsEncryptionKey()))
-            : new DriveCache(configuration.Repository, DriveCryptography.CreateSecretsExporter(configuration.SecretsEncryptionKey));
+            ? new DriveCache(null, DriveCryptography.CreateSecretsExporter(DriveCryptography.GenerateThrowAwaySecretsEncryptionKey()), maxMemoryEntryCount)
+            : new DriveCache(configuration.Repository, DriveCryptography.CreateSecretsExporter(configuration.SecretsEncryptionKey), maxMemoryEntryCount);
     }
 
     private readonly record struct CreationParameters(
@@ -431,7 +433,7 @@ public sealed partial class ProtonDriveClient
             ITelemetry telemetry,
             ProtonDriveClientOptions? options = null)
         {
-            var cache = CreateCache(options?.SecondLevelCache);
+            var cache = CreateCache(options?.SecondLevelCache, options?.FirstLevelCacheMaxEntryCountOverride);
 
             var defaultHttpClient = new SdkHttpClientFactoryDecorator(httpClientFactory, options?.BindingsLanguage).CreateClientWithTimeout(
                 options?.DefaultApiTimeoutSecondsOverride ?? ProtonApiDefaults.DefaultTimeoutSeconds);

@@ -25,7 +25,8 @@ internal static class InteropProtonDriveClient
             request.ClientOptions.HasBindingsLanguage ? request.ClientOptions.BindingsLanguage : null,
             request.ClientOptions.HasApiCallTimeout ? request.ClientOptions.ApiCallTimeout : null,
             request.ClientOptions.HasStorageCallTimeout ? request.ClientOptions.StorageCallTimeout : null,
-            request.ClientOptions.HasBlockTransferParallelism ? request.ClientOptions.BlockTransferParallelism : null);
+            request.ClientOptions.HasBlockTransferParallelism ? request.ClientOptions.BlockTransferParallelism : null,
+            request.ClientOptions.HasFirstLevelCacheMaxEntryCount ? request.ClientOptions.FirstLevelCacheMaxEntryCount : null);
 
         var httpClientFactory = new InteropHttpClientFactory(
             bindingsHandle,

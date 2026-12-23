@@ -81,6 +81,7 @@ class JniProtonDriveClient internal constructor() : JniBaseProtonDriveSdk() {
                     request.apiCallTimeout?.let { apiCallTimeout = it }
                     request.storageCallTimeout?.let { storageCallTimeout = it }
                     request.blockTransferParallelism?.let { blockTransferParallelism = it }
+                    request.firstLevelCacheMaxEntryCount?.let { firstLevelCacheMaxEntryCount = it }
                 }
             }
         }

@@ -10,6 +10,7 @@ data class ClientCreateRequest(
     val apiCallTimeout: Int? = null,
     val storageCallTimeout: Int? = null,
     val blockTransferParallelism: Int? = null,
+    val firstLevelCacheMaxEntryCount: Int? = null,
     val secondLevelCache: SecondLevelCacheConfiguration? = null,
     val searchIndexPath: String? = null,
 ) {

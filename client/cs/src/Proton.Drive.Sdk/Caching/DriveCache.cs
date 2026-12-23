@@ -15,20 +15,23 @@ namespace Proton.Drive.Sdk.Caching;
 /// </summary>
 /// <param name="repository">The repository of the second-level cache, if any.</param>
 /// <param name="secretsExporter">Exports the secrets entries, protected under their entry key, before the repository sees them.</param>
-internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter secretsExporter) : IDriveCache
+/// <param name="maxMemoryEntryCount">The maximum number of entries kept in memory.</param>
+internal sealed class DriveCache(ICacheRepository? repository, SecretsExporter secretsExporter, int maxMemoryEntryCount = DriveCache.DefaultMaxMemoryEntryCount)
+    : IDriveCache
 {
+    public const int DefaultMaxMemoryEntryCount = 1000;
+
     private const int ObjectSchemaVersion = 1;
     private const int SerializationVersion = 1;
 
     private const string MainVolumeIdCacheKey = "volume:main:id";
     private const string PhotosVolumeIdCacheKey = "volume:photos:id";
 
-    private const int MaxMemoryEntries = 1000;
     private const double MemoryEvictionRatio = 0.25;
 
     private static readonly string OwnValueFormatVersion = $"obj:{ObjectSchemaVersion}.ser:{SerializationVersion}";
 
-    private readonly HybridMemoryCache _memoryCache = new(MaxMemoryEntries, MemoryEvictionRatio);
+    private readonly HybridMemoryCache _memoryCache = new(maxMemoryEntryCount, MemoryEvictionRatio);
 
     private readonly Lazy<Task<ICacheRepository>>? _getCacheRepository = repository is not null
         ? CreateGetCacheRepository(repository, ComposeValueFormatVersion(SecretsExporter.ExportFormatVersion, secretsExporter.ProtectorFormatVersion))

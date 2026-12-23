@@ -34,6 +34,7 @@ public struct ProtonDriveClientConfiguration: Sendable {
     let downloadOperationalResilience: OperationalResilience
     let uploadOperationalResilience: OperationalResilience
     
+    let firstLevelCacheMaxEntryCount: Int32?
     let secondLevelCache: SecondLevelCacheConfiguration?
     let searchIndexPath: String?
 
@@ -50,11 +51,13 @@ public struct ProtonDriveClientConfiguration: Sendable {
         uploadOperationalResilience: OperationalResilience = BasicOperationalResilience.default,
         boundStreamsCreator: @Sendable @escaping () throws -> (InputStream, OutputStream, Int) = defaultBoundStreamsCreator,
         downloadStreamCreator: @Sendable @escaping (URLSession.AsyncBytes) -> AnyAsyncSequence<UInt8> = defaultDownloadStreamCreator,
+        firstLevelCacheMaxEntryCount: Int32? = nil, // entries kept in the in-memory cache of the Drive client; must be at least 1; if not set, the SDK default (1000) is used; not used by the Photos client
         secondLevelCache: SecondLevelCacheConfiguration? = nil, // if not set, nothing is stored outside memory
         searchIndexPath: String? = nil, // if not set, the search index is kept in memory; used only by builds with search
         blockTransferParallelism: Int32? = nil // blocks transferred at once by the upload and download queues; must be at least 1; if not set, the SDK default (6) is used
     ) {
         precondition(blockTransferParallelism.map { $0 >= 1 } ?? true, "blockTransferParallelism must be at least 1")
+        precondition(firstLevelCacheMaxEntryCount.map { $0 >= 1 } ?? true, "firstLevelCacheMaxEntryCount must be at least 1")
         self.baseURL = baseURL
         self.clientUID = clientUID
         self.httpTransferBufferSize = httpTransferBufferSize
@@ -64,6 +67,7 @@ public struct ProtonDriveClientConfiguration: Sendable {
         self.uploadOperationalResilience = uploadOperationalResilience
         self.boundStreamsCreator = boundStreamsCreator
         self.downloadStreamCreator = downloadStreamCreator
+        self.firstLevelCacheMaxEntryCount = firstLevelCacheMaxEntryCount
         self.secondLevelCache = secondLevelCache
         self.searchIndexPath = searchIndexPath
         self.blockTransferParallelism = blockTransferParallelism
@@ -82,6 +86,9 @@ extension Proton_Drive_Sdk_ProtonDriveClientOptions {
         }
         if let blockTransferParallelism = configuration.blockTransferParallelism {
             self.blockTransferParallelism = blockTransferParallelism
+        }
+        if let firstLevelCacheMaxEntryCount = configuration.firstLevelCacheMaxEntryCount {
+            self.firstLevelCacheMaxEntryCount = firstLevelCacheMaxEntryCount
         }
     }
 }

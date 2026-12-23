@@ -477,6 +477,8 @@ message ProtonDriveClientOptions {
     int32 storage_call_timeout = 4; // Optional
 
     int32 block_transfer_parallelism = 5; // Optional
+
+    int32 first_level_cache_max_entry_count = 6; // Optional, not used by the Photos client
 }
 
 // What a client needs to use a second-level cache, read when an entry is not in its in-memory first-level cache: the path of an
