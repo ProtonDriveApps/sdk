@@ -136,7 +136,7 @@ export class SharesAPIService {
             // Share name is deprecated.
             Omit<PostCreateShareRequest, 'Name'>,
             PostCreateShareResponse
-        >(`/drive/volumes/${volumeId}/shares`, {
+        >(`drive/volumes/${volumeId}/shares`, {
             AddressID: share.addressId,
             ShareKey: share.armoredKey,
             SharePassphrase: share.armoredPassphrase,
